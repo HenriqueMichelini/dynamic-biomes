@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,7 +43,7 @@ class PaperOreRemovalListenerTest {
     @TempDir
     Path temporaryDirectory;
 
-    private final List<Runnable> nextTick = new ArrayList<>();
+    private final List<ScheduledCleanup> scheduled = new ArrayList<>();
     private final AtomicReference<Material> material = new AtomicReference<>(Material.IRON_ORE);
     private int tick;
     private Path originFile;
@@ -57,7 +58,7 @@ class PaperOreRemovalListenerTest {
         origins = new OreOriginTrackingService(repository);
         origins.recordPlayerPlacedOre(POSITION);
         listener = new PaperOreRemovalListener(
-            origins, new PaperOreBreakCleanup(origins, () -> tick, nextTick::add)
+            origins, new PaperOreBreakCleanup(origins, () -> tick, this::schedule)
         );
     }
 
@@ -94,7 +95,7 @@ class PaperOreRemovalListenerTest {
         );
         OreOriginTrackingService tracking = new OreOriginTrackingService(observingRepository);
         PaperOreRemovalListener observingListener = new PaperOreRemovalListener(
-            tracking, new PaperOreBreakCleanup(tracking, () -> tick, nextTick::add)
+            tracking, new PaperOreBreakCleanup(tracking, () -> tick, this::schedule)
         );
         BlockBreakEvent cancelled = breakEvent();
         observingListener.onBlockBreak(cancelled);
@@ -103,7 +104,7 @@ class PaperOreRemovalListenerTest {
         cancelled.setCancelled(true);
         material.set(Material.AIR);
 
-        assertEquals(1, nextTick.size());
+        assertEquals(1, scheduled.size());
         runNextTick();
 
         assertEquals(List.of(List.of(POSITION)), removalBatches);
@@ -118,7 +119,7 @@ class PaperOreRemovalListenerTest {
         listener.onBlockBreak(breakEvent());
         material.set(Material.AIR);
 
-        Runnable due = nextTick.removeFirst();
+        Runnable due = scheduled.removeFirst().task();
         tick++;
         listener.onBlockBreak(breakEvent(NEARBY, nearbyMaterial::get));
         nearbyMaterial.set(Material.AIR);
@@ -133,11 +134,26 @@ class PaperOreRemovalListenerTest {
     }
 
     @Test
+    void cleanupRunsBeforeAlreadyQueuedDelayedRegeneration() {
+        schedule(() -> material.set(Material.DEEPSLATE_DIAMOND_ORE), 1L);
+        listener.onBlockBreak(breakEvent());
+        material.set(Material.AIR);
+
+        assertFalse(origins.isEligibleForBiomeMultiplier(POSITION));
+        runNextTick();
+
+        assertEquals(Material.DEEPSLATE_DIAMOND_ORE, material.get());
+        assertTrue(origins.isEligibleForBiomeMultiplier(POSITION));
+        assertEquals(2, repository.diagnostics().writeAttempts());
+    }
+
+    @Test
     void schedulerCallbackInTheBreakTickDefersCleanupAgain() {
         listener.onBlockBreak(breakEvent());
         material.set(Material.AIR);
-        nextTick.removeFirst().run();
+        scheduled.removeFirst().task().run();
 
+        assertEquals(1L, scheduled.getFirst().delay());
         assertTrue(origins.originAt(POSITION).isPresent());
         assertEquals(1, repository.diagnostics().writeAttempts());
         runNextTick();
@@ -190,7 +206,7 @@ class PaperOreRemovalListenerTest {
         listener.onBlockBreak(breakEvent(NEARBY, material::get));
         material.set(Material.AIR);
 
-        assertTrue(nextTick.isEmpty());
+        assertTrue(scheduled.isEmpty());
         runNextTick();
         assertEquals(1, repository.diagnostics().writeAttempts());
     }
@@ -258,12 +274,21 @@ class PaperOreRemovalListenerTest {
         return new BlockBreakEvent(block(position, oreMaterial), proxy(Player.class, Map.of()));
     }
 
+    private void schedule(Runnable task, long delay) {
+        scheduled.add(new ScheduledCleanup(task, delay));
+    }
+
     private void runNextTick() {
         tick++;
-        List<Runnable> due = List.copyOf(nextTick);
-        nextTick.clear();
-        due.forEach(Runnable::run);
+        List<ScheduledCleanup> due = List.copyOf(scheduled);
+        scheduled.clear();
+        // Paper runs due tasks in scheduled-tick order and preserves enqueue order for ties.
+        due.stream()
+            .sorted(Comparator.comparingLong(ScheduledCleanup::delay))
+            .forEach(job -> job.task().run());
     }
+
+    private record ScheduledCleanup(Runnable task, long delay) {}
 
     private static Block block(BlockPosition position, Supplier<Material> material) {
         World world = proxy(World.class, Map.of("getUID", position.world().id()));

@@ -9,32 +9,33 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.IntSupplier;
+import java.util.function.ObjLongConsumer;
 import org.bukkit.event.block.BlockBreakEvent;
 
 /** Server-thread cleanup shared by the ore removal listeners across configuration reloads. */
 public final class PaperOreBreakCleanup {
     private final OreOriginTrackingService originTracking;
     private final IntSupplier currentTick;
-    private final Consumer<Runnable> scheduleNextTick;
+    private final ObjLongConsumer<Runnable> schedule;
     private final Map<Integer, List<PendingBreak>> pendingByTick = new HashMap<>();
 
     public PaperOreBreakCleanup(
         OreOriginTrackingService originTracking,
         IntSupplier currentTick,
-        Consumer<Runnable> scheduleNextTick
+        ObjLongConsumer<Runnable> schedule
     ) {
         this.originTracking = originTracking;
         this.currentTick = currentTick;
-        this.scheduleNextTick = scheduleNextTick;
+        this.schedule = schedule;
     }
 
     void defer(BlockBreakEvent event, BlockPosition position) {
         int breakTick = currentTick.getAsInt();
         List<PendingBreak> batch = pendingByTick.get(breakTick);
         if (batch == null) {
-            scheduleNextTick.accept(() -> flush(breakTick));
+            // Preserve the order ahead of one-tick regeneration tasks queued after the heartbeat.
+            schedule.accept(() -> flush(breakTick), 0L);
             batch = new ArrayList<>();
             pendingByTick.put(breakTick, batch);
         }
@@ -42,9 +43,9 @@ public final class PaperOreBreakCleanup {
     }
 
     private void flush(int breakTick) {
-        // A task queued before Paper's scheduler heartbeat can run later in the same server tick.
+        // Paper can run a zero-delay task in the break tick. A one-tick delay advances the callback.
         if (currentTick.getAsInt() == breakTick) {
-            scheduleNextTick.accept(() -> flush(breakTick));
+            schedule.accept(() -> flush(breakTick), 1L);
             return;
         }
 

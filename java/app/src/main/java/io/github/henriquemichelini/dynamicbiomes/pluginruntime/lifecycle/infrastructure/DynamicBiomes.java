@@ -104,7 +104,7 @@ public final class DynamicBiomes extends JavaPlugin {
         oreBreakCleanup = new PaperOreBreakCleanup(
             originTracking,
             getServer()::getCurrentTick,
-            task -> getServer().getScheduler().runTaskLater(this, task, 1L)
+            (task, delay) -> getServer().getScheduler().runTaskLater(this, task, delay)
         );
         install(buildRuntime(dataPath));
         getLogger().info("Dynamic Biomes enabled.");

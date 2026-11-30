@@ -686,7 +686,10 @@ Pistons move origin entries as a batch in the direction reported by Paper.
 available through the captured drop event. On the next server tick, the shared
 `PaperOreBreakCleanup` checks each break's cancellation status and current block
 type, then clears the distinct positions with no supported ore in one synchronous
-update. For accepted destructive block and entity explosions, the listener
+update. The initial task uses Paper's zero-delay scheduling to preserve cleanup
+order ahead of one-tick regeneration tasks queued after the scheduler heartbeat.
+If Paper runs the callback in the break tick, it reschedules with a one-tick delay.
+For accepted destructive block and entity explosions, the listener
 clears tracked ore entries in the final blast list in one write. Ore inspection
 delegates to `OreInspectionService` for biome policy and origin lookup. The Paper
 diagnostic renders that result without rolling a multiplier.
