@@ -1,5 +1,6 @@
 package io.github.henriquemichelini.dynamicbiomes.pluginruntime;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -129,6 +130,32 @@ class DynamicBiomesPluginTest {
         assertTrue(Files.exists(dataFolder.resolve("season-cycle.yml")));
         assertTrue(Files.exists(dataFolder.resolve("tree-growth.yml")));
         assertTrue(Files.exists(dataFolder.resolve("animal-breeding.yml")));
+    }
+
+    @Test
+    void startupPreservesExistingBiomeProfilesAndRestoresTheBundleWhenMissing() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path dataFolder = plugin.getDataFolder().toPath();
+        Files.createDirectories(dataFolder);
+        Path profiles = dataFolder.resolve("biome-profiles.yml");
+        String existing = """
+            profiles:
+              minecraft:forest:
+                climate: {humidity: 0.45, temperature: 0.55}
+                fertility: 0.60
+            """;
+        Files.writeString(profiles, existing);
+
+        server.getPluginManager().enablePlugin(plugin);
+        assertEquals(existing, Files.readString(profiles));
+
+        server.getPluginManager().disablePlugin(plugin);
+        Files.delete(profiles);
+        server.getPluginManager().enablePlugin(plugin);
+        try (var bundled = plugin.getResource("biome-profiles.yml")) {
+            assertNotNull(bundled);
+            assertArrayEquals(bundled.readAllBytes(), Files.readAllBytes(profiles));
+        }
     }
 
     @Test

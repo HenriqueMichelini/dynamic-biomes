@@ -115,6 +115,9 @@ tree-growth.yml      -> trees/growth
 animal-breeding.yml  -> animals/breeding
 ```
 
+The bundled biome profiles cover Minecraft 1.21.4's 54 Overworld-tagged biomes.
+Their IDs and environmental values are checked in `YamlBiomeProfileProviderTest`.
+
 Additional rules:
 
 - Raw YAML must not leak into domain.
