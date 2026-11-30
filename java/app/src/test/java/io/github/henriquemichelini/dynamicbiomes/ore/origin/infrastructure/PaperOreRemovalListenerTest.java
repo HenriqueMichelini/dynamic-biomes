@@ -2,14 +2,20 @@ package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginPersistenceException;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,16 +44,105 @@ class PaperOreRemovalListenerTest {
 
     private final List<Runnable> nextTick = new ArrayList<>();
     private final AtomicReference<Material> material = new AtomicReference<>(Material.IRON_ORE);
+    private int tick;
     private Path originFile;
+    private YamlOreOriginRepository repository;
     private OreOriginTrackingService origins;
     private PaperOreRemovalListener listener;
 
     @BeforeEach
     void setUp() {
         originFile = temporaryDirectory.resolve("ore-origins.yml");
-        origins = new OreOriginTrackingService(new YamlOreOriginRepository(originFile));
+        repository = new YamlOreOriginRepository(originFile);
+        origins = new OreOriginTrackingService(repository);
         origins.recordPlayerPlacedOre(POSITION);
-        listener = new PaperOreRemovalListener(origins, nextTick::add);
+        listener = new PaperOreRemovalListener(
+            origins, new PaperOreBreakCleanup(origins, () -> tick, nextTick::add)
+        );
+    }
+
+    @Test
+    void multipleTrackedBreaksShareOneWrite() {
+        origins.recordPlayerPlacedOre(NEARBY);
+        long writesBeforeBreaks = repository.diagnostics().writeAttempts();
+        listener.onBlockBreak(breakEvent());
+        listener.onBlockBreak(breakEvent(NEARBY, material::get));
+
+        assertFalse(origins.isEligibleForBiomeMultiplier(POSITION));
+        assertFalse(origins.isEligibleForBiomeMultiplier(NEARBY));
+        assertEquals(writesBeforeBreaks, repository.diagnostics().writeAttempts());
+        material.set(Material.AIR);
+        runNextTick();
+
+        assertEquals(writesBeforeBreaks + 1, repository.diagnostics().writeAttempts());
+        assertTrue(reopenedOrigins().originAt(POSITION).isEmpty());
+        assertTrue(reopenedOrigins().originAt(NEARBY).isEmpty());
+    }
+
+    @Test
+    void evaluatesEachDuplicateBreakBeforeDeduplicatingItsPosition() {
+        List<List<?>> removalBatches = new ArrayList<>();
+        OreOriginRepository observingRepository = (OreOriginRepository) Proxy.newProxyInstance(
+            OreOriginRepository.class.getClassLoader(),
+            new Class<?>[] { OreOriginRepository.class },
+            (proxy, method, arguments) -> {
+                if (method.getName().equals("applyChanges")) {
+                    removalBatches.add(List.copyOf((Collection<?>) arguments[0]));
+                }
+                return method.invoke(repository, arguments);
+            }
+        );
+        OreOriginTrackingService tracking = new OreOriginTrackingService(observingRepository);
+        PaperOreRemovalListener observingListener = new PaperOreRemovalListener(
+            tracking, new PaperOreBreakCleanup(tracking, () -> tick, nextTick::add)
+        );
+        BlockBreakEvent cancelled = breakEvent();
+        observingListener.onBlockBreak(cancelled);
+        observingListener.onBlockBreak(breakEvent());
+        observingListener.onBlockBreak(breakEvent());
+        cancelled.setCancelled(true);
+        material.set(Material.AIR);
+
+        assertEquals(1, nextTick.size());
+        runNextTick();
+
+        assertEquals(List.of(List.of(POSITION)), removalBatches);
+        assertTrue(origins.originAt(POSITION).isEmpty());
+        assertEquals(2, repository.diagnostics().writeAttempts());
+    }
+
+    @Test
+    void breakBeforeThePreviousTicksFlushWaitsForItsOwnNextTick() {
+        origins.recordPlayerPlacedOre(NEARBY);
+        AtomicReference<Material> nearbyMaterial = new AtomicReference<>(Material.IRON_ORE);
+        listener.onBlockBreak(breakEvent());
+        material.set(Material.AIR);
+
+        Runnable due = nextTick.removeFirst();
+        tick++;
+        listener.onBlockBreak(breakEvent(NEARBY, nearbyMaterial::get));
+        nearbyMaterial.set(Material.AIR);
+        due.run();
+
+        assertTrue(origins.originAt(POSITION).isEmpty());
+        assertTrue(origins.originAt(NEARBY).isPresent());
+        assertEquals(3, repository.diagnostics().writeAttempts());
+        runNextTick();
+        assertTrue(origins.originAt(NEARBY).isEmpty());
+        assertEquals(4, repository.diagnostics().writeAttempts());
+    }
+
+    @Test
+    void schedulerCallbackInTheBreakTickDefersCleanupAgain() {
+        listener.onBlockBreak(breakEvent());
+        material.set(Material.AIR);
+        nextTick.removeFirst().run();
+
+        assertTrue(origins.originAt(POSITION).isPresent());
+        assertEquals(1, repository.diagnostics().writeAttempts());
+        runNextTick();
+        assertTrue(origins.originAt(POSITION).isEmpty());
+        assertEquals(2, repository.diagnostics().writeAttempts());
     }
 
     @Test
@@ -58,7 +153,7 @@ class PaperOreRemovalListenerTest {
         listener.onBlockBreak(event);
         assertTrue(origins.originAt(POSITION).isPresent());
         material.set(Material.AIR);
-        nextTick.getFirst().run();
+        runNextTick();
 
         assertTrue(origins.originAt(POSITION).isEmpty());
         assertTrue(reopenedOrigins().originAt(POSITION).isEmpty());
@@ -72,18 +167,63 @@ class PaperOreRemovalListenerTest {
         listener.onBlockBreak(event);
         event.setCancelled(true);
         material.set(Material.AIR);
-        nextTick.getFirst().run();
+        runNextTick();
 
         assertTrue(origins.originAt(POSITION).isPresent());
+        assertEquals(1, repository.diagnostics().writeAttempts());
     }
 
     @Test
-    void keepsOriginWhenOreIsStillPresentAtCleanup() {
+    void keepsOriginWhenAnotherSupportedOreReplacesTheBrokenOre() {
         listener.onBlockBreak(breakEvent());
+        material.set(Material.AIR);
+        material.set(Material.DEEPSLATE_DIAMOND_ORE);
 
-        nextTick.getFirst().run();
+        runNextTick();
 
         assertTrue(origins.originAt(POSITION).isPresent());
+        assertEquals(1, repository.diagnostics().writeAttempts());
+    }
+
+    @Test
+    void untrackedBreakSchedulesNoCleanupAndWritesNothing() {
+        listener.onBlockBreak(breakEvent(NEARBY, material::get));
+        material.set(Material.AIR);
+
+        assertTrue(nextTick.isEmpty());
+        runNextTick();
+        assertEquals(1, repository.diagnostics().writeAttempts());
+    }
+
+    @Test
+    void failedBatchRetainsCommittedMarkersAndLaterBatchStillRuns() throws IOException {
+        origins.recordPlayerPlacedOre(NEARBY);
+        listener.onBlockBreak(breakEvent());
+        listener.onBlockBreak(breakEvent(NEARBY, material::get));
+        material.set(Material.AIR);
+        Path committedFile = Files.move(originFile, temporaryDirectory.resolve("committed.yml"));
+        Files.createDirectory(originFile);
+        Files.createFile(originFile.resolve("blocks-replacement"));
+
+        assertThrows(OreOriginPersistenceException.class, this::runNextTick);
+
+        assertEquals(1, repository.diagnostics().writeFailures());
+        assertTrue(origins.originAt(POSITION).isPresent());
+        assertTrue(origins.originAt(NEARBY).isPresent());
+        Files.delete(originFile.resolve("blocks-replacement"));
+        Files.delete(originFile);
+        Files.move(committedFile, originFile);
+        assertTrue(reopenedOrigins().originAt(POSITION).isPresent());
+        assertTrue(reopenedOrigins().originAt(NEARBY).isPresent());
+
+        material.set(Material.IRON_ORE);
+        listener.onBlockBreak(breakEvent(NEARBY, material::get));
+        material.set(Material.AIR);
+        runNextTick();
+
+        assertEquals(3, repository.diagnostics().writeSuccesses());
+        assertTrue(reopenedOrigins().originAt(POSITION).isPresent());
+        assertTrue(reopenedOrigins().originAt(NEARBY).isEmpty());
     }
 
     @Test
@@ -111,7 +251,18 @@ class PaperOreRemovalListenerTest {
     }
 
     private BlockBreakEvent breakEvent() {
-        return new BlockBreakEvent(block(POSITION, material::get), proxy(Player.class, Map.of()));
+        return breakEvent(POSITION, material::get);
+    }
+
+    private BlockBreakEvent breakEvent(BlockPosition position, Supplier<Material> oreMaterial) {
+        return new BlockBreakEvent(block(position, oreMaterial), proxy(Player.class, Map.of()));
+    }
+
+    private void runNextTick() {
+        tick++;
+        List<Runnable> due = List.copyOf(nextTick);
+        nextTick.clear();
+        due.forEach(Runnable::run);
     }
 
     private static Block block(BlockPosition position, Supplier<Material> material) {
