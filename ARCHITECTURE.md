@@ -652,6 +652,10 @@ advancement schedule from its configured initial delay.
 
 ### 18.2 Biomes and Seasons
 
+The bundled `biome-profiles.yml` contains one profile per biome in Minecraft
+1.21.4's `#minecraft:is_overworld` tag. Each biome retains its own `BiomeId`
+when YAML aliases share climate and fertility values.
+
 The biome resolver supplies a configured profile and, in normal worlds, the
 current world-level sky weather and clock phase for the requested ecological
 region. Reading that observation needs no region scan or chunk load. The region
