@@ -5,7 +5,6 @@ import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOrigi
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.List;
-import java.util.function.Consumer;
 import org.bukkit.ExplosionResult;
 import org.bukkit.block.Block;
 import org.bukkit.event.EventHandler;
@@ -17,11 +16,11 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 
 public final class PaperOreRemovalListener implements Listener {
     private final OreOriginTrackingService originTracking;
-    private final Consumer<Runnable> scheduleNextTick;
+    private final PaperOreBreakCleanup breakCleanup;
 
-    public PaperOreRemovalListener(OreOriginTrackingService originTracking, Consumer<Runnable> scheduleNextTick) {
+    public PaperOreRemovalListener(OreOriginTrackingService originTracking, PaperOreBreakCleanup breakCleanup) {
         this.originTracking = originTracking;
-        this.scheduleNextTick = scheduleNextTick;
+        this.breakCleanup = breakCleanup;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -33,11 +32,7 @@ public final class PaperOreRemovalListener implements Listener {
         if (originTracking.originAt(position).isEmpty()) return;
 
         // The captured drop event still needs the original ore origin for this break.
-        scheduleNextTick.accept(() -> {
-            if (!event.isCancelled() && !PaperOreMaterialMapper.isSupportedOre(block.getType())) {
-                originTracking.clearTrackedOrigin(position);
-            }
-        });
+        breakCleanup.defer(event, position);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

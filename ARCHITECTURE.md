@@ -292,6 +292,7 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   │   ├── PaperOrePlaceListener.java
 │   │   │   ├── PaperOreMovementListener.java
 │   │   │   ├── PaperOreRemovalListener.java
+│   │   │   ├── PaperOreBreakCleanup.java
 │   │   │   ├── OreOriginWriteHistogram.java
 │   │   │   └── YamlOreOriginRepository.java
 │   │   └── presentation/
@@ -647,8 +648,9 @@ snapshot leaves the repository's lazy loading intact.
 candidate configuration before replacing the active listeners, command handlers,
 and season schedule on the server thread. A failed reload leaves the active
 configuration running and logs the error. Reload keeps the current season and
-the ore origin repository in memory. A successful reload starts the enabled
-advancement schedule from its configured initial delay.
+the ore origin repository and pending player-break cleanups in memory. A
+successful reload starts the enabled advancement schedule from its configured
+initial delay.
 
 ### 18.2 Biomes and Seasons
 
@@ -684,12 +686,17 @@ Touch drops preserve the vanilla result.
 
 Origin tracking records placed ore and persists origin changes atomically.
 Pistons move origin entries as a batch in the direction reported by Paper.
-`PaperOreRemovalListener` clears a tracked entry after an accepted player
-break if no supported ore remains at the position on the next tick. For
-accepted destructive block and entity explosions, it clears tracked ore
-entries in the final blast list in one write. Ore inspection delegates to
-`OreInspectionService` for biome policy and origin lookup. The Paper diagnostic
-renders that result without rolling a multiplier.
+`PaperOreRemovalListener` defers tracked player breaks so their origins remain
+available through the captured drop event. On the next server tick, the shared
+`PaperOreBreakCleanup` checks each break's cancellation status and current block
+type, then clears the distinct positions with no supported ore in one synchronous
+update. The initial task uses Paper's zero-delay scheduling to preserve cleanup
+order ahead of one-tick regeneration tasks queued after the scheduler heartbeat.
+If Paper runs the callback in the break tick, it reschedules with a one-tick delay.
+For accepted destructive block and entity explosions, the listener
+clears tracked ore entries in the final blast list in one write. Ore inspection
+delegates to `OreInspectionService` for biome policy and origin lookup. The Paper
+diagnostic renders that result without rolling a multiplier.
 
 The YAML ore-origin adapter uses a monotonic clock to time each synchronous
 rewrite, including serialization and the atomic file replacement. It counts

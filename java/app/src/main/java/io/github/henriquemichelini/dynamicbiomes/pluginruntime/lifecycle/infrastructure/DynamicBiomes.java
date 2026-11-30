@@ -34,6 +34,7 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure.PaperO
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure.YamlOreDropPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.presentation.OreInspectDiagnostic;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOreBreakCleanup;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOreMovementListener;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOrePlaceListener;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOreRemovalListener;
@@ -84,6 +85,7 @@ public final class DynamicBiomes extends JavaPlugin {
     private SeasonStateRepository seasonStateRepository;
     private YamlOreOriginRepository oreOriginRepository;
     private OreOriginTrackingService originTracking;
+    private PaperOreBreakCleanup oreBreakCleanup;
     private CachedCurrentSeasonQuery currentSeasonQuery;
     private List<Listener> activeListeners = List.of();
     private BukkitTask seasonTask;
@@ -99,6 +101,11 @@ public final class DynamicBiomes extends JavaPlugin {
         seasonStateRepository = new YamlSeasonStateRepository(dataPath.resolve("season-state.yml"));
         oreOriginRepository = new YamlOreOriginRepository(dataPath.resolve("ore-origins.yml"));
         originTracking = new OreOriginTrackingService(oreOriginRepository);
+        oreBreakCleanup = new PaperOreBreakCleanup(
+            originTracking,
+            getServer()::getCurrentTick,
+            (task, delay) -> getServer().getScheduler().runTaskLater(this, task, delay)
+        );
         install(buildRuntime(dataPath));
         getLogger().info("Dynamic Biomes enabled.");
     }
@@ -228,10 +235,7 @@ public final class DynamicBiomes extends JavaPlugin {
         List<Listener> listeners = List.of(
             new PaperOrePlaceListener(originTracking),
             new PaperOreBreakListener(oreDropService),
-            new PaperOreRemovalListener(
-                originTracking,
-                task -> getServer().getScheduler().runTask(this, task)
-            ),
+            new PaperOreRemovalListener(originTracking, oreBreakCleanup),
             new PaperOreMovementListener(originTracking),
             new PaperCropGrowthListener(cropGrowthService),
             new PaperCropHarvestListener(cropYieldService),

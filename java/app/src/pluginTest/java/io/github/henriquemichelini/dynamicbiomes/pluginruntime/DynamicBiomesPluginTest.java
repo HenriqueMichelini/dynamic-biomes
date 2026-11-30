@@ -17,17 +17,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+import java.util.jar.JarFile;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
-import java.util.jar.JarFile;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -241,7 +245,10 @@ class DynamicBiomesPluginTest {
         return type.cast(Proxy.newProxyInstance(
             type.getClassLoader(),
             new Class<?>[] { type },
-            (proxy, method, arguments) -> returnValues.get(method.getName())
+            (proxy, method, arguments) -> {
+                Object value = returnValues.get(method.getName());
+                return value instanceof Supplier<?> supplier ? supplier.get() : value;
+            }
         ));
     }
 
@@ -310,18 +317,56 @@ class DynamicBiomesPluginTest {
         assertEquals("Tracked ore origins: not loaded", console.nextMessage());
     }
 
+    @Test
+    void breaksOnBothSidesOfReloadShareOneNextTickWrite() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        callOrePlacement(10);
+        callOrePlacement(11);
+
+        callOreBreak(10);
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        callOreBreak(11);
+        assertOriginDiagnostics(2, 2);
+
+        server.getScheduler().performOneTick();
+
+        assertOriginDiagnostics(3, 0);
+        server.getPluginManager().disablePlugin(plugin);
+        server.getPluginManager().enablePlugin(plugin);
+        Path origins = plugin.getDataFolder().toPath().resolve("ore-origins.yml");
+        assertEquals("origins: []", Files.readString(origins).strip());
+    }
+
+    private void callOreBreak(int x) {
+        AtomicReference<Material> material = new AtomicReference<>(Material.IRON_ORE);
+        Block ore = oreBlock(x, material::get);
+        server.getPluginManager().callEvent(new BlockBreakEvent(ore, paperEventProxy(Player.class, Map.of())));
+        material.set(Material.AIR);
+    }
+
     private void callOrePlacement(int x) {
+        server.getPluginManager().callEvent(new BlockPlaceEvent(
+            oreBlock(x, () -> Material.IRON_ORE), null, null, null, null, true, EquipmentSlot.HAND
+        ));
+    }
+
+    private static Block oreBlock(int x, Supplier<Material> material) {
         UUID worldId = UUID.fromString("fdab89dd-8aac-4be0-9c26-8752ae6ce85e");
         World world = paperEventProxy(World.class, Map.of("getUID", worldId));
-        Block ore = paperEventProxy(Block.class, Map.of(
-            "getType", Material.IRON_ORE, "getWorld", world, "getX", x, "getY", 64, "getZ", -20
-        ));
-        server.getPluginManager().callEvent(new BlockPlaceEvent(
-            ore, null, null, null, null, true, EquipmentSlot.HAND
+        return paperEventProxy(Block.class, Map.of(
+            "getType", material, "getWorld", world, "getX", x, "getY", 64, "getZ", -20
         ));
     }
 
     private void assertDiagnosticsWithWrites(int count) {
+        assertOriginDiagnostics(count, count);
+    }
+
+    private void assertOriginDiagnostics(int count, int trackedOrigins) {
         var console = server.executeConsole("db", "diagnostics").getSender();
         assertTrue(console.nextMessage().startsWith("Ore-origin write measurement window:"));
         assertEquals(
@@ -331,7 +376,7 @@ class DynamicBiomesPluginTest {
         assertTrue(console.nextMessage().matches(
             "Approximate p95 write duration: <= [0-9]+\\.[0-9]{3} ms"
         ));
-        assertEquals("Tracked ore origins: " + count, console.nextMessage());
+        assertEquals("Tracked ore origins: " + trackedOrigins, console.nextMessage());
     }
 
     @Test
