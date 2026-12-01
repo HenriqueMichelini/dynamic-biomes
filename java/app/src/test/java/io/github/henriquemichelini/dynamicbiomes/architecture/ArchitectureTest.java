@@ -1,5 +1,6 @@
 package io.github.henriquemichelini.dynamicbiomes.architecture;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -259,7 +260,7 @@ class ArchitectureTest {
     void spatialMustNotDependOnOtherProjectPackages() {
         noClasses()
             .that().resideInAnyPackage(SPATIAL)
-            .should().dependOnClassesThat(resideInAnyPackage(ROOT + "..").and(resideInAnyPackage(SPATIAL).negate()))
+            .should().dependOnClassesThat(resideInAnyPackage(ROOT + "..").and(not(resideInAnyPackage(SPATIAL))))
             .allowEmptyShould(true)
             .check(productionClasses);
     }
