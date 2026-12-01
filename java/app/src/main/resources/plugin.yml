@@ -1,7 +1,7 @@
 name: dynamic-biomes
 version: "${version}"
 main: io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.DynamicBiomes
-api-version: "1.21"
+api-version: "1.21.4"
 commands:
   dynamicbiomes:
     description: Shows DynamicBiomes information and runs administration commands

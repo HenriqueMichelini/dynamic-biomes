@@ -24,7 +24,7 @@ class PluginResourcesTest {
             '"' + System.getProperty("dynamicBiomes.pluginVersion") + '"',
             valueFor(pluginMetadata, "version")
         );
-        assertEquals("\"1.21\"", valueFor(pluginMetadata, "api-version"));
+        assertEquals("\"1.21.4\"", valueFor(pluginMetadata, "api-version"));
     }
 
     @Test
