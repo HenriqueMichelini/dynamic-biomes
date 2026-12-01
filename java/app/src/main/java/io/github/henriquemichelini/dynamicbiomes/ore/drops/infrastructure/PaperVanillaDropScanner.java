@@ -12,7 +12,7 @@ final class PaperVanillaDropScanner {
     PaperVanillaDropScan scan(List<Item> drops, Material blockMaterial) {
         Material oreProduct = productFor(blockMaterial);
         List<Item> oreItems = new ArrayList<>();
-        int quantity = 0;
+        long quantity = 0;
 
         for (Item drop : drops) {
             ItemStack stack = drop.getItemStack();
@@ -21,7 +21,7 @@ final class PaperVanillaDropScanner {
             }
             if (stack.getType() == oreProduct) {
                 oreItems.add(drop);
-                quantity = Math.addExact(quantity, stack.getAmount());
+                quantity += stack.getAmount();
             }
         }
 
@@ -43,7 +43,7 @@ final class PaperVanillaDropScanner {
     }
 }
 
-record PaperVanillaDropScan(Material product, boolean wouldDropOriginalBlock, int quantity, List<Item> oreItems) {
+record PaperVanillaDropScan(Material product, boolean wouldDropOriginalBlock, long quantity, List<Item> oreItems) {
 
     private static final int MAXIMUM_EXTRA_STACKS = 16;
 

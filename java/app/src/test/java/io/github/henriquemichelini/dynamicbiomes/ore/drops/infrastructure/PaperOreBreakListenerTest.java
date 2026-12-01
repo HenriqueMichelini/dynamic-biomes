@@ -148,6 +148,22 @@ class PaperOreBreakListenerTest {
     }
 
     @Test
+    void preservesCapturedStacksWhenAnotherPluginExceedsIntegerQuantity() {
+        PaperOreBreakListener listener = listener(2.0);
+        Item first = item(Material.RAW_IRON, Integer.MAX_VALUE);
+        Item second = item(Material.RAW_IRON, 1);
+        BlockDropItemEvent event = dropEvent(Material.IRON_ORE, first, second);
+
+        listener.onBlockDropItems(event);
+        listener.onBlockDropItemsFinished(event);
+
+        assertEquals(List.of(first, second), event.getItems());
+        assertEquals(Integer.MAX_VALUE, first.getItemStack().getAmount());
+        assertEquals(1, second.getItemStack().getAmount());
+        assertTrue(notifications.isEmpty());
+    }
+
+    @Test
     void reducesOreStacksWhilePreservingOtherDrops() {
         PaperOreBreakListener listener = listener(0.5);
         Item oreDrop = item(Material.RAW_IRON, 2);
