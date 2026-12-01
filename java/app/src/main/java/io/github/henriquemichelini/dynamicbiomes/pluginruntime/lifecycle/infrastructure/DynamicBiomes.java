@@ -47,7 +47,7 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.application.Seaso
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonCalendar;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonCycleSettings;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonStateRepository;
-import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.SeasonAdvancementTask;
+import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.PaperSeasonAdvancementListener;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.YamlSeasonCycleSettingsProvider;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.YamlSeasonStateRepository;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.presentation.SeasonCommandExecutor;
@@ -60,6 +60,7 @@ import io.github.henriquemichelini.dynamicbiomes.trees.growth.infrastructure.Pap
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.infrastructure.YamlTreeGrowthPolicyProvider;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.logging.Level;
@@ -67,7 +68,6 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 
 public final class DynamicBiomes extends JavaPlugin {
 
@@ -90,7 +90,6 @@ public final class DynamicBiomes extends JavaPlugin {
     private PaperOreBreakCleanup oreBreakCleanup;
     private CachedCurrentSeasonQuery currentSeasonQuery;
     private List<Listener> activeListeners = List.of();
-    private BukkitTask seasonTask;
 
     @Override
     public void onEnable() {
@@ -249,7 +248,7 @@ public final class DynamicBiomes extends JavaPlugin {
             this::reloadConfiguration
         );
 
-        List<Listener> listeners = List.of(
+        List<Listener> listeners = new ArrayList<>(List.of(
             new PaperOrePlaceListener(originTracking),
             new PaperOreBreakListener(oreDropService),
             new PaperOreRemovalListener(originTracking, oreBreakCleanup),
@@ -262,9 +261,12 @@ public final class DynamicBiomes extends JavaPlugin {
             new PaperAnimalBreedingListener(
                 new AnimalBreedingService(animalBreedingPolicyProvider, seasonQuery, Math::random)
             )
-        );
+        ));
+        if (cycleSettings.enabled()) {
+            listeners.add(new PaperSeasonAdvancementListener(seasonAdvancement, cycleSettings));
+        }
 
-        return new RuntimeConfiguration(command, listeners, seasonQuery, cycleSettings, seasonAdvancement);
+        return new RuntimeConfiguration(command, List.copyOf(listeners), seasonQuery);
     }
 
     private CachedCurrentSeasonQuery seasonQueryFor(SeasonCalendar calendar) {
@@ -282,42 +284,24 @@ public final class DynamicBiomes extends JavaPlugin {
             getCommand("dynamicbiomes"),
             "Missing dynamicbiomes command metadata"
         );
-        BukkitTask nextTask = null;
         try {
             for (Listener listener : configuration.listeners()) {
                 getServer().getPluginManager().registerEvents(listener, this);
             }
-            SeasonCycleSettings settings = configuration.cycleSettings();
-            if (settings.enabled()) {
-                nextTask = getServer().getScheduler().runTaskTimer(
-                    this,
-                    new SeasonAdvancementTask(configuration.seasonAdvancement()),
-                    settings.initialDelayTicks(),
-                    settings.intervalTicks()
-                );
-            }
             command.setExecutor(configuration.command());
         } catch (RuntimeException exception) {
             configuration.listeners().forEach(HandlerList::unregisterAll);
-            if (nextTask != null) {
-                nextTask.cancel();
-            }
             throw exception;
         }
 
         unregisterRuntime();
         activeListeners = configuration.listeners();
-        seasonTask = nextTask;
         currentSeasonQuery = configuration.seasonQuery();
     }
 
     private void unregisterRuntime() {
         activeListeners.forEach(HandlerList::unregisterAll);
         activeListeners = List.of();
-        if (seasonTask != null) {
-            seasonTask.cancel();
-            seasonTask = null;
-        }
     }
 
     @Override
@@ -347,8 +331,6 @@ public final class DynamicBiomes extends JavaPlugin {
     private record RuntimeConfiguration(
         DynamicBiomesCommandExecutor command,
         List<Listener> listeners,
-        CachedCurrentSeasonQuery seasonQuery,
-        SeasonCycleSettings cycleSettings,
-        SeasonAdvancementService seasonAdvancement
+        CachedCurrentSeasonQuery seasonQuery
     ) {}
 }

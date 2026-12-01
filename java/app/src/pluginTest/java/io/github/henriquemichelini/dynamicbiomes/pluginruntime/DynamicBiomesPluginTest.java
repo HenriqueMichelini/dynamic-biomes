@@ -7,14 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.destroystokyo.paper.event.server.ServerTickStartEvent;
 import java.io.IOException;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -43,18 +43,13 @@ import org.bukkit.plugin.Plugin;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.CommandResult;
-import org.mockbukkit.mockbukkit.scheduler.BukkitSchedulerMock;
-import org.mockbukkit.mockbukkit.scheduler.RepeatingTask;
-import org.mockbukkit.mockbukkit.scheduler.ScheduledTask;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class DynamicBiomesPluginTest {
-    private static final String SEASON_ADVANCEMENT_TASK_CLASS_NAME =
-        "io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.SeasonAdvancementTask";
-
     private ServerMock server;
+    private int tickNumber;
 
     @BeforeEach
     void setUp() {
@@ -549,8 +544,8 @@ class DynamicBiomesPluginTest {
 
         assertEquals("DynamicBiomes configuration reloaded.", reload.getSender().nextMessage());
         assertEquals("Current season: minecraft:autumn", currentSeason());
-        assertEquals(1, seasonAdvancementTasks().size());
-        server.getScheduler().performTicks(5);
+        assertEquals(1, seasonTickListenerCount(plugin));
+        performSeasonTicks(5);
         assertEquals("Current season: minecraft:winter", currentSeason());
 
         Files.writeString(cycle, """
@@ -563,7 +558,7 @@ class DynamicBiomesPluginTest {
             "DynamicBiomes configuration reloaded.",
             server.executeConsole("dynamicbiomes", "reload").getSender().nextMessage()
         );
-        server.getScheduler().performTicks(14);
+        performSeasonTicks(14);
         assertEquals("Current season: minecraft:winter", currentSeason());
     }
 
@@ -580,7 +575,6 @@ class DynamicBiomesPluginTest {
             """);
         server.getPluginManager().enablePlugin(plugin);
         List<Listener> activeListeners = listenersFor(plugin);
-        List<RepeatingTask> activeTasks = seasonAdvancementTasks();
         Files.writeString(dataFolder.resolve("biome-profiles.yml"), """
             profiles:
               minecraft:forest:
@@ -597,8 +591,7 @@ class DynamicBiomesPluginTest {
             reload.getSender().nextMessage()
         );
         assertEquals(activeListeners, listenersFor(plugin));
-        assertEquals(activeTasks, seasonAdvancementTasks());
-        server.getScheduler().performTicks(5);
+        performSeasonTicks(5);
         assertEquals("Current season: minecraft:summer", currentSeason());
     }
 
@@ -750,99 +743,90 @@ class DynamicBiomesPluginTest {
     }
 
     @Test
-    void withDefaultSeasonCyclePluginSchedulesNoSeasonAdvancementTask() {
+    void withDefaultSeasonCyclePluginDoesNotRegisterASeasonTickListener() {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         server.getPluginManager().enablePlugin(plugin);
 
-        List<ScheduledTask> advancementTasks = scheduledTasks().stream()
-            .filter(task -> SEASON_ADVANCEMENT_TASK_CLASS_NAME.equals(
-                task.getRunnable().getClass().getName()
-            ))
-            .toList();
-
-        assertTrue(
-            advancementTasks.isEmpty(),
-            "Expected no season advancement tasks with default disabled season-cycle.yml"
-        );
+        assertEquals(0, seasonTickListenerCount(plugin));
     }
 
     @Test
-    void withEnabledSeasonCyclePluginSchedulesExactlyOneRepeatingSeasonAdvancementTask()
-        throws IOException {
+    void advancesOnConfiguredTicksAcrossThePaperTickCounterWrap() throws IOException {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         Path dataFolder = plugin.getDataFolder().toPath();
         Files.createDirectories(dataFolder);
-        Files.writeString(
-            dataFolder.resolve("season-cycle.yml"),
-            """
+        Files.writeString(dataFolder.resolve("season-cycle.yml"), """
             advancement:
               enabled: true
               initial-delay-ticks: 5
               interval-ticks: 7
-            """
-        );
+            """);
+        tickNumber = Integer.MAX_VALUE - 1;
 
         server.getPluginManager().enablePlugin(plugin);
 
-        List<RepeatingTask> advancementTasks = scheduledTasks().stream()
-            .filter(RepeatingTask.class::isInstance)
-            .map(RepeatingTask.class::cast)
-            .filter(task -> SEASON_ADVANCEMENT_TASK_CLASS_NAME.equals(
-                task.getRunnable().getClass().getName()
-            ))
-            .toList();
-
-        assertEquals(
-            1,
-            advancementTasks.size(),
-            "Expected exactly one repeating season advancement task"
-        );
-
-        RepeatingTask task = advancementTasks.getFirst();
-        BukkitSchedulerMock scheduler = (BukkitSchedulerMock) server.getScheduler();
-        long expectedFirstRunTick = scheduler.getCurrentTick() + 5L;
-
-        assertEquals(
-            expectedFirstRunTick,
-            task.getScheduledTick(),
-            "Expected first run tick to match configured initial delay"
-        );
-        assertEquals(
-            7L,
-            task.getPeriod(),
-            "Expected task period to match configured interval"
-        );
+        assertEquals(1, seasonTickListenerCount(plugin));
+        performSeasonTicks(4);
+        assertEquals("Current season: minecraft:spring", currentSeason());
+        performSeasonTicks(1);
+        assertEquals("Current season: minecraft:summer", currentSeason());
+        performSeasonTicks(6);
+        assertEquals("Current season: minecraft:summer", currentSeason());
+        performSeasonTicks(1);
+        assertEquals("Current season: minecraft:autumn", currentSeason());
     }
 
-    private List<ScheduledTask> scheduledTasks() {
-        BukkitSchedulerMock scheduler = (BukkitSchedulerMock) server.getScheduler();
-        try {
-            Field scheduledTasksField = BukkitSchedulerMock.class.getDeclaredField("scheduledTasks");
-            scheduledTasksField.setAccessible(true);
-            Object taskList = scheduledTasksField.get(scheduler);
-            Method getCurrentTaskList = taskList.getClass().getDeclaredMethod("getCurrentTaskList");
-            getCurrentTaskList.setAccessible(true);
-            @SuppressWarnings("unchecked")
-            List<ScheduledTask> tasks = (List<ScheduledTask>) getCurrentTaskList.invoke(taskList);
-            return tasks;
-        } catch (ReflectiveOperationException exception) {
-            throw new RuntimeException(
-                "Unable to inspect MockBukkit scheduler task list",
-                exception
-            );
+    @Test
+    void reloadReplacesTheRemainingDelayAndRetainsFullLongTickCounts() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path dataFolder = plugin.getDataFolder().toPath();
+        Files.createDirectories(dataFolder);
+        Path cycle = dataFolder.resolve("season-cycle.yml");
+        String configuration = """
+            advancement:
+              enabled: true
+              initial-delay-ticks: %d
+              interval-ticks: %d
+            """;
+        Files.writeString(cycle, configuration.formatted(3, 7));
+        server.getPluginManager().enablePlugin(plugin);
+        performSeasonTicks(2);
+
+        Files.writeString(cycle, configuration.formatted(Long.MAX_VALUE, 7));
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("dynamicbiomes", "reload").getSender().nextMessage()
+        );
+        assertEquals(1, seasonTickListenerCount(plugin));
+        performSeasonTicks(10);
+        assertEquals("Current season: minecraft:spring", currentSeason());
+
+        Files.writeString(cycle, configuration.formatted(0, Long.MAX_VALUE));
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("dynamicbiomes", "reload").getSender().nextMessage()
+        );
+        assertEquals("Current season: minecraft:spring", currentSeason());
+        performSeasonTicks(1);
+        assertEquals("Current season: minecraft:summer", currentSeason());
+        performSeasonTicks(10);
+        assertEquals("Current season: minecraft:summer", currentSeason());
+    }
+
+    private void performSeasonTicks(int count) {
+        for (int i = 0; i < count; i++) {
+            server.getPluginManager().callEvent(new ServerTickStartEvent(++tickNumber));
         }
+    }
+
+    private static long seasonTickListenerCount(Plugin plugin) {
+        return Arrays.stream(ServerTickStartEvent.getHandlerList().getRegisteredListeners())
+            .filter(registration -> registration.getPlugin() == plugin)
+            .count();
     }
 
     private String currentSeason() {
         return server.executeConsole("dynamicbiomes", "season").getSender().nextMessage();
-    }
-
-    private List<RepeatingTask> seasonAdvancementTasks() {
-        return scheduledTasks().stream()
-            .filter(RepeatingTask.class::isInstance)
-            .map(RepeatingTask.class::cast)
-            .filter(task -> SEASON_ADVANCEMENT_TASK_CLASS_NAME.equals(task.getRunnable().getClass().getName()))
-            .toList();
     }
 
     private static List<Listener> listenersFor(Plugin plugin) {

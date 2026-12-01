@@ -263,7 +263,7 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   ├── infrastructure/
 │   │   │   ├── YamlSeasonStateRepository.java
 │   │   │   ├── YamlSeasonCycleSettingsProvider.java
-│   │   │   └── SeasonAdvancementTask.java
+│   │   │   └── PaperSeasonAdvancementListener.java
 │   │   └── presentation/
 │   │       └── SeasonCommandExecutor.java
 │   └── profile/
@@ -681,14 +681,17 @@ exposure, or changes to soil fertility.
 
 `season-cycle.yml` defines an ordered calendar and optional tick-based
 advancement. The initial delay and interval are whole tick counts within the
-signed 64-bit range. With no calendar entry it uses spring, summer, autumn,
-then winter.
+signed 64-bit range. Advancement counts Paper server tick start events. An
+initial delay of zero advances on the next tick. The countdown pauses with
+the server. With no calendar entry the cycle uses
+spring, summer, autumn, then winter.
 Each configured season must have a matching entry in `season-profiles.yml`.
 Startup restores the persisted season or initializes the first calendar entry.
 A reload that excludes the current season is rejected. Administrators with
 `dynamicbiomes.admin.season` can use `/db season set <namespaced-id>` to select a
 calendar entry. Manual and scheduled transitions atomically persist the new
-season before updating the cached query.
+season before updating the cached query. Scheduled advancement skips the write
+when the calendar contains only the current season.
 
 ### 18.3 Ores
 
