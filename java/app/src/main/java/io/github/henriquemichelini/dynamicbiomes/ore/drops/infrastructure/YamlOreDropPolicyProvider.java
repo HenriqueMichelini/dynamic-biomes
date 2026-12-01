@@ -132,14 +132,13 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
         OreKind oreKind
     ) {
         String rulePath = "policy '" + biomeId.value() + "'.ores." + oreKind.value();
-        Object multiplierValue = oreRule.get(MULTIPLIER_KEY);
         Map<?, ?> rangeMap = oreRule;
-        if (multiplierValue != null) {
+        if (oreRule.containsKey(MULTIPLIER_KEY)) {
             if (oreRule.containsKey(MIN_KEY) || oreRule.containsKey(MAX_KEY)) {
                 throw new IllegalArgumentException("Use either flat bounds or multiplier bounds at " + rulePath);
             }
             String multiplierPath = rulePath + ".multiplier";
-            rangeMap = requiredMapValue(multiplierValue, multiplierPath);
+            rangeMap = requiredMapValue(oreRule.get(MULTIPLIER_KEY), multiplierPath);
             rejectUnknownKeys(rangeMap, multiplierPath, MIN_KEY, MAX_KEY);
         }
 

@@ -181,6 +181,7 @@ class YamlOreDropPolicyProviderTest {
         ores: {'minecraft:iron_ore': {min: 1, max: 2, seasonal-adjustment: {}}}|seasonal-adjustment
         ores: {'minecraft:iron_ore': {multiplier: {min: 1, max: 2, extra: 3}}}|extra
         ores: {'minecraft:iron_ore': {min: 1, multiplier: {min: 1, max: 2}}}|multiplier
+        ores: {'minecraft:iron_ore': {min: 1, max: 2, multiplier: null}}|multiplier
         ores: {'minecraft:iron_oer': {min: 1, max: 2}}|minecraft:iron_oer
         ores: {'minecraft:iron_ore': {min: 1, max: 2, seasonal-adjustments: {'minecraft:summer': {multiplier-factor: 2, extra: true}}}}|extra
         """)
