@@ -708,6 +708,8 @@ cause. Each distinct world UUID occupies one 16-byte BLOB row in `world_uuid`.
 `player_placed_ore` keys separate integer coordinates by the SQLite world ID.
 The first open imports `PLAYER_PLACED` positions from `ore-origins.yml` and
 commits the import with the schema version. The source YAML is preserved.
+The importer uses the file's UTF-8 byte length as the upper bound for YAML
+code points so it can read snapshots larger than the YAML library's default.
 
 Drop eligibility uses one set lookup. Ore placement and pistons moving ore
 reserve write capacity at `HIGHEST` or cancel if capacity is exhausted.

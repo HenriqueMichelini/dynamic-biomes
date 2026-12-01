@@ -7,6 +7,9 @@ import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.io.IOException;
 import java.io.Reader;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -31,7 +34,11 @@ final class LegacyOreOriginReader {
         LoaderOptions options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         DumperOptions dumper = new DumperOptions();
-        try (Reader reader = Files.newBufferedReader(legacyFile)) {
+        try (FileChannel snapshot = FileChannel.open(legacyFile);
+             Reader reader = Channels.newReader(snapshot, StandardCharsets.UTF_8)) {
+            // A UTF-8 snapshot has at most one code point per byte. Older plugin versions
+            // could write snapshots much larger than SnakeYAML's default limit.
+            options.setCodePointLimit((int) Math.min(snapshot.size(), Integer.MAX_VALUE));
             Object loaded = new Yaml(new SafeConstructor(options), new Representer(dumper), dumper, options)
                 .load(reader);
             Map<?, ?> root = requiredMap(loaded, "repository root");

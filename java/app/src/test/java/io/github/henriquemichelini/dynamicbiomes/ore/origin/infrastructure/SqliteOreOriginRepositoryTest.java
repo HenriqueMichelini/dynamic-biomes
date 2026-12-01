@@ -2,6 +2,7 @@ package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginChange;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginPersistenceException;
@@ -9,6 +10,7 @@ import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -40,6 +42,31 @@ class SqliteOreOriginRepositoryTest {
             assertEquals(Set.of(otherWorld, natural), repository.load());
         }
         assertEquals(yaml, Files.readString(legacy));
+    }
+
+    @Test
+    void importsAndReopensLegacySnapshotsLargerThanTheDefaultYamlLimit() throws Exception {
+        Path legacy = directory.resolve("ore-origins.yml");
+        UUID world = UUID.fromString("fdab89dd-8aac-4be0-9c26-8752ae6ce85e");
+        Set<BlockPosition> placed = new HashSet<>();
+        StringBuilder yaml = new StringBuilder("origins:\n");
+        for (int x = 0; x < 40_000; x++) {
+            BlockPosition position = position(world, x);
+            placed.add(position);
+            yaml.append(entry(position, "PLAYER_PLACED"));
+        }
+        yaml.append(entry(position(world, -1), "NATURAL"));
+        String snapshot = yaml.toString();
+        assertTrue(snapshot.length() > 3_145_728);
+        Files.writeString(legacy, snapshot);
+
+        try (var repository = open()) {
+            assertEquals(placed, repository.load());
+        }
+        try (var repository = open()) {
+            assertEquals(placed, repository.load());
+        }
+        assertEquals(snapshot, Files.readString(legacy));
     }
 
     @Test
