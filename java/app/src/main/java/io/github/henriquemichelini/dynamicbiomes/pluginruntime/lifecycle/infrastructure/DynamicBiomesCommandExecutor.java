@@ -1,12 +1,17 @@
 package io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.command.TabExecutor;
 
-final class DynamicBiomesCommandExecutor implements CommandExecutor {
+final class DynamicBiomesCommandExecutor implements TabExecutor {
     private static final String DIAGNOSTICS_PERMISSION = "dynamicbiomes.admin.diagnostics";
     private static final String RELOAD_PERMISSION = "dynamicbiomes.admin.reload";
 
@@ -69,9 +74,30 @@ final class DynamicBiomesCommandExecutor implements CommandExecutor {
             return true;
         }
 
-        String diagnosticsUsage = sender.hasPermission(DIAGNOSTICS_PERMISSION) ? "|diagnostics" : "";
-        String reloadUsage = sender.hasPermission(RELOAD_PERMISSION) ? "|reload" : "";
-        sender.sendMessage("Usage: /dynamicbiomes <season|biome|inspect" + diagnosticsUsage + reloadUsage + ">");
+        sender.sendMessage("Usage: /dynamicbiomes <" + String.join("|", subcommandsFor(sender)) + ">");
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            String prefix = args[0].toLowerCase(Locale.ROOT);
+            return subcommandsFor(sender).stream().filter(name -> name.startsWith(prefix)).toList();
+        }
+        if (args.length > 1 && args[0].equalsIgnoreCase("season") && seasonCommandExecutor instanceof TabCompleter completer) {
+            return completer.onTabComplete(sender, command, alias, args);
+        }
+        return List.of();
+    }
+
+    private static List<String> subcommandsFor(CommandSender sender) {
+        List<String> subcommands = new ArrayList<>(List.of("season", "biome", "inspect"));
+        if (sender.hasPermission(DIAGNOSTICS_PERMISSION)) {
+            subcommands.add("diagnostics");
+        }
+        if (sender.hasPermission(RELOAD_PERMISSION)) {
+            subcommands.add("reload");
+        }
+        return subcommands;
     }
 }

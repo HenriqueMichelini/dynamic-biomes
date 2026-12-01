@@ -29,6 +29,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventPriority;
@@ -43,6 +44,7 @@ import org.bukkit.plugin.Plugin;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.CommandResult;
+import org.mockbukkit.mockbukkit.plugin.PluginManagerMock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -743,6 +745,100 @@ class DynamicBiomesPluginTest {
     }
 
     @Test
+    void partialCandidateRegistrationFailureLeavesTheActiveRuntimeUsable() throws IOException {
+        MockBukkit.unmock();
+        var failingServer = MockBukkit.mock(new RegistrationFailingServer());
+        server = failingServer;
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path dataFolder = plugin.getDataFolder().toPath();
+        Files.createDirectories(dataFolder);
+        Path cycleFile = dataFolder.resolve("season-cycle.yml");
+        Files.writeString(cycleFile, """
+            advancement: {enabled: true, initial-delay-ticks: 3, interval-ticks: 7}
+            """);
+        server.getPluginManager().enablePlugin(plugin);
+        assertEquals(1, seasonTickListenerCount(plugin));
+        performSeasonTicks(1);
+
+        var command = server.getPluginCommand("dynamicbiomes");
+        var initialExecutor = command.getExecutor();
+        List<Listener> initialListeners = listenersFor(plugin);
+        Files.writeString(cycleFile, """
+            calendar: [minecraft:spring, minecraft:winter]
+            advancement: {enabled: true, initial-delay-ticks: 1, interval-ticks: 7}
+            """);
+
+        failingServer.registrationsBeforeFailure = initialListeners.size();
+        assertEquals(
+            "DynamicBiomes reload failed. See the server log for details.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        assertEquals(0, failingServer.registrationsBeforeFailure);
+        assertEquals(initialExecutor, command.getExecutor());
+        assertEquals(initialListeners, listenersFor(plugin));
+
+        performSeasonTicks(1);
+        assertEquals("Current season: minecraft:spring", currentSeason());
+        performSeasonTicks(1);
+        assertEquals("Current season: minecraft:summer", currentSeason());
+
+        assertEquals("Current season: minecraft:spring",
+            server.executeConsole("db", "season", "set", "minecraft:spring").getSender().nextMessage());
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        assertEquals(initialListeners.size(), listenersFor(plugin).size());
+        assertTrue(listenersFor(plugin).stream().noneMatch(initialListeners::contains));
+        performSeasonTicks(1);
+        assertEquals("Current season: minecraft:winter", currentSeason());
+    }
+
+    @Test
+    void completesAllowedCommandsAndUsesTheCalendarFromTheActiveRuntime() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        var command = server.getPluginCommand("dynamicbiomes");
+        var unprivileged = (CommandSender) Proxy.newProxyInstance(
+            CommandSender.class.getClassLoader(),
+            new Class<?>[] { CommandSender.class },
+            (proxy, method, arguments) -> {
+                if ("hasPermission".equals(method.getName())) {
+                    return false;
+                }
+                throw new UnsupportedOperationException(method.getName());
+            }
+        );
+        var operator = server.getConsoleSender();
+
+        assertEquals(
+            List.of("season", "biome", "inspect"),
+            command.tabComplete(unprivileged, "db", new String[] { "" })
+        );
+        assertEquals(List.of(), command.tabComplete(unprivileged, "db", new String[] { "season", "" }));
+        assertEquals(List.of("reload"), command.tabComplete(operator, "db", new String[] { "R" }));
+        assertEquals(List.of("set"), command.tabComplete(operator, "db", new String[] { "season", "S" }));
+        assertEquals(
+            List.of("minecraft:spring", "minecraft:summer"),
+            command.tabComplete(operator, "db", new String[] { "season", "set", "minecraft:s" })
+        );
+
+        Path dataFolder = plugin.getDataFolder().toPath();
+        Files.writeString(dataFolder.resolve("season-cycle.yml"), """
+            calendar: [minecraft:spring, minecraft:winter]
+            advancement: {enabled: false, initial-delay-ticks: 5, interval-ticks: 7}
+            """);
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        assertEquals(
+            List.of("minecraft:spring", "minecraft:winter"),
+            command.tabComplete(operator, "db", new String[] { "season", "set", "" })
+        );
+    }
+
+    @Test
     void withDefaultSeasonCyclePluginDoesNotRegisterASeasonTickListener() {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         server.getPluginManager().enablePlugin(plugin);
@@ -834,6 +930,25 @@ class DynamicBiomesPluginTest {
             .map(registeredListener -> registeredListener.getListener())
             .distinct()
             .toList();
+    }
+
+    private static final class RegistrationFailingServer extends ServerMock {
+        private int registrationsBeforeFailure;
+
+        private final PluginManagerMock pluginManager = new PluginManagerMock(this) {
+            @Override
+            public void registerEvents(Listener listener, Plugin plugin) {
+                super.registerEvents(listener, plugin);
+                if (registrationsBeforeFailure > 0 && --registrationsBeforeFailure == 0) {
+                    throw new IllegalStateException("Simulated event registration failure");
+                }
+            }
+        };
+
+        @Override
+        public PluginManagerMock getPluginManager() {
+            return pluginManager;
+        }
     }
 
     private static final class MessageRecordingHandler extends Handler {

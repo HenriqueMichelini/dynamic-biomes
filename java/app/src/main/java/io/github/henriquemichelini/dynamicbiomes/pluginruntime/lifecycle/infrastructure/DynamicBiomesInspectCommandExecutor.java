@@ -13,6 +13,8 @@ final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
     private static final String PLAYER_ONLY =
         "This command can only be used by a player.";
     private static final String USAGE = "Usage: /dynamicbiomes inspect";
+    private static final String UNSUPPORTED_TARGET =
+        "Inspection: target must be a supported ore or crop";
     private static final int TARGET_BLOCK_MAX_DISTANCE = 5;
 
     private final List<BiFunction<CommandSender, Block, Boolean>> diagnostics;
@@ -43,7 +45,7 @@ final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
         Block targetBlock = player.getTargetBlockExact(TARGET_BLOCK_MAX_DISTANCE);
         if (targetBlock == null) {
             sender.sendMessage("Target block: none");
-            sender.sendMessage("Inspection: not an inspected ore");
+            sender.sendMessage(UNSUPPORTED_TARGET);
             return true;
         }
 
@@ -54,7 +56,7 @@ final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
             }
         }
 
-        sender.sendMessage("Inspection: not an inspected ore");
+        sender.sendMessage(UNSUPPORTED_TARGET);
         return true;
     }
 }

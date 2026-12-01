@@ -222,7 +222,7 @@ public final class DynamicBiomes extends JavaPlugin {
         );
 
         DynamicBiomesCommandExecutor command = new DynamicBiomesCommandExecutor(
-            new SeasonCommandExecutor(seasonQuery, seasonAdvancement::setCurrentSeason),
+            new SeasonCommandExecutor(seasonQuery, seasonAdvancement::setCurrentSeason, seasonCalendar.seasons()),
             new BiomeCommandExecutor(biomeResolver),
             new DynamicBiomesInspectCommandExecutor(
                 List.of(

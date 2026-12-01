@@ -39,7 +39,7 @@ class DynamicBiomesInspectCommandExecutorTest {
     }
 
     @Test
-    void preservesExistingFallbackForUnhandledTargets() {
+    void identifiesSupportedTargetsWhenNoDiagnosticApplies() {
         RecordingSender sender = RecordingSender.playerLookingAt(Material.STONE);
         DynamicBiomesInspectCommandExecutor command =
             new DynamicBiomesInspectCommandExecutor(List.of((ignored, block) -> false));
@@ -55,10 +55,25 @@ class DynamicBiomesInspectCommandExecutorTest {
         assertEquals(
             List.of(
                 "Target block: STONE",
-                "Inspection: not an inspected ore"
+                "Inspection: target must be a supported ore or crop"
             ),
             sender.messages
         );
+    }
+
+    @Test
+    void identifiesSupportedTargetsWhenLookingAtEmptySpace() {
+        RecordingSender sender = RecordingSender.playerLookingAt(null);
+        RecordingDiagnostic diagnostic = new RecordingDiagnostic(true, "handled");
+        DynamicBiomesInspectCommandExecutor command =
+            new DynamicBiomesInspectCommandExecutor(List.of(diagnostic::inspect));
+
+        assertTrue(command.onCommand(sender.commandSender(), null, "db", new String[] { "inspect" }));
+        assertEquals(
+            List.of("Target block: none", "Inspection: target must be a supported ore or crop"),
+            sender.messages
+        );
+        assertEquals(0, diagnostic.callCount);
     }
 
     @Test
@@ -108,7 +123,7 @@ class DynamicBiomesInspectCommandExecutorTest {
 
         private static RecordingSender playerLookingAt(Material material) {
             RecordingSender sender = new RecordingSender();
-            Block block = block(material);
+            Block block = material == null ? null : block(material);
             Player player = (Player) Proxy.newProxyInstance(
                 Player.class.getClassLoader(),
                 new Class<?>[] { Player.class },
