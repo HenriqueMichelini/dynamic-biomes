@@ -6,6 +6,8 @@ Found **46 issues and gaps** across ten reports. One is high severity, 12 are me
 
 Use the remediation prompt to recheck, assign, implement, and verify the findings against the current checkout. Source citations in the individual reports point to the audited commit. [Orchestration prompt](orchestration-prompt.md)
 
+The remediation tracker records the outcome and verification evidence for all 46 IDs. [Remediation tracker](remediation.md)
+
 ## Follow-up evidence on `main`
 
 At publication, `main` had advanced to `b8f0fff`. These changes affect the disposition of several findings in the original audit.
