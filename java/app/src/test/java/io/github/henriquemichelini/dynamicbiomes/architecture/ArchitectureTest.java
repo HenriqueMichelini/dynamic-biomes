@@ -16,6 +16,7 @@ class ArchitectureTest {
     private static final String PLUGIN_RUNTIME = ROOT + ".pluginruntime..";
     private static final String BIOME = ROOT + ".biome..";
     private static final String SEASONS = ROOT + ".seasons..";
+    private static final String SPATIAL = ROOT + ".spatial..";
     private static final String CROP_YIELD_DOMAIN =
         ROOT + ".crops.yield.domain..";
     // New top-level production packages are treated as feature contexts until classified here.
@@ -46,7 +47,8 @@ class ArchitectureTest {
         ROOT + ".seasons.profile.domain.SeasonProfile",
         ROOT + ".seasons.profile.domain.SeasonClimateAdjustment",
         ROOT + ".seasons.profile.domain.SeasonalAdjustment",
-        ROOT + ".seasons.profile.domain.SeasonProfileProvider"
+        ROOT + ".seasons.profile.domain.SeasonProfileProvider",
+        ROOT + ".seasons.profile.domain.MissingSeasonProfileException"
     );
     private static final Set<String> FILE_IO_TYPES = Set.of(
         "java.io.File",
@@ -247,8 +249,17 @@ class ArchitectureTest {
     @Test
     void spatialMustRemainFrameworkAndInfrastructureIndependent() {
         noClasses()
-            .that().resideInAnyPackage(ROOT + ".spatial..")
+            .that().resideInAnyPackage(SPATIAL)
             .should().dependOnClassesThat(DOMAIN_OR_SPATIAL_FORBIDDEN_DEPENDENCY)
+            .allowEmptyShould(true)
+            .check(productionClasses);
+    }
+
+    @Test
+    void spatialMustNotDependOnOtherProjectPackages() {
+        noClasses()
+            .that().resideInAnyPackage(SPATIAL)
+            .should().dependOnClassesThat(resideInAnyPackage(ROOT + "..").and(resideInAnyPackage(SPATIAL).negate()))
             .allowEmptyShould(true)
             .check(productionClasses);
     }

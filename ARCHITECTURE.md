@@ -144,6 +144,7 @@ Responsibilities:
 - Must own **no gameplay behavior**.
 - Must own **no persistence decisions**.
 - Must import **no Bukkit types**.
+- Must not depend on other project packages.
 - May use Lombok compile-time annotations under the same restrictions as domain
   packages.
 
