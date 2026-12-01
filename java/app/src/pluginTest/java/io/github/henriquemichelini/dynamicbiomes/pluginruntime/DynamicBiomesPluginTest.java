@@ -228,6 +228,9 @@ class DynamicBiomesPluginTest {
         assertTrue(listenerClassNames.contains(
             "io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure.PaperAnimalBreedingListener"
         ));
+        assertTrue(listenerClassNames.contains(
+            "io.github.henriquemichelini.dynamicbiomes.animals.drops.infrastructure.PaperAnimalDropListener"
+        ));
     }
 
     @Test

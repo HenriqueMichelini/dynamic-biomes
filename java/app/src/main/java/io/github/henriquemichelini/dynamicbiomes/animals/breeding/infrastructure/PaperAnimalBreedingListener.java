@@ -1,21 +1,29 @@
 package io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure;
 
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.application.AnimalBreedingService;
-import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.infrastructure.PaperAnimalMapper;
 import java.util.Objects;
+import java.util.function.Consumer;
+import org.bukkit.Location;
+import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Animals;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Sheep;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.entity.EntityBreedEvent;
 
 public final class PaperAnimalBreedingListener implements Listener {
     private final AnimalBreedingService breedingService;
+    private final Consumer<Runnable> nextTick;
 
-    public PaperAnimalBreedingListener(AnimalBreedingService breedingService) {
+    public PaperAnimalBreedingListener(AnimalBreedingService breedingService, Consumer<Runnable> nextTick) {
         this.breedingService = Objects.requireNonNull(breedingService);
+        this.nextTick = Objects.requireNonNull(nextTick);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -29,16 +37,33 @@ public final class PaperAnimalBreedingListener implements Listener {
             return;
         }
 
-        AnimalKind animal = switch (childType) {
-            case COW -> AnimalKind.COW;
-            case SHEEP -> AnimalKind.SHEEP;
-            case PIG -> AnimalKind.PIG;
-            case CHICKEN -> AnimalKind.CHICKEN;
-            default -> null;
-        };
-        if (animal != null && wasPlayerFed(event) && !breedingService.allowsBreeding(animal)) {
-            event.setCancelled(true);
+        AnimalKind animal = PaperAnimalMapper.kind(childType);
+        if (animal == null || !wasPlayerFed(event)) {
+            return;
         }
+
+        int offspring = breedingService.offspringCount(animal, PaperAnimalMapper.position(event.getMother()));
+        if (offspring == 0) {
+            event.setCancelled(true);
+        } else if (offspring == 2) {
+            // The vanilla child enters the world after the breed event finishes.
+            nextTick.accept(() -> spawnTwinAfterVanillaBirth(event, childType));
+        }
+    }
+
+    private static void spawnTwinAfterVanillaBirth(EntityBreedEvent event, EntityType type) {
+        LivingEntity child = event.getEntity();
+        if (event.isCancelled() || !child.isValid() || child.isDead()) {
+            return;
+        }
+
+        Location location = child.getLocation();
+        child.getWorld().spawnEntity(location, type, SpawnReason.BREEDING, sibling -> {
+            ((Ageable) sibling).setBaby();
+            if (child instanceof Sheep original && sibling instanceof Sheep twin) {
+                twin.setColor(original.getColor());
+            }
+        });
     }
 
     private static boolean wasPlayerFed(EntityBreedEvent event) {

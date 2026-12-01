@@ -16,8 +16,18 @@ public record AnimalBreedingPolicy(Map<SeasonId, Double> seasonalChances) {
         });
     }
 
-    public boolean allowsBreeding(SeasonId season, DoubleSupplier variationSource) {
-        double chance = seasonalChances.getOrDefault(season, 1.0);
+    public int offspringCount(SeasonId season, double suitability, DoubleSupplier variationSource) {
+        double baseChance = seasonalChances.getOrDefault(season, 1.0);
+        double breedingChance = Math.min(1.0, baseChance * suitability);
+        if (!passes(breedingChance, variationSource)) {
+            return 0;
+        }
+
+        double twinChance = Math.max(0.0, suitability - 1.0);
+        return passes(twinChance, variationSource) ? 2 : 1;
+    }
+
+    private static boolean passes(double chance, DoubleSupplier variationSource) {
         if (chance == 1.0) {
             return true;
         }

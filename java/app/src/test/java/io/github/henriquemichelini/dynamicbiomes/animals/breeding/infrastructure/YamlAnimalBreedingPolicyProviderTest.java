@@ -1,12 +1,11 @@
 package io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.InvalidAnimalBreedingPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import java.io.IOException;
@@ -35,10 +34,10 @@ class YamlAnimalBreedingPolicyProviderTest {
         SeasonId winter = new SeasonId("minecraft:winter");
         var cowPolicy = provider.policyFor(AnimalKind.COW).orElseThrow();
 
-        assertFalse(cowPolicy.allowsBreeding(winter, () -> 0.5));
-        assertFalse(cowPolicy.allowsBreeding(new SeasonId("server:dry-season"), () -> 0.0));
-        assertTrue(cowPolicy.allowsBreeding(new SeasonId("minecraft:spring"), () -> 0.5));
-        assertTrue(provider.policyFor(AnimalKind.CHICKEN).orElseThrow().allowsBreeding(winter, () -> 0.5));
+        assertEquals(0, cowPolicy.offspringCount(winter, 1.0, () -> 0.5));
+        assertEquals(0, cowPolicy.offspringCount(new SeasonId("server:dry-season"), 1.0, () -> 0.0));
+        assertEquals(1, cowPolicy.offspringCount(new SeasonId("minecraft:spring"), 1.0, () -> 0.5));
+        assertEquals(1, provider.policyFor(AnimalKind.CHICKEN).orElseThrow().offspringCount(winter, 1.0, () -> 0.5));
         assertTrue(provider.policyFor(AnimalKind.SHEEP).isEmpty());
     }
 

@@ -1,8 +1,7 @@
 package io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import java.util.Map;
@@ -22,7 +21,7 @@ class AnimalBreedingPolicyTest {
     void allowsBreedingInAnUnconfiguredSeasonWithoutRolling() {
         AnimalBreedingPolicy policy = new AnimalBreedingPolicy(Map.of(WINTER, 0.5));
 
-        assertTrue(policy.allowsBreeding(SPRING, UNEXPECTED_ROLL));
+        assertEquals(1, policy.offspringCount(SPRING, 1.0, UNEXPECTED_ROLL));
     }
 
     @Test
@@ -31,17 +30,33 @@ class AnimalBreedingPolicyTest {
             Map.of(WINTER, 0.0, SPRING, 1.0)
         );
 
-        assertFalse(policy.allowsBreeding(WINTER, UNEXPECTED_ROLL));
-        assertTrue(policy.allowsBreeding(SPRING, UNEXPECTED_ROLL));
+        assertEquals(0, policy.offspringCount(WINTER, 1.5, UNEXPECTED_ROLL));
+        assertEquals(1, policy.offspringCount(SPRING, 1.0, UNEXPECTED_ROLL));
     }
 
     @Test
     void allowsBreedingOnlyForARollStrictlyBelowTheConfiguredChance() {
         AnimalBreedingPolicy policy = new AnimalBreedingPolicy(Map.of(WINTER, 0.5));
 
-        assertTrue(policy.allowsBreeding(WINTER, () -> Math.nextDown(0.5)));
-        assertFalse(policy.allowsBreeding(WINTER, () -> 0.5));
-        assertFalse(policy.allowsBreeding(WINTER, () -> 0.75));
+        assertEquals(1, policy.offspringCount(WINTER, 1.0, () -> Math.nextDown(0.5)));
+        assertEquals(0, policy.offspringCount(WINTER, 1.0, () -> 0.5));
+        assertEquals(0, policy.offspringCount(WINTER, 1.0, () -> 0.75));
+    }
+
+    @Test
+    void scalesTheSeasonalBaseChanceInHarshAndFavorableClimates() {
+        AnimalBreedingPolicy policy = new AnimalBreedingPolicy(Map.of(WINTER, 0.6));
+
+        assertEquals(0, policy.offspringCount(WINTER, 0.3, () -> 0.2));
+        assertEquals(1, policy.offspringCount(WINTER, 1.5, () -> 0.7));
+    }
+
+    @Test
+    void favorableClimateRollsForATwinAfterBreedingSucceeds() {
+        AnimalBreedingPolicy policy = new AnimalBreedingPolicy(Map.of());
+
+        assertEquals(2, policy.offspringCount(SPRING, 1.5, () -> Math.nextDown(0.5)));
+        assertEquals(1, policy.offspringCount(SPRING, 1.5, () -> 0.5));
     }
 
     @ParameterizedTest
@@ -60,7 +75,7 @@ class AnimalBreedingPolicyTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> policy.allowsBreeding(WINTER, () -> roll)
+            () -> policy.offspringCount(WINTER, 1.0, () -> roll)
         );
     }
 }

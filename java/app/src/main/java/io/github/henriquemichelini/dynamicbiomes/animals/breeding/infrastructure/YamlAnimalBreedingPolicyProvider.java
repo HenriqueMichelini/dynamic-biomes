@@ -2,7 +2,7 @@ package io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructur
 
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalBreedingPolicy;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalBreedingPolicyProvider;
-import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.InvalidAnimalBreedingPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import java.io.IOException;

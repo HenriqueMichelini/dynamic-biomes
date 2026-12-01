@@ -1,4 +1,4 @@
-package io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain;
+package io.github.henriquemichelini.dynamicbiomes.animals.identity.domain;
 
 import java.util.Optional;
 

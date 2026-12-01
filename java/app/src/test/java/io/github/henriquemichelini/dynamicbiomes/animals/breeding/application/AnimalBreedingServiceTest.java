@@ -1,19 +1,36 @@
 package io.github.henriquemichelini.dynamicbiomes.animals.breeding.application;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalBreedingPolicy;
-import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.animals.climate.application.AnimalClimateService;
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
+import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class AnimalBreedingServiceTest {
     private static final SeasonId SPRING = new SeasonId("minecraft:spring");
     private static final SeasonId WINTER = new SeasonId("minecraft:winter");
+    private static final WorldReference WORLD = new WorldReference(new UUID(0, 1));
+    private static final BlockPosition SNOWY = new BlockPosition(WORLD, 0, 64, 0);
+    private static final BlockPosition MILD = new BlockPosition(WORLD, 20, 64, 0);
 
     @Test
     void usesCurrentSeasonAndPolicyForTheRequestedAnimal() {
@@ -25,23 +42,44 @@ class AnimalBreedingServiceTest {
         AnimalBreedingService service = new AnimalBreedingService(
             animal -> Optional.ofNullable(policies.get(animal)),
             season::get,
+            new AnimalClimateService(
+                position -> { throw new UnsupportedBiomeException("No biome profile"); },
+                id -> { throw new AssertionError("No biome profile is available"); }
+            ),
             () -> 0.5
         );
 
-        assertTrue(service.allowsBreeding(AnimalKind.COW));
+        assertEquals(1, service.offspringCount(AnimalKind.COW, MILD));
         season.set(WINTER);
-        assertFalse(service.allowsBreeding(AnimalKind.COW));
-        assertTrue(service.allowsBreeding(AnimalKind.SHEEP));
+        assertEquals(0, service.offspringCount(AnimalKind.COW, MILD));
+        assertEquals(1, service.offspringCount(AnimalKind.SHEEP, MILD));
     }
 
     @Test
-    void preservesVanillaForAnUnconfiguredAnimalWithoutQueryingSeasonOrRolling() {
+    void appliesBiomeAndLiveSeasonWithNoExplicitAnimalRule() {
+        AtomicReference<SeasonId> season = new AtomicReference<>(SPRING);
+        AnimalClimateService climate = new AnimalClimateService(
+            position -> position.equals(SNOWY)
+                ? biome("snowy_plains", 0.34)
+                : biome("plains", 0.64),
+            id -> new SeasonProfile(id, new SeasonClimateAdjustment(
+                new SeasonalAdjustment(id.equals(WINTER) ? -0.2 : 0.0), new SeasonalAdjustment(0.1)
+            ))
+        );
         AnimalBreedingService service = new AnimalBreedingService(
-            animal -> Optional.empty(),
-            () -> { throw new AssertionError("No policy is configured"); },
-            () -> { throw new AssertionError("No policy is configured"); }
+            animal -> Optional.empty(), season::get, climate, () -> 0.4
         );
 
-        assertTrue(service.allowsBreeding(AnimalKind.PIG));
+        assertEquals(1, service.offspringCount(AnimalKind.PIG, SNOWY));
+        season.set(WINTER);
+        assertEquals(0, service.offspringCount(AnimalKind.PIG, SNOWY));
+        assertEquals(1, service.offspringCount(AnimalKind.PIG, MILD));
+    }
+
+    private static BiomeContext biome(String name, double temperature) {
+        BiomeId id = new BiomeId("minecraft:" + name);
+        return new BiomeContext(id, new BiomeProfile(
+            id, new ClimateProfile(new Humidity(0.51), new Temperature(temperature)), new Fertility(0.5)
+        ));
     }
 }

@@ -1,10 +1,10 @@
-# Optional seasonal chances for player-fed cow, sheep, pig, and chicken breeding.
-# Each number is the chance that an otherwise successful breeding attempt proceeds.
-# Use a namespaced season ID and a chance from 0.0 (always fails) to 1.0 (vanilla).
-# Unlisted animals and seasons use vanilla behavior.
-# Paper consumes the food before evaluating the breeding result.
+# Optional base breeding chances for player-fed cows, sheep, pigs, and chickens.
+# Keys are namespaced season IDs. Base chances range from 0.0 to 1.0.
+# An unlisted animal or season has a base chance of 1.0.
+# Animal climate rules multiply this base chance using the biome and season.
+# A base chance of 0.0 always blocks breeding. Paper has already consumed the food.
 #
-# To enable a rule, replace the empty map below with entries like these:
+# To configure a base chance, replace the empty map with entries like these:
 # cow:
 #   minecraft:winter: 0.5
 {}

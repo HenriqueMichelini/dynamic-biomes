@@ -1,5 +1,10 @@
 # Animal domain handoff
 
+This handoff records the original seasonal breeding implementation and its
+Paper trials. The current animal domain adds local biome climate to breeding,
+bonus offspring, and death drops. See [Architecture §18.5](../ARCHITECTURE.md#185-trees-and-animals)
+for the current rules.
+
 Reviewed on 2026-12-01 at `main` commit `6bda30d222de123cfcec8a5caf050f3fe57ecf08`.
 The documented animal feature is already implemented and wired into Paper.
 Operators can configure seasonal breeding chances for player-fed cows, sheep,
@@ -10,7 +15,7 @@ and the GitHub open-issue query returned no results.
 [Goal cards](implementation/) ·
 [Project issues](https://github.com/HenriqueMichelini/dynamic-biomes/issues)
 
-## Implemented
+## Original seasonal breeding implementation
 
 - **Animal identity and policy.** `AnimalKind` supports the exact YAML keys
   `cow`, `sheep`, `pig`, and `chicken`. `AnimalBreedingPolicy` stores immutable
@@ -18,7 +23,7 @@ and the GitHub open-issue query returned no results.
   or a chance of 1 allows the Paper event to continue. A chance of 0 always
   denies it. Intermediate chances allow it when the supplied roll is strictly
   below the chance. Only intermediate chances draw a roll.
-  [AnimalKind](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/animals/breeding/domain/AnimalKind.java#L5) ·
+  [AnimalKind](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/animals/identity/domain/AnimalKind.java#L5) ·
   [AnimalBreedingPolicy](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/animals/breeding/domain/AnimalBreedingPolicy.java#L7)
 - **Use-case orchestration.** `AnimalBreedingService` looks up the animal policy
   through the typed `AnimalBreedingPolicyProvider` port. An absent policy allows
@@ -131,7 +136,7 @@ trials left both parents at `Age: 0`. Both servers stopped cleanly.
   [Listener test](../java/app/src/test/java/io/github/henriquemichelini/dynamicbiomes/animals/breeding/infrastructure/PaperAnimalBreedingListenerTest.java) ·
   [Packaged-plugin tests](../java/app/src/pluginTest/java/io/github/henriquemichelini/dynamicbiomes/pluginruntime/DynamicBiomesPluginTest.java#L100)
 
-## Unimplemented behavior and open decisions
+## Open decisions from the original handoff
 
 | Area | Current limit and decision needed before implementation |
 | --- | --- |

@@ -1,8 +1,8 @@
 # DynamicBiomes
 
 DynamicBiomes is a Paper 1.21.4 plugin for biome- and season-aware Minecraft
-gameplay. It adjusts ore drops, crop growth and harvests, and tree generation.
-Server operators can also configure seasonal breeding chances for farm animals.
+gameplay. It adjusts ore drops, crop growth and harvests, tree generation,
+and farm animal breeding and death drops.
 
 ## Build and install
 
@@ -62,7 +62,7 @@ Unrecognized settings in `crop-growth.yml`, `crop-yields.yml`, or `crop-profiles
 | `crop-profiles.yml` | Environmental preferences for wheat, carrots, potatoes, and beetroot. |
 | `crop-growth.yml`, `crop-yields.yml` | Crop-wide tuning and optional season factors. Existing rules for a specific biome and crop take precedence. |
 | `tree-growth.yml` | Chances of eligible tree generation by biome and season. The bundled forest rule leaves spring at its vanilla rate. |
-| `animal-breeding.yml` | Optional chances for player-fed cows, sheep, pigs, and chickens by season. The bundled file leaves breeding vanilla. |
+| `animal-breeding.yml` | Optional base chances for player-fed cows, sheep, pigs, and chickens by season. The bundled file uses a base chance of 1.0 before applying local climate. |
 
 The `ore-origin-writer` section of `config.yml` accepts positive integers for
 `queue-capacity` (4,096 slots), `batch-size` (128 changes), `retry-delay-ms`
@@ -92,6 +92,15 @@ Crop-wide growth and yield rules also apply wherever a biome has a profile. The
 bundled tree rules cover forest. Silk Touch and player-placed ore retain vanilla
 drops. For eligible natural ore, multipliers apply to the quantity Paper
 already computed with Fortune.
+
+Cows, sheep, pigs, and chickens use biome temperature and humidity adjusted
+by the current season. Breeding uses the mother's location. With the bundled
+profiles, snowy plains in winter has about a 30% breeding chance at the
+default base chance, and plains in spring has a 30% chance of twins after a
+successful attempt. A base chance of zero always blocks breeding. Death drops
+use the animal's location and scale the meat, leather, wool, and feathers
+already rolled by Paper. This also applies to cooked meat and Looting-adjusted
+quantities. Climate is neutral when a biome profile is missing.
 
 A successful reload preserves the current season and restarts the configured
 advancement countdown. The countdown uses active Paper server ticks and pauses

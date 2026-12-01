@@ -8,16 +8,36 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.application.AnimalBreedingService;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalBreedingPolicy;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalBreedingPolicyProvider;
-import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.animals.climate.application.AnimalClimateService;
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Animals;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.entity.EntityBreedEvent;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
@@ -28,6 +48,8 @@ class PaperAnimalBreedingListenerTest {
     private static final SeasonId WINTER = new SeasonId("minecraft:winter");
     private static final ItemStack BREED_ITEM = new ItemStack() {};
     private static final UUID FEEDER = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
+    private static final World TEST_WORLD = world(new AtomicBoolean());
 
     @ParameterizedTest
     @CsvSource({"COW, COW", "SHEEP, SHEEP", "PIG, PIG", "CHICKEN, CHICKEN"})
@@ -130,12 +152,51 @@ class PaperAnimalBreedingListenerTest {
         assertEquals(3, event.getExperience());
     }
 
+    @ParameterizedTest
+    @CsvSource({"true, false, true", "false, false, false", "true, true, false"})
+    void spawnsABonusBabyOnlyAfterAnUncancelledVanillaBirth(
+        boolean childSpawned, boolean laterCancelled, boolean shouldSpawnTwin
+    ) {
+        AtomicBoolean twinIsBaby = new AtomicBoolean();
+        LivingEntity child = entityProxy(Animals.class, EntityType.COW, null, world(twinIsBaby), childSpawned, null);
+        EntityBreedEvent event = new EntityBreedEvent(
+            child, entity(EntityType.COW), entity(EntityType.COW), player(), BREED_ITEM, 3
+        );
+        BiomeId biome = new BiomeId("minecraft:plains");
+        AnimalClimateService favorableClimate = new AnimalClimateService(
+            position -> new BiomeContext(biome, new BiomeProfile(
+                biome, new ClimateProfile(new Humidity(0.5), new Temperature(0.6)), new Fertility(0.5)
+            )),
+            id -> new SeasonProfile(id, new SeasonClimateAdjustment(
+                new SeasonalAdjustment(0.0), new SeasonalAdjustment(0.0)
+            ))
+        );
+        List<Runnable> scheduledTasks = new ArrayList<>();
+        PaperAnimalBreedingListener listener = new PaperAnimalBreedingListener(
+            new AnimalBreedingService(animal -> Optional.empty(), () -> WINTER, favorableClimate, () -> 0.0),
+            scheduledTasks::add
+        );
+
+        listener.onEntityBreed(event);
+
+        assertFalse(twinIsBaby.get());
+        assertEquals(1, scheduledTasks.size());
+        event.setCancelled(laterCancelled);
+        scheduledTasks.getFirst().run();
+        assertEquals(shouldSpawnTwin, twinIsBaby.get());
+        assertEquals(3, event.getExperience());
+    }
+
     private static PaperAnimalBreedingListener listener(AnimalBreedingPolicyProvider provider) {
         return new PaperAnimalBreedingListener(new AnimalBreedingService(
             provider,
             () -> WINTER,
+            new AnimalClimateService(
+                position -> { throw new UnsupportedBiomeException("No biome profile"); },
+                season -> { throw new AssertionError("No biome profile is available"); }
+            ),
             () -> { throw new AssertionError("No roll is needed for these policies"); }
-        ));
+        ), task -> { throw new AssertionError("These policies cannot produce twins"); });
     }
 
     private static PaperAnimalBreedingListener ineligibleListener() {
@@ -180,18 +241,48 @@ class PaperAnimalBreedingListenerTest {
     }
 
     private static <T extends LivingEntity> T entityProxy(Class<T> apiType, EntityType entityType, UUID feeder) {
+        return entityProxy(apiType, entityType, feeder, TEST_WORLD, false, null);
+    }
+
+    private static <T extends LivingEntity> T entityProxy(
+        Class<T> apiType, EntityType entityType, UUID feeder, World world, boolean valid, AtomicBoolean isBaby
+    ) {
         return apiType.cast(Proxy.newProxyInstance(
             apiType.getClassLoader(),
             new Class<?>[] {apiType},
-            (entity, method, arguments) -> {
-                if (method.getName().equals("getType")) {
-                    return entityType;
+            (entity, method, arguments) -> switch (method.getName()) {
+                case "getType" -> entityType;
+                case "getBreedCause" -> feeder;
+                case "getLocation" -> new Location(world, 0, 64, 0);
+                case "getWorld" -> world;
+                case "isValid" -> valid;
+                case "isDead" -> false;
+                case "setBaby" -> {
+                    isBaby.set(true);
+                    yield null;
                 }
-                if (method.getName().equals("getBreedCause")) {
-                    return feeder;
-                }
-                throw new AssertionError("Unexpected entity call: " + method.getName());
+                default -> throw new AssertionError("Unexpected entity call: " + method.getName());
             }
         ));
+    }
+
+    private static World world(AtomicBoolean twinIsBaby) {
+        return (World) Proxy.newProxyInstance(
+            World.class.getClassLoader(),
+            new Class<?>[] {World.class},
+            (world, method, arguments) -> switch (method.getName()) {
+                case "getUID" -> new UUID(0, 42);
+                case "spawnEntity" -> {
+                    assertEquals(EntityType.COW, arguments[1]);
+                    assertEquals(SpawnReason.BREEDING, arguments[2]);
+                    Animals sibling = entityProxy(Animals.class, EntityType.COW, null, (World) world, true, twinIsBaby);
+                    @SuppressWarnings("unchecked")
+                    Consumer<Entity> initializer = (Consumer<Entity>) arguments[3];
+                    initializer.accept(sibling);
+                    yield sibling;
+                }
+                default -> throw new AssertionError("Unexpected world call: " + method.getName());
+            }
+        );
     }
 }

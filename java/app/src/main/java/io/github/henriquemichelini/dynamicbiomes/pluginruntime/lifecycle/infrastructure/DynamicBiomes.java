@@ -4,6 +4,9 @@ import io.github.henriquemichelini.dynamicbiomes.animals.breeding.application.An
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalBreedingPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure.PaperAnimalBreedingListener;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure.YamlAnimalBreedingPolicyProvider;
+import io.github.henriquemichelini.dynamicbiomes.animals.climate.application.AnimalClimateService;
+import io.github.henriquemichelini.dynamicbiomes.animals.drops.application.AnimalDropService;
+import io.github.henriquemichelini.dynamicbiomes.animals.drops.infrastructure.PaperAnimalDropListener;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.infrastructure.YamlBiomeProfileProvider;
@@ -272,6 +275,7 @@ public final class DynamicBiomes extends JavaPlugin {
             this::reloadConfiguration
         );
 
+        AnimalClimateService animalClimate = new AnimalClimateService(biomeResolver, seasonProfileProvider);
         List<Listener> listeners = new ArrayList<>(List.of(
             new PaperOrePlaceListener(originTracking),
             new PaperOreBreakListener(oreDropService),
@@ -283,8 +287,10 @@ public final class DynamicBiomes extends JavaPlugin {
                 new TreeGrowthService(biomeResolver, treeGrowthPolicyProvider, seasonQuery)
             ),
             new PaperAnimalBreedingListener(
-                new AnimalBreedingService(animalBreedingPolicyProvider, seasonQuery, Math::random)
-            )
+                new AnimalBreedingService(animalBreedingPolicyProvider, seasonQuery, animalClimate, Math::random),
+                task -> getServer().getScheduler().runTask(this, task)
+            ),
+            new PaperAnimalDropListener(new AnimalDropService(seasonQuery, animalClimate, Math::random))
         ));
         if (cycleSettings.enabled()) {
             listeners.add(new PaperSeasonAdvancementListener(seasonAdvancement, cycleSettings));

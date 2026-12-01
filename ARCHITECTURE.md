@@ -396,16 +396,25 @@ io.github.henriquemichelini.dynamicbiomes/
 │           └── YamlTreeGrowthPolicyProvider.java
 │
 ├── animals/
-│   └── breeding/
-│       ├── application/AnimalBreedingService.java
-│       ├── domain/
-│       │   ├── AnimalKind.java
-│       │   ├── AnimalBreedingPolicy.java
-│       │   ├── AnimalBreedingPolicyProvider.java
-│       │   └── InvalidAnimalBreedingPolicyException.java
-│       └── infrastructure/
-│           ├── PaperAnimalBreedingListener.java
-│           └── YamlAnimalBreedingPolicyProvider.java
+│   ├── identity/
+│   │   ├── domain/AnimalKind.java
+│   │   └── infrastructure/PaperAnimalMapper.java
+│   ├── climate/
+│   │   ├── application/AnimalClimateService.java
+│   │   └── domain/AnimalClimate.java
+│   ├── breeding/
+│   │   ├── application/AnimalBreedingService.java
+│   │   ├── domain/
+│   │   │   ├── AnimalBreedingPolicy.java
+│   │   │   ├── AnimalBreedingPolicyProvider.java
+│   │   │   └── InvalidAnimalBreedingPolicyException.java
+│   │   └── infrastructure/
+│   │       ├── PaperAnimalBreedingListener.java
+│   │       └── YamlAnimalBreedingPolicyProvider.java
+│   └── drops/
+│       ├── application/AnimalDropService.java
+│       ├── domain/AnimalDropQuantity.java
+│       └── infrastructure/PaperAnimalDropListener.java
 │
 └── pluginruntime/
     └── lifecycle/
@@ -823,17 +832,39 @@ biomes when the stand crosses a biome boundary.
 Out-of-range growth chances and seasonal factors report the configuration
 file and the offending biome rule or seasonal factor.
 
-`animal-breeding.yml` controls the seasonal chance of player-fed cow, sheep,
-pig, and chicken breeding. The bundled file is neutral. Paper calls the
-breeding event after the player has fed the animals, so a cancelled attempt
-still consumes the food already used. When the event loses its breeder or item
-metadata, the listener can use either parent's stored feeder UUID. Events
-without evidence of player feeding or with an explicit non-player breeder
-preserve vanilla behavior.
-Invalid chances report the configuration file, animal key, and season in the
-startup or reload log. Malformed YAML reports the parser's source location
-when available. The YAML adapter retains the original validation or parsing
-error as the cause.
+Cows, sheep, pigs, and chickens share an animal climate suitability factor.
+The climate service resolves a biome profile and the current season profile.
+It multiplies the biome's normalized temperature and humidity by one plus the
+respective seasonal adjustment and clamps each to 0–1. A temperature of 0.5
+is neutral and 0.6 is optimal. Below 0.5, the temperature factor falls with the
+square of relative warmth. Above 0.6, the factor falls linearly. Humidity
+outside 0.35–0.65 reduces the result. The final factor ranges from 0.15 to 1.5.
+A missing biome or season profile gives a neutral factor of 1.0.
+
+`animal-breeding.yml` defines optional seasonal base chances for player-fed
+animals. Omitted entries use a base of 1.0. The breeding service multiplies
+the base by climate suitability at the mother's location and caps the chance
+at 1.0. A successful attempt has a separate chance of producing one extra
+baby, equal to the amount by which suitability exceeds 1.0. Paper spawns the
+first child and applies the parents' cooldown and experience once. The
+listener attempts to spawn the extra baby on the next server tick only after
+the first child enters the world and remains alive. It spawns with the
+`BREEDING` reason and copies the original child's wool color for sheep.
+
+Paper fires the breeding event after food is consumed. When breeder or item
+metadata is missing, the listener can use either parent's stored feeder UUID.
+Events without evidence of player feeding or with an explicit non-player
+breeder preserve vanilla behavior. Invalid base chances report the
+configuration file, animal key, and season. Malformed YAML reports the
+parser's source location when available. The YAML adapter retains the
+original validation or parsing error as the cause.
+
+The death listener evaluates climate at the animal's death location. It
+multiplies Paper's already determined meat, leather, wool, and feather stacks
+for those species by the same climate factor, rounding fractional quantities
+probabilistically. Meat includes cooked variants. Paper's item selection,
+Looting roll, experience, and unrelated drops are preserved. Other animal
+products such as eggs, milk, and shearing yields use vanilla behavior.
 
 ### 18.6 Deferred Design
 
