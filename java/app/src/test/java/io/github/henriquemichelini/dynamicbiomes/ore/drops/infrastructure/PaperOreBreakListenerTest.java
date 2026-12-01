@@ -21,6 +21,7 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropOreRule
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicy;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropQuantityCalculator;
+import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropSeasonalAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.UnsupportedOreDropConfigurationException;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
@@ -49,6 +50,8 @@ import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class PaperOreBreakListenerTest {
     private static final UUID WORLD_ID = UUID.fromString("fdab89dd-8aac-4be0-9c26-8752ae6ce85e");
@@ -104,6 +107,43 @@ class PaperOreBreakListenerTest {
         event.setCancelled(true);
         listener.onBlockDropItemsFinished(event);
         assertTrue(notifications.isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1000.0, 1.0", "1000000000.0, 1.0", "1.7e308, 2.0"})
+    void preservesVanillaWhenConfiguredDropsWouldOverflowOrRequireTooManyStacks(
+        double multiplier, double seasonFactor
+    ) {
+        OreDropOreRule rule = new OreDropOreRule(
+            new OreDropMultiplierRange(multiplier, multiplier),
+            Map.of(new SeasonId("minecraft:summer"), new OreDropSeasonalAdjustment(seasonFactor))
+        );
+        PaperOreBreakListener listener = listener(this::resolveForest,
+            biome -> new OreDropPolicy(biome, Map.of(IRON_ORE, rule)));
+        Item ore = item(Material.RAW_IRON, 3);
+        ItemStack original = ore.getItemStack();
+        Item unrelated = item(Material.TORCH, 1);
+        BlockDropItemEvent event = dropEvent(Material.IRON_ORE, ore, unrelated);
+
+        listener.onBlockDropItems(event);
+        listener.onBlockDropItemsFinished(event);
+
+        assertEquals(List.of(ore, unrelated), event.getItems());
+        assertSame(original, ore.getItemStack());
+        assertTrue(notifications.isEmpty());
+    }
+
+    @Test
+    void acceptsExactlySixteenAdditionalStacksAfterFillingCapturedStacks() {
+        PaperOreBreakListener listener = listener(288.0);
+        Item first = item(Material.RAW_IRON, 1);
+        Item second = item(Material.RAW_IRON, 3);
+        BlockDropItemEvent event = dropEvent(Material.IRON_ORE, first, second);
+
+        listener.onBlockDropItems(event);
+
+        assertEquals(18, event.getItems().size());
+        assertTrue(event.getItems().stream().allMatch(drop -> drop.getItemStack().getAmount() == 64));
     }
 
     @Test

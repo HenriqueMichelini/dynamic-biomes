@@ -45,6 +45,18 @@ final class PaperVanillaDropScanner {
 
 record PaperVanillaDropScan(boolean wouldDropOriginalBlock, int quantity, List<Item> oreItems) {
 
+    private static final int MAXIMUM_EXTRA_STACKS = 16;
+
+    int maximumAdjustedQuantity() {
+        long capacity = quantity;
+        for (Item item : oreItems) {
+            ItemStack stack = item.getItemStack();
+            capacity += Math.max(0L, (long) stack.getMaxStackSize() - stack.getAmount());
+        }
+        capacity += (long) MAXIMUM_EXTRA_STACKS * oreItems.getFirst().getItemStack().getMaxStackSize();
+        return (int) Math.min(capacity, Integer.MAX_VALUE);
+    }
+
     void adjustQuantity(List<Item> drops, World world, int delta) {
         if (delta < 0) {
             removeQuantity(drops, -delta);

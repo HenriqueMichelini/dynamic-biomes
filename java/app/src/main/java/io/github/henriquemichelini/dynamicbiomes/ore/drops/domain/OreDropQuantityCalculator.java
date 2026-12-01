@@ -22,6 +22,22 @@ public final class OreDropQuantityCalculator {
             throw new IllegalArgumentException("Multiplied ore drop quantity exceeds supported quantity");
         }
 
+        return round(multipliedQuantity);
+    }
+
+    public int calculateOrVanilla(int vanillaDropQuantity, double multiplier, int maximumQuantity) {
+        if (vanillaDropQuantity < 0 || maximumQuantity < vanillaDropQuantity || multiplier < 0.0) {
+            throw new IllegalArgumentException("Invalid ore drop quantity, maximum, or multiplier");
+        }
+
+        double multipliedQuantity = vanillaDropQuantity * multiplier;
+        if (!Double.isFinite(multipliedQuantity) || multipliedQuantity > maximumQuantity) {
+            return vanillaDropQuantity;
+        }
+        return round(multipliedQuantity);
+    }
+
+    private int round(double multipliedQuantity) {
         int guaranteedQuantity = (int) Math.floor(multipliedQuantity);
         double fractionalRemainder = multipliedQuantity - guaranteedQuantity;
         if (fractionalRemainder == 0.0) {

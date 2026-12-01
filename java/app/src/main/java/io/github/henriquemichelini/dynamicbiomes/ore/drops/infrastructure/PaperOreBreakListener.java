@@ -59,7 +59,8 @@ public final class PaperOreBreakListener implements Listener {
         int adjustedQuantity = dropService.calculateDrops(
             positionOf(block),
             oreKind.orElseThrow(),
-            scan.quantity()
+            scan.quantity(),
+            scan.maximumAdjustedQuantity()
         );
         int delta = adjustedQuantity - scan.quantity();
         if (delta == 0) return;

@@ -706,6 +706,8 @@ factors. The listener adjusts the matching ore product in Paper's captured
 drop event, respects item stack limits, and reports a delta when the event is
 accepted. Unsupported biome and policy cases, player-placed ore, and Silk
 Touch drops preserve the vanilla result.
+An adjustment can fill captured stacks and add up to 16 stacks. A configured
+quantity that overflows or exceeds this capacity preserves the captured drops.
 
 Before registering ore listeners, startup opens `ore-origins.sqlite`, enables
 foreign keys, and loads player-placed positions into one Paper-thread-owned

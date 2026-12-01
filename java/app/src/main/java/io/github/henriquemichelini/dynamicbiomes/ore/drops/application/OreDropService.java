@@ -44,6 +44,15 @@ public final class OreDropService {
         OreKind oreKind,
         int vanillaFortuneQuantity
     ) {
+        return calculateDrops(position, oreKind, vanillaFortuneQuantity, Integer.MAX_VALUE);
+    }
+
+    public int calculateDrops(
+        BlockPosition position,
+        OreKind oreKind,
+        int vanillaFortuneQuantity,
+        int maximumQuantity
+    ) {
         if (!originTracking.isEligibleForBiomeMultiplier(position)) {
             return vanillaFortuneQuantity;
         }
@@ -60,9 +69,10 @@ public final class OreDropService {
                 currentSeason
             );
 
-            return quantityCalculator.calculate(
+            return quantityCalculator.calculateOrVanilla(
                 vanillaFortuneQuantity,
-                selectedMultiplier * seasonalFactor
+                selectedMultiplier * seasonalFactor,
+                maximumQuantity
             );
         } catch (
             UnsupportedBiomeException
