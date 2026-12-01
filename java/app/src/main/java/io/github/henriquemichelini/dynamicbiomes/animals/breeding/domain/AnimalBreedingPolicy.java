@@ -5,6 +5,8 @@ import java.util.Map;
 import java.util.function.DoubleSupplier;
 
 public record AnimalBreedingPolicy(Map<SeasonId, Double> seasonalChances) {
+    public static final AnimalBreedingPolicy DEFAULT = new AnimalBreedingPolicy(Map.of());
+
     public AnimalBreedingPolicy {
         seasonalChances = Map.copyOf(seasonalChances);
         seasonalChances.forEach((season, chance) -> {
@@ -16,16 +18,20 @@ public record AnimalBreedingPolicy(Map<SeasonId, Double> seasonalChances) {
         });
     }
 
+    public Chances chances(SeasonId season, double suitability) {
+        double base = seasonalChances.getOrDefault(season, 1.0);
+        return new Chances(base, Math.min(1.0, base * suitability), Math.max(0.0, suitability - 1.0));
+    }
+
     public int offspringCount(SeasonId season, double suitability, DoubleSupplier variationSource) {
-        double baseChance = seasonalChances.getOrDefault(season, 1.0);
-        double breedingChance = Math.min(1.0, baseChance * suitability);
-        if (!passes(breedingChance, variationSource)) {
+        Chances chances = chances(season, suitability);
+        if (!passes(chances.effective(), variationSource)) {
             return 0;
         }
-
-        double twinChance = Math.max(0.0, suitability - 1.0);
-        return passes(twinChance, variationSource) ? 2 : 1;
+        return passes(chances.extraBabyGivenSuccess(), variationSource) ? 2 : 1;
     }
+
+    public record Chances(double base, double effective, double extraBabyGivenSuccess) {}
 
     private static boolean passes(double chance, DoubleSupplier variationSource) {
         if (chance == 1.0) {

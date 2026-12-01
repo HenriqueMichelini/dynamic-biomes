@@ -31,13 +31,17 @@ Use `/dynamicbiomes` or its shorter alias `/db`.
 | --- | --- |
 | `/db season` | Shows the current season. Works from the console. |
 | `/db biome` | Shows configured biome temperature, humidity, and soil fertility, along with available regional sky observation at the player's position. |
-| `/db inspect` | Shows the targeted crop's growth and yield factors or ore's drop policy and recorded origin. |
+| `/db inspect` | Shows a targeted crop’s growth and yield factors, an ore’s drop policy and recorded origin, or a farm animal’s climate, breeding, temperature stress, and death-drop multiplier. |
 | `/db diagnostics` | Shows tracked origins, pending changes, deferred removals, SQLite batch counts, and the latest write failure. Works from the console. Requires `dynamicbiomes.admin.diagnostics`. |
 | `/db season set minecraft:winter` | Sets and persists a configured season. Requires `dynamicbiomes.admin.season`. |
 | `/db reload` | Applies edited configuration. Requires `dynamicbiomes.admin.reload`. A failed reload keeps the current configuration active. |
 
 Administrative permissions default to server operators. Biome and inspect
-commands require a player. Inspect also requires looking at a supported block.
+commands require a player. To inspect, look at a supported ore, crop, cow,
+sheep, pig, or chicken within five blocks. The nearest supported animal hitbox
+wins if it is strictly closer than the first block hit. Blocks win ties and
+block the view of animals behind them. Other entities are ignored.
+
 The biome command and gameplay rules use the stored noise biome for the target
 block. At biome boundaries, the client's F3 screen can show a different biome
 computed from surrounding cells.
@@ -117,7 +121,14 @@ default base chance, and plains in spring has a 30% chance of twins after a
 successful attempt. A base chance of zero always blocks breeding. Death drops
 use the animal's location and scale the meat, leather, wool, and feathers
 already rolled by Paper. This also applies to cooked meat and Looting-adjusted
-quantities. Climate is neutral when a biome profile is missing.
+quantities. Animal inspection uses the target’s location and reports its biome,
+current season, adjusted temperature and humidity, and climate suitability.
+It shows the base and effective breeding chances for an eligible attempt and
+the extra-baby chance after successful breeding. It also shows temperature
+stress and any chance and damage per check, plus the multiplier for eligible
+death drops. A missing biome or season profile is labeled as a neutral fallback.
+Suitability and eligible death drops use 1.00×, breeding uses the seasonal base
+chance, and temperature stress is skipped.
 
 Those four species can also take temperature damage while ticking in a loaded
 chunk. About every 30 seconds at normal tick speed, each animal gets an

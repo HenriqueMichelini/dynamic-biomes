@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import java.util.List;
 import java.util.Map;
 import java.util.function.DoubleSupplier;
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,20 @@ class AnimalBreedingPolicyTest {
 
         assertEquals(2, policy.offspringCount(SPRING, 1.5, () -> Math.nextDown(0.5)));
         assertEquals(1, policy.offspringCount(SPRING, 1.5, () -> 0.5));
+    }
+
+    @Test
+    void reportedBreedingAndBonusChancesMatchGameplayRolls() {
+        AnimalBreedingPolicy policy = new AnimalBreedingPolicy(Map.of(WINTER, 0.4));
+        var chances = policy.chances(WINTER, 1.5);
+        assertEquals(0.4, chances.base());
+        assertEquals(0.6, chances.effective(), 0.00001);
+        assertEquals(0.5, chances.extraBabyGivenSuccess());
+
+        var failed = List.of(0.61).iterator();
+        assertEquals(0, policy.offspringCount(WINTER, 1.5, failed::next));
+        var succeeded = List.of(0.59, 0.49).iterator();
+        assertEquals(2, policy.offspringCount(WINTER, 1.5, succeeded::next));
     }
 
     @ParameterizedTest

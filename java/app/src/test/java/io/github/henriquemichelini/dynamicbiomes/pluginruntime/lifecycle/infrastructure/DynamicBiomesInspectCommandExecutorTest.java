@@ -5,12 +5,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.BiFunction;
+import java.util.function.Predicate;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DynamicBiomesInspectCommandExecutorTest {
     @Test
@@ -20,9 +35,7 @@ class DynamicBiomesInspectCommandExecutorTest {
         RecordingDiagnostic second = new RecordingDiagnostic(true, "second");
         RecordingDiagnostic third = new RecordingDiagnostic(true, "third");
         DynamicBiomesInspectCommandExecutor command =
-            new DynamicBiomesInspectCommandExecutor(
-                List.of(first::inspect, second::inspect, third::inspect)
-            );
+            sender.command(List.of(first::inspect, second::inspect, third::inspect));
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -42,7 +55,7 @@ class DynamicBiomesInspectCommandExecutorTest {
     void identifiesSupportedTargetsWhenNoDiagnosticApplies() {
         RecordingSender sender = RecordingSender.playerLookingAt(Material.STONE);
         DynamicBiomesInspectCommandExecutor command =
-            new DynamicBiomesInspectCommandExecutor(List.of((ignored, block) -> false));
+            sender.command(List.of((ignored, block) -> false));
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -55,7 +68,7 @@ class DynamicBiomesInspectCommandExecutorTest {
         assertEquals(
             List.of(
                 "Target block: STONE",
-                "Inspection: target must be a supported ore or crop"
+                "Inspection: target must be a supported ore, crop, or farm animal"
             ),
             sender.messages
         );
@@ -66,14 +79,15 @@ class DynamicBiomesInspectCommandExecutorTest {
         RecordingSender sender = RecordingSender.playerLookingAt(null);
         RecordingDiagnostic diagnostic = new RecordingDiagnostic(true, "handled");
         DynamicBiomesInspectCommandExecutor command =
-            new DynamicBiomesInspectCommandExecutor(List.of(diagnostic::inspect));
+            sender.command(List.of(diagnostic::inspect));
 
         assertTrue(command.onCommand(sender.commandSender(), null, "db", new String[] { "inspect" }));
         assertEquals(
-            List.of("Target block: none", "Inspection: target must be a supported ore or crop"),
+            List.of("Target block: none", "Inspection: target must be a supported ore, crop, or farm animal"),
             sender.messages
         );
         assertEquals(0, diagnostic.callCount);
+        assertTrue(sender.animals.isEmpty());
     }
 
     @Test
@@ -81,7 +95,7 @@ class DynamicBiomesInspectCommandExecutorTest {
         RecordingSender sender = RecordingSender.console();
         RecordingDiagnostic diagnostic = new RecordingDiagnostic(true, "handled");
         DynamicBiomesInspectCommandExecutor command =
-            new DynamicBiomesInspectCommandExecutor(List.of(diagnostic::inspect));
+            sender.command(List.of(diagnostic::inspect));
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -96,6 +110,76 @@ class DynamicBiomesInspectCommandExecutorTest {
             sender.messages
         );
         assertEquals(0, diagnostic.callCount);
+        assertTrue(sender.animals.isEmpty());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EntityType.class, names = {"COW", "SHEEP", "PIG", "CHICKEN"})
+    void animalInFrontOfCropWinsAndOtherEntitiesAreIgnored(EntityType species) {
+        RecordingSender sender = RecordingSender.playerLookingAt(
+            Material.WHEAT, 4, new EntityHit(EntityType.ZOMBIE, 1), new EntityHit(species, 3)
+        );
+        RecordingDiagnostic block = new RecordingDiagnostic(true, "crop");
+
+        assertTrue(sender.command(List.of(block::inspect)).onCommand(
+            sender.commandSender(), null, "db", new String[] {"inspect"}
+        ));
+
+        assertEquals(List.of(species), sender.animals);
+        assertEquals(0, block.callCount);
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {3.0, 4.0})
+    void firstBlockOccludesAnAnimalAtTheSameDistanceOrFarther(double distance) {
+        RecordingSender sender = RecordingSender.playerLookingAt(
+            Material.STONE, 3, new EntityHit(EntityType.COW, distance)
+        );
+        assertTrue(sender.command(List.of()).onCommand(
+            sender.commandSender(), null, "db", new String[] {"inspect"}
+        ));
+
+        assertEquals("Target block: STONE", sender.messages.getFirst());
+        assertTrue(sender.animals.isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {5.0, 5.01})
+    void animalHitMustBeWithinFiveBlocks(double distance) {
+        RecordingSender sender = RecordingSender.playerLookingAt(
+            null, 0, new EntityHit(EntityType.COW, distance)
+        );
+        assertTrue(sender.command(List.of()).onCommand(
+            sender.commandSender(), null, "db", new String[] {"inspect"}
+        ));
+
+        assertEquals(distance <= 5 ? List.of(EntityType.COW) : List.of(), sender.animals);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Material.class, names = {"WHEAT", "CARROTS", "POTATOES", "BEETROOTS", "IRON_ORE"})
+    void blockDiagnosticsStillReceiveTargetsThroughIgnoredEntities(Material material) {
+        RecordingSender sender = RecordingSender.playerLookingAt(
+            material, 4, new EntityHit(EntityType.ARMOR_STAND, 2)
+        );
+        assertTrue(sender.command(List.of((recipient, block) -> {
+            assertEquals(material, block.getType());
+            recipient.sendMessage("diagnostic");
+            return true;
+        })).onCommand(sender.commandSender(), null, "db", new String[] {"inspect"}));
+
+        assertEquals(List.of("Target block: " + material, "diagnostic"), sender.messages);
+        assertTrue(sender.animals.isEmpty());
+    }
+
+    private record EntityHit(EntityType type, double distance) {
+        private RayTraceResult result(Vector eye) {
+            Entity entity = (Entity) Proxy.newProxyInstance(
+                Entity.class.getClassLoader(), new Class<?>[] {Entity.class},
+                (proxy, method, arguments) -> method.getName().equals("getType") ? type : null
+            );
+            return new RayTraceResult(eye.clone().add(new Vector(0, 0, distance)), entity);
+        }
     }
 
     private static final class RecordingDiagnostic {
@@ -119,11 +203,45 @@ class DynamicBiomesInspectCommandExecutorTest {
 
     private static final class RecordingSender {
         private final List<String> messages = new ArrayList<>();
+        private final List<EntityType> animals = new ArrayList<>();
         private CommandSender commandSender;
 
+        private DynamicBiomesInspectCommandExecutor command(
+            List<BiFunction<CommandSender, Block, Boolean>> blockDiagnostics
+        ) {
+            return new DynamicBiomesInspectCommandExecutor(
+                blockDiagnostics, (sender, animal) -> animals.add(animal.getType())
+            );
+        }
+
         private static RecordingSender playerLookingAt(Material material) {
+            return playerLookingAt(material, 4);
+        }
+
+        private static RecordingSender playerLookingAt(Material material, double blockDistance, EntityHit... hits) {
             RecordingSender sender = new RecordingSender();
+            Vector eye = new Vector(20, 65.6, 40);
             Block block = material == null ? null : block(material);
+            World world = (World) Proxy.newProxyInstance(
+                World.class.getClassLoader(), new Class<?>[] {World.class},
+                (proxy, method, arguments) -> {
+                    if (!method.getName().equals("rayTraceEntities")) {
+                        return defaultValue(method.getReturnType());
+                    }
+                    assertEquals(eye, ((Location) arguments[0]).toVector());
+                    assertEquals(new Vector(0, 0, 1), arguments[1]);
+                    assertEquals(5.0, arguments[2]);
+                    assertEquals(0.0, arguments[3]);
+                    @SuppressWarnings("unchecked")
+                    Predicate<Entity> filter = (Predicate<Entity>) arguments[4];
+                    return Arrays.stream(hits)
+                        .filter(hit -> hit.distance() <= (double) arguments[2])
+                        .sorted(Comparator.comparingDouble(EntityHit::distance))
+                        .map(hit -> hit.result(eye))
+                        .filter(hit -> filter.test(hit.getHitEntity()))
+                        .findFirst().orElse(null);
+                }
+            );
             Player player = (Player) Proxy.newProxyInstance(
                 Player.class.getClassLoader(),
                 new Class<?>[] { Player.class },
@@ -131,8 +249,18 @@ class DynamicBiomesInspectCommandExecutorTest {
                     if (method.getName().equals("sendMessage")) {
                         sender.recordMessages(arguments);
                     }
-                    if (method.getName().equals("getTargetBlockExact")) {
-                        return block;
+                    if (method.getName().equals("getEyeLocation")) {
+                        return eye.toLocation(world);
+                    }
+                    if (method.getName().equals("getWorld")) {
+                        return world;
+                    }
+                    if (method.getName().equals("rayTraceBlocks")) {
+                        assertEquals(5.0, ((Number) arguments[0]).doubleValue());
+                        assertEquals(FluidCollisionMode.NEVER, arguments[1]);
+                        return block == null ? null : new RayTraceResult(
+                            eye.clone().add(new Vector(0, 0, blockDistance)), block, BlockFace.NORTH
+                        );
                     }
                     return defaultValue(method.getReturnType());
                 }

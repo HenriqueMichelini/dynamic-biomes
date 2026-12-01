@@ -415,10 +415,13 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   ├── application/AnimalDropService.java
 │   │   ├── domain/AnimalDropQuantity.java
 │   │   └── infrastructure/PaperAnimalDropListener.java
-│   └── temperature/
-│       ├── application/AnimalTemperatureStressService.java
-│       ├── domain/AnimalTemperatureStress.java
-│       └── infrastructure/PaperAnimalTemperatureListener.java
+│   ├── temperature/
+│   │   ├── application/AnimalTemperatureStressService.java
+│   │   ├── domain/AnimalTemperatureStress.java
+│   │   └── infrastructure/PaperAnimalTemperatureListener.java
+│   └── inspection/
+│       ├── application/AnimalInspectionService.java
+│       └── presentation/AnimalInspectDiagnostic.java
 │
 └── pluginruntime/
     └── lifecycle/
@@ -666,8 +669,14 @@ Paper biome registry. Missing references keep the existing vanilla or default
 behavior. Seasonal policies may refer to defined profiles outside the active
 calendar, and registered custom biomes count as known. Read-only commands expose the current season (`/db season`), the
 configured biome temperature, humidity, and soil fertility and available sky
-observation at the player's position (`/db biome`), and targeted ore and crop
-diagnostics (`/db inspect`).
+observation at the player's position (`/db biome`), and targeted ore, crop, and
+farm animal diagnostics (`/db inspect`).
+
+The player-only inspect router uses Paper's exact block ray trace and a
+filtered entity ray trace from the player's eyes, both limited to five blocks.
+It sends the supported animal to the animal diagnostic only if its hitbox
+intersection is strictly closer than the first block intersection. Blocks win
+ties and occlude animals. Other entities are ignored.
 
 Paper registers `/dynamicbiomes` and its `/db` alias from `plugin.yml`. The
 descriptor gives `/help dynamicbiomes` the full command syntax. The command
@@ -899,6 +908,16 @@ caps at a distance of 0.10 beyond the threshold. Each check rolls independently
 with up to a 50% chance to deal 1–4 health points. Paper handles cold as freeze
 damage and heat as drying-out damage, including normal damage cancellation and
 death events. Reload replaces the listener and restarts its countdown.
+
+`AnimalInspectDiagnostic` maps the target species and position through
+`PaperAnimalMapper`. `AnimalInspectionService` queries the current season and
+climate once per report. It uses the breeding and temperature domains'
+deterministic calculations and reports suitability as the multiplier for
+eligible death drops. The service makes no random draws or world changes.
+Missing profiles retain the biome ID when available and report 1.00×
+suitability and death drops, the seasonal base breeding chance, and skipped
+temperature stress. The command and gameplay listeners use the same providers
+from the last successfully installed runtime configuration.
 
 ### 18.6 Deferred Design
 

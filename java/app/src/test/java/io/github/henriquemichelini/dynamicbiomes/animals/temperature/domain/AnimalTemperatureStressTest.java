@@ -24,6 +24,10 @@ class AnimalTemperatureStressTest {
     void bothExtremesCanCauseDamageOrMiss(double temperature, Kind kind) {
         Temperature outsideRange = new Temperature(temperature);
 
+        var risk = AnimalTemperatureStress.risk(outsideRange).orElseThrow();
+        assertEquals(kind, risk.kind());
+        assertEquals(0.25, risk.chance(), 0.00001);
+        assertEquals(2.5, risk.damage(), 0.00001);
         AnimalTemperatureStress stress = AnimalTemperatureStress.roll(outsideRange, () -> 0.24).orElseThrow();
 
         assertEquals(kind, stress.kind());

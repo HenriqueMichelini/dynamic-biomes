@@ -7,6 +7,8 @@ import io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure
 import io.github.henriquemichelini.dynamicbiomes.animals.climate.application.AnimalClimateService;
 import io.github.henriquemichelini.dynamicbiomes.animals.drops.application.AnimalDropService;
 import io.github.henriquemichelini.dynamicbiomes.animals.drops.infrastructure.PaperAnimalDropListener;
+import io.github.henriquemichelini.dynamicbiomes.animals.inspection.application.AnimalInspectionService;
+import io.github.henriquemichelini.dynamicbiomes.animals.inspection.presentation.AnimalInspectDiagnostic;
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.application.AnimalTemperatureStressService;
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.infrastructure.PaperAnimalTemperatureListener;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
@@ -256,6 +258,7 @@ public final class DynamicBiomes extends JavaPlugin {
             new CropYieldQuantityCalculator(Math::random)
         );
 
+        AnimalClimateService animalClimate = new AnimalClimateService(biomeResolver, seasonProfileProvider);
         DynamicBiomesCommandExecutor command = new DynamicBiomesCommandExecutor(
             new SeasonCommandExecutor(seasonQuery, seasonAdvancement::setCurrentSeason, seasonCalendar.seasons()),
             new BiomeCommandExecutor(biomeResolver),
@@ -271,13 +274,15 @@ public final class DynamicBiomes extends JavaPlugin {
                     new OreInspectDiagnostic(
                         new OreInspectionService(biomeResolver, oreDropPolicyProvider, originTracking)
                     )::inspect
-                )
+                ),
+                new AnimalInspectDiagnostic(
+                    new AnimalInspectionService(animalBreedingPolicyProvider, seasonQuery, animalClimate)
+                )::inspect
             ),
             new OreOriginDiagnosticsCommandExecutor(oreOriginRepository::diagnostics),
             this::reloadConfiguration
         );
 
-        AnimalClimateService animalClimate = new AnimalClimateService(biomeResolver, seasonProfileProvider);
         List<Listener> listeners = new ArrayList<>(List.of(
             new PaperOrePlaceListener(originTracking),
             new PaperOreBreakListener(oreDropService),

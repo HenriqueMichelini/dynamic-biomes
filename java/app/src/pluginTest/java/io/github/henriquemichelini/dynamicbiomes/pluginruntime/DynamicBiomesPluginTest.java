@@ -21,18 +21,22 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.jar.JarFile;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import org.bukkit.ExplosionResult;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -43,11 +47,14 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.CommandResult;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginManagerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -269,16 +276,11 @@ class DynamicBiomesPluginTest {
         server.getPluginManager().enablePlugin(plugin);
         assertTrue(plugin.isEnabled());
 
-        var world = server.addSimpleWorld("inspect-world");
+        InspectWorld world = inspectWorld();
         Block target = world.getBlockAt(0, 64, 0);
         target.setType(Material.IRON_ORE);
         world.setBiome(0, 64, 0, Biome.PLAINS);
-        var inspector = new PlayerMock(server, "Inspector") {
-            @Override
-            public Block getTargetBlockExact(int maxDistance) {
-                return target;
-            }
-        };
+        PlayerMock inspector = inspector(world, target);
 
         assertOreInspection(inspector, "unsupported");
         String canonical = """
@@ -313,6 +315,109 @@ class DynamicBiomesPluginTest {
         assertArrayEquals(mixed, Files.readAllBytes(oreDrops));
         assertEquals(activeListeners, listenersFor(plugin));
         assertOreInspection(inspector, "supported");
+    }
+
+    @Test
+    void animalInspectionUsesTheLastValidReloadedConfiguration() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        assertTrue(plugin.isEnabled());
+
+        InspectWorld world = inspectWorld();
+        Location animalLocation = new Location(world, 0.5, 64, 2.5);
+        world.setBiome(0, 64, 2, Biome.PLAINS);
+        world.animal = world.spawnEntity(animalLocation, EntityType.COW);
+        PlayerMock inspector = inspector(world, null);
+
+        List<String> initial = inspectionReport(inspector);
+        assertTrue(initial.contains("Target animal: COW"));
+        assertTrue(initial.contains("Current biome: minecraft:plains"));
+        assertTrue(initial.contains("Current season: minecraft:spring"));
+        assertTrue(initial.contains("Base breeding chance: 100.00%"));
+
+        Path breeding = plugin.getDataFolder().toPath().resolve("animal-breeding.yml");
+        Files.writeString(breeding, "cow: {minecraft:spring: 0.4}\n");
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        List<String> reloaded = inspectionReport(inspector);
+        assertTrue(reloaded.contains("Base breeding chance: 40.00%"));
+        assertTrue(reloaded.contains("Effective breeding chance (eligible attempt): 52.00%"));
+
+        Files.writeString(breeding, "cow: {minecraft:spring: 0.1}\npig: {minecraft:spring: 1.1}\n");
+        assertEquals(
+            "DynamicBiomes reload failed. See the server log for details.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        assertEquals(reloaded, inspectionReport(inspector));
+    }
+
+    @Test
+    void packagedInspectCommandStillReportsEachSupportedCrop() {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        InspectWorld world = inspectWorld();
+        Block block = world.getBlockAt(0, 64, 2);
+        world.setBiome(0, 64, 2, Biome.PLAINS);
+        PlayerMock inspector = inspector(world, block);
+
+        Map<Material, String> crops = Map.of(
+            Material.WHEAT, "Wheat", Material.CARROTS, "Carrot",
+            Material.POTATOES, "Potato", Material.BEETROOTS, "Beetroot"
+        );
+        crops.forEach((material, crop) -> {
+            block.setType(material);
+            List<String> report = inspectionReport(inspector);
+            assertEquals("Target block: " + material, report.getFirst());
+            assertTrue(report.contains(crop + " growth policy: supported"));
+            assertTrue(report.contains(crop + " yield policy: supported"));
+        });
+    }
+
+    private List<String> inspectionReport(PlayerMock inspector) {
+        assertTrue(server.execute("db", inspector, "inspect").hasSucceeded());
+        List<String> report = new ArrayList<>();
+        for (String line; (line = inspector.nextMessage()) != null;) {
+            report.add(line);
+        }
+        return report;
+    }
+
+    private InspectWorld inspectWorld() {
+        InspectWorld world = new InspectWorld();
+        world.setName("inspect-world");
+        server.addWorld(world);
+        return world;
+    }
+
+    private PlayerMock inspector(InspectWorld world, Block block) {
+        return new PlayerMock(server, "Inspector") {
+            @Override
+            public Location getEyeLocation() {
+                return new Location(world, 0.5, 65, 0.5);
+            }
+
+            @Override
+            public RayTraceResult rayTraceBlocks(double maxDistance, FluidCollisionMode fluidCollisionMode) {
+                return block == null ? null : new RayTraceResult(
+                    getEyeLocation().toVector().add(new Vector(0, 0, 3)), block, BlockFace.NORTH
+                );
+            }
+        };
+    }
+
+    private static final class InspectWorld extends WorldMock {
+        private Entity animal;
+
+        @Override
+        public RayTraceResult rayTraceEntities(
+            Location start, Vector direction, double maxDistance, double raySize, Predicate<? super Entity> filter
+        ) {
+            return animal != null && filter.test(animal)
+                ? new RayTraceResult(start.toVector().add(direction.clone().multiply(2)), animal)
+                : null;
+        }
     }
 
     private static void assertConfigBytes(Path dataFolder, Map<String, byte[]> expected) throws IOException {

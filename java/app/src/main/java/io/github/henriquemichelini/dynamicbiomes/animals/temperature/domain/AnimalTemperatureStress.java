@@ -11,23 +11,28 @@ public record AnimalTemperatureStress(Kind kind, double damage) {
     private static final double MAX_CHANCE = 0.50;
 
     public static Optional<AnimalTemperatureStress> roll(Temperature temperature, DoubleSupplier random) {
+        return risk(temperature)
+            .filter(risk -> random.getAsDouble() < risk.chance())
+            .map(risk -> new AnimalTemperatureStress(risk.kind(), risk.damage()));
+    }
+
+    public static Optional<Risk> risk(Temperature temperature) {
         double value = temperature.normalized();
         if (value < COLD_LIMIT) {
-            return roll(Kind.COLD, COLD_LIMIT - value, random);
+            return Optional.of(risk(Kind.COLD, COLD_LIMIT - value));
         }
         if (value > HEAT_LIMIT) {
-            return roll(Kind.HEAT, value - HEAT_LIMIT, random);
+            return Optional.of(risk(Kind.HEAT, value - HEAT_LIMIT));
         }
         return Optional.empty();
     }
 
-    private static Optional<AnimalTemperatureStress> roll(Kind kind, double beyondLimit, DoubleSupplier random) {
+    private static Risk risk(Kind kind, double beyondLimit) {
         double severity = Math.min(1.0, beyondLimit / SEVERITY_RANGE);
-        if (random.getAsDouble() < MAX_CHANCE * severity) {
-            return Optional.of(new AnimalTemperatureStress(kind, 1.0 + 3.0 * severity));
-        }
-        return Optional.empty();
+        return new Risk(kind, MAX_CHANCE * severity, 1.0 + 3.0 * severity);
     }
+
+    public record Risk(Kind kind, double chance, double damage) {}
 
     public enum Kind {
         COLD, HEAT

@@ -1,7 +1,8 @@
 package io.github.henriquemichelini.dynamicbiomes.animals.climate.application;
 
 import io.github.henriquemichelini.dynamicbiomes.animals.climate.domain.AnimalClimate;
-import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
@@ -21,15 +22,35 @@ public final class AnimalClimateService {
     }
 
     public double suitabilityAt(BlockPosition position, SeasonId season) {
-        return climateAt(position, season).map(AnimalClimate::suitability).orElse(1.0);
+        return assessAt(position, season).suitability();
     }
 
     public Optional<AnimalClimate> climateAt(BlockPosition position, SeasonId season) {
+        return assessAt(position, season).climate();
+    }
+
+    public Assessment assessAt(BlockPosition position, SeasonId season) {
+        BiomeContext biome;
         try {
-            ClimateProfile biome = biomeResolver.resolve(position).profile().climate();
-            return Optional.of(AnimalClimate.from(biome, seasonProfiles.profileFor(season).climateAdjustment()));
-        } catch (UnsupportedBiomeException | MissingSeasonProfileException exception) {
-            return Optional.empty();
+            biome = biomeResolver.resolve(position);
+        } catch (UnsupportedBiomeException exception) {
+            return new Assessment(exception.biomeId(), Optional.empty());
+        }
+
+        Optional<BiomeId> biomeId = Optional.of(biome.biomeId());
+        try {
+            AnimalClimate climate = AnimalClimate.from(
+                biome.profile().climate(), seasonProfiles.profileFor(season).climateAdjustment()
+            );
+            return new Assessment(biomeId, Optional.of(climate));
+        } catch (MissingSeasonProfileException exception) {
+            return new Assessment(biomeId, Optional.empty());
+        }
+    }
+
+    public record Assessment(Optional<BiomeId> biomeId, Optional<AnimalClimate> climate) {
+        public double suitability() {
+            return climate.map(AnimalClimate::suitability).orElse(1.0);
         }
     }
 }
