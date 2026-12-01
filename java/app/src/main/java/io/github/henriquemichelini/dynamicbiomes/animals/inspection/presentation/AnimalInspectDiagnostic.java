@@ -11,6 +11,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 
@@ -44,6 +45,16 @@ public final class AnimalInspectDiagnostic {
             + percent(report.breeding().extraBabyGivenSuccess()));
         sender.sendMessage("Temperature stress: " + temperatureStress(report));
         sender.sendMessage("Eligible death-drop multiplier: " + multiplier);
+    }
+
+    public Component hudSummary(Entity target) {
+        AnimalKind animal = PaperAnimalMapper.kind(target.getType());
+        Report report = inspectionService.inspect(animal, PaperAnimalMapper.position(target));
+        String stress = report.temperatureRisk()
+            .map(risk -> risk.kind() == AnimalTemperatureStress.Kind.COLD ? "Cold stress · " : "Heat stress · ")
+            .orElse("");
+        return Component.translatable(target.getType().translationKey())
+            .append(Component.text(" · " + stress + percent(report.breeding().effective()) + " breeding chance"));
     }
 
     private static String temperatureStress(Report report) {

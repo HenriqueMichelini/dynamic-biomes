@@ -2,6 +2,7 @@ package io.github.henriquemichelini.dynamicbiomes.ore.drops.presentation;
 
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.application.OreInspectionService;
+import io.github.henriquemichelini.dynamicbiomes.ore.drops.application.OreInspectionService.Inspection;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.application.OreInspectionService.SupportedBiome;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.application.OreInspectionService.UnsupportedBiome;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
@@ -11,6 +12,7 @@ import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.Objects;
 import java.util.Optional;
+import net.kyori.adventure.text.Component;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 
@@ -22,8 +24,31 @@ public final class OreInspectDiagnostic {
     }
 
     public boolean inspect(CommandSender sender, Block targetBlock) {
+        Optional<Inspection> report = reportFor(targetBlock);
+        if (report.isEmpty()) return false;
+        switch (report.get()) {
+            case SupportedBiome result -> reportSupportedBiome(sender, result);
+            case UnsupportedBiome result -> reportUnsupportedBiome(sender, result);
+        }
+        return true;
+    }
+
+    public Optional<Component> hudSummary(Block targetBlock) {
+        return reportFor(targetBlock).map(report -> {
+            String status = "Vanilla drops";
+            if (report.originType() == OreOriginType.PLAYER_PLACED) {
+                status = "Player-placed · Vanilla drops";
+            } else if (report instanceof SupportedBiome biome && biome.eligibleForMultiplier()) {
+                status = "Biome drops eligible";
+            }
+            return Component.translatable(targetBlock.getType().translationKey())
+                .append(Component.text(" · " + status));
+        });
+    }
+
+    private Optional<Inspection> reportFor(Block targetBlock) {
         Optional<OreKind> oreKind = PaperOreMaterialMapper.oreKindFor(targetBlock.getType());
-        if (oreKind.isEmpty()) return false;
+        if (oreKind.isEmpty()) return Optional.empty();
 
         BlockPosition position = new BlockPosition(
             new WorldReference(targetBlock.getWorld().getUID()),
@@ -31,11 +56,7 @@ public final class OreInspectDiagnostic {
             targetBlock.getY(),
             targetBlock.getZ()
         );
-        switch (inspectionService.inspect(position, oreKind.orElseThrow())) {
-            case SupportedBiome result -> reportSupportedBiome(sender, result);
-            case UnsupportedBiome result -> reportUnsupportedBiome(sender, result);
-        }
-        return true;
+        return Optional.of(inspectionService.inspect(position, oreKind.get()));
     }
 
     private static void reportSupportedBiome(CommandSender sender, SupportedBiome result) {

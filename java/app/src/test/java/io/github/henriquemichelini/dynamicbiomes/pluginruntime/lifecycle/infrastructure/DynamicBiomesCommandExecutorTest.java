@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
 import org.junit.jupiter.api.Test;
 
 class DynamicBiomesCommandExecutorTest {
@@ -23,6 +23,7 @@ class DynamicBiomesCommandExecutorTest {
             seasonExecutor,
             biomeExecutor,
             inspectExecutor,
+            new RecordingCommandExecutor(),
             new RecordingCommandExecutor(),
             () -> true
         );
@@ -52,6 +53,7 @@ class DynamicBiomesCommandExecutorTest {
             biomeExecutor,
             inspectExecutor,
             new RecordingCommandExecutor(),
+            new RecordingCommandExecutor(),
             () -> true
         );
 
@@ -79,6 +81,7 @@ class DynamicBiomesCommandExecutorTest {
             seasonExecutor,
             biomeExecutor,
             inspectExecutor,
+            new RecordingCommandExecutor(),
             new RecordingCommandExecutor(),
             () -> true
         );
@@ -108,6 +111,7 @@ class DynamicBiomesCommandExecutorTest {
             biomeExecutor,
             inspectExecutor,
             new RecordingCommandExecutor(),
+            new RecordingCommandExecutor(),
             () -> true
         );
 
@@ -136,6 +140,7 @@ class DynamicBiomesCommandExecutorTest {
         RecordingCommandExecutor handler = new RecordingCommandExecutor();
         AtomicInteger reloads = new AtomicInteger();
         DynamicBiomesCommandExecutor command = new DynamicBiomesCommandExecutor(
+            handler,
             handler,
             handler,
             handler,
@@ -170,7 +175,7 @@ class DynamicBiomesCommandExecutorTest {
         RecordingCommandExecutor handler = new RecordingCommandExecutor();
         RecordingCommandExecutor diagnostics = new RecordingCommandExecutor();
         DynamicBiomesCommandExecutor command = new DynamicBiomesCommandExecutor(
-            handler, handler, handler, diagnostics, () -> true
+            handler, handler, handler, handler, diagnostics, () -> true
         );
 
         command.onCommand(reloadAdmin.commandSender(), null, "db", new String[] { "diagnostics" });
@@ -186,7 +191,7 @@ class DynamicBiomesCommandExecutorTest {
         assertEquals(List.of("Usage: /dynamicbiomes diagnostics"), diagnosticsAdmin.messages);
     }
 
-    private static final class RecordingCommandExecutor implements CommandExecutor {
+    private static final class RecordingCommandExecutor implements TabExecutor {
         private int callCount;
         private String[] args;
 
@@ -200,6 +205,11 @@ class DynamicBiomesCommandExecutorTest {
             callCount++;
             this.args = args;
             return true;
+        }
+
+        @Override
+        public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+            return List.of();
         }
     }
 

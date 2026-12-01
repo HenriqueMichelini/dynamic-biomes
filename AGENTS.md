@@ -76,6 +76,7 @@ Operational reminders not restated in `ARCHITECTURE.md`:
 
 - `pluginruntime` may import contexts only for startup/composition.
 - No package outside `pluginruntime` may import `pluginruntime`.
+- The inspect command and HUD share targeting in `pluginruntime`. Capability-owned inspection services calculate the reports used by both displays.
 - Do not add `ModuleComposer` or runtime wiring unless the task explicitly requires it.
 - Listener registration is not added unless the task explicitly requires runtime wiring.
 - Runtime ore drop modification must not be shipped unless anti-exploit origin tracking is present in the runtime path.

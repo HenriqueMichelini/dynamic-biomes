@@ -32,15 +32,25 @@ Use `/dynamicbiomes` or its shorter alias `/db`.
 | `/db season` | Shows the current season. Works from the console. |
 | `/db biome` | Shows configured biome temperature, humidity, and soil fertility, along with available regional sky observation at the player's position. |
 | `/db inspect` | Shows a targeted crop’s growth and yield factors, an ore’s drop policy and recorded origin, or a farm animal’s climate, breeding, temperature stress, and death-drop multiplier. |
+| `/db hud [on\|off]` | Shows or changes your inspection HUD setting. |
 | `/db diagnostics` | Shows tracked origins, pending changes, deferred removals, SQLite batch counts, and the latest write failure. Works from the console. Requires `dynamicbiomes.admin.diagnostics`. |
 | `/db season set minecraft:winter` | Sets and persists a configured season. Requires `dynamicbiomes.admin.season`. |
 | `/db reload` | Applies edited configuration. Requires `dynamicbiomes.admin.reload`. A failed reload keeps the current configuration active. |
 
-Administrative permissions default to server operators. Biome and inspect
-commands require a player. To inspect, look at a supported ore, crop, cow,
+Administrative permissions default to server operators. Biome, inspect, and
+HUD commands require a player. To inspect, look at a supported ore, crop, cow,
 sheep, pig, or chicken within five blocks. The nearest supported animal hitbox
 wins if it is strictly closer than the first block hit. Blocks win ties and
 block the view of animals behind them. Other entities are ignored.
+
+Run `/db hud on` to show the current season and local biome at the top of the
+screen. Hold your aim on an inspectable target to see a short summary of crop
+readiness and growth or yield, ore drop eligibility, or animal breeding and
+temperature stress. The HUD starts off and remembers your choice across
+reconnects and restarts. Use `/db hud off` to hide it and `/db inspect` for
+the full report. Crop growth chance is per eligible growth proposal. Ore
+eligibility describes the local policy and recorded origin, so the usual
+tool and Silk Touch rules still apply when you mine.
 
 The biome command and gameplay rules use the stored noise biome for the target
 block. At biome boundaries, the client's F3 screen can show a different biome

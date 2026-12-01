@@ -1,20 +1,17 @@
 package io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure;
 
-import io.github.henriquemichelini.dynamicbiomes.animals.identity.infrastructure.PaperAnimalMapper;
+import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.AnimalTarget;
+import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.BlockTarget;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
-import org.bukkit.FluidCollisionMode;
-import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.util.RayTraceResult;
-import org.bukkit.util.Vector;
 
 final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
     private static final String PLAYER_ONLY =
@@ -22,15 +19,17 @@ final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
     private static final String USAGE = "Usage: /dynamicbiomes inspect";
     private static final String UNSUPPORTED_TARGET =
         "Inspection: target must be a supported ore, crop, or farm animal";
-    private static final double TARGET_MAX_DISTANCE = 5.0;
 
+    private final InspectionTargetSelector targets;
     private final List<BiFunction<CommandSender, Block, Boolean>> blockDiagnostics;
     private final BiConsumer<CommandSender, Entity> animalDiagnostic;
 
     DynamicBiomesInspectCommandExecutor(
+        InspectionTargetSelector targets,
         List<BiFunction<CommandSender, Block, Boolean>> blockDiagnostics,
         BiConsumer<CommandSender, Entity> animalDiagnostic
     ) {
+        this.targets = Objects.requireNonNull(targets);
         this.blockDiagnostics = List.copyOf(blockDiagnostics);
         this.animalDiagnostic = Objects.requireNonNull(animalDiagnostic);
     }
@@ -52,35 +51,25 @@ final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
             return true;
         }
 
-        Location eye = player.getEyeLocation();
-        Vector origin = eye.toVector();
-        RayTraceResult blockHit = player.rayTraceBlocks(TARGET_MAX_DISTANCE, FluidCollisionMode.NEVER);
-        RayTraceResult animalHit = eye.getWorld().rayTraceEntities(
-            eye, eye.getDirection(), TARGET_MAX_DISTANCE, 0.0,
-            entity -> PaperAnimalMapper.kind(entity.getType()) != null
-        );
-        if (animalHit != null && (blockHit == null
-            || animalHit.getHitPosition().distanceSquared(origin)
-                < blockHit.getHitPosition().distanceSquared(origin))) {
-            animalDiagnostic.accept(sender, animalHit.getHitEntity());
-            return true;
+        switch (targets.select(player).orElse(null)) {
+            case AnimalTarget animal -> animalDiagnostic.accept(sender, animal.entity());
+            case BlockTarget block -> inspectBlock(sender, block.block());
+            case null -> {
+                sender.sendMessage("Target block: none");
+                sender.sendMessage(UNSUPPORTED_TARGET);
+            }
         }
+        return true;
+    }
 
-        if (blockHit == null) {
-            sender.sendMessage("Target block: none");
-            sender.sendMessage(UNSUPPORTED_TARGET);
-            return true;
-        }
-
-        Block targetBlock = blockHit.getHitBlock();
+    private void inspectBlock(CommandSender sender, Block targetBlock) {
         sender.sendMessage("Target block: " + targetBlock.getType().name());
         for (BiFunction<CommandSender, Block, Boolean> diagnostic : blockDiagnostics) {
             if (Boolean.TRUE.equals(diagnostic.apply(sender, targetBlock))) {
-                return true;
+                return;
             }
         }
 
         sender.sendMessage(UNSUPPORTED_TARGET);
-        return true;
     }
 }

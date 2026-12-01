@@ -348,7 +348,8 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │       └── YamlCropPerformanceProfileProvider.java
 │   ├── growth/
 │   │   ├── application/
-│   │   │   └── CropGrowthService.java
+│   │   │   ├── CropGrowthService.java
+│   │   │   └── CropInspectionService.java
 │   │   ├── domain/
 │   │   │   ├── UnsupportedCropGrowthPolicyException.java
 │   │   │   ├── CropGrowthChance.java
@@ -428,7 +429,10 @@ io.github.henriquemichelini.dynamicbiomes/
         └── infrastructure/
             ├── DynamicBiomes.java
             ├── DynamicBiomesCommandExecutor.java
-            └── DynamicBiomesInspectCommandExecutor.java
+            ├── DynamicBiomesInspectCommandExecutor.java
+            ├── InspectionHudCommandExecutor.java
+            ├── InspectionTargetSelector.java
+            └── PaperInspectionHud.java
 ```
 
 ### 8.1 Spatial Value Objects
@@ -672,11 +676,21 @@ configured biome temperature, humidity, and soil fertility and available sky
 observation at the player's position (`/db biome`), and targeted ore, crop, and
 farm animal diagnostics (`/db inspect`).
 
-The player-only inspect router uses Paper's exact block ray trace and a
-filtered entity ray trace from the player's eyes, both limited to five blocks.
-It sends the supported animal to the animal diagnostic only if its hitbox
+Player-only inspection and the HUD share a target selector. It uses Paper's
+exact block ray trace and a filtered entity ray trace from the player's eyes,
+both limited to five blocks. A supported animal wins when its hitbox
 intersection is strictly closer than the first block intersection. Blocks win
 ties and occlude animals. Other entities are ignored.
+
+`/db hud [on|off]` manages a player preference stored in Paper's persistent
+player data. One synchronous task samples enabled players every four ticks.
+A target appears after two consecutive samples, with the player's season and
+biome shown while aiming elsewhere. Capability-owned diagnostics format
+the HUD and chat from the same inspection services. The HUD keeps one bar per
+online opted-in player, clears its previous target on world change, and
+removes the bar on quit, opt-out, or disable. Successful reload atomically
+replaces its inspection inputs alongside the command handlers. Player sessions
+and the sampling task last for the plugin lifecycle.
 
 Paper registers `/dynamicbiomes` and its `/db` alias from `plugin.yml`. The
 descriptor gives `/help dynamicbiomes` the full command syntax. The command
@@ -843,9 +857,10 @@ event. It can fill existing produce stacks and create up to 16 additional
 stacks per event. A result above that capacity preserves the captured drops.
 Feedback reports the adjustment when the produce total at `MONITOR` matches
 the adjusted total. Paper attempts to spawn the captured items after the event.
-Crop inspection uses the same performance assessment and policy calculations as
-gameplay to report inputs and deterministic factors. It reports the vanilla fallback separately for each
-unsupported growth or yield policy.
+`CropInspectionService` produces the typed report used by chat and the HUD.
+It uses the same performance assessment and policy calculations as gameplay
+to report inputs and deterministic factors. The report tracks unsupported
+growth and yield policies independently.
 
 ### 18.5 Trees and Animals
 

@@ -48,7 +48,9 @@ public final class OreInspectionService {
         }
     }
 
-    public sealed interface Inspection permits SupportedBiome, UnsupportedBiome {}
+    public sealed interface Inspection permits SupportedBiome, UnsupportedBiome {
+        OreOriginType originType();
+    }
 
     public record SupportedBiome(
         BiomeId biomeId,

@@ -14,6 +14,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperatur
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
+import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropInspectionService;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthChance;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthPolicy;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthPolicyProvider;
@@ -593,7 +594,7 @@ class CropGrowthInspectDiagnosticTest {
         CropPerformanceProfileProvider cropPerformanceProfileProvider,
         CropYieldPolicyProvider cropYieldPolicyProvider
     ) {
-        return new CropGrowthInspectDiagnostic(
+        return new CropGrowthInspectDiagnostic(new CropInspectionService(
             biomeResolver,
             policyProvider,
             currentSeasonQuery,
@@ -604,7 +605,7 @@ class CropGrowthInspectDiagnosticTest {
                 new CropPerformanceCalculator()
             ),
             cropYieldPolicyProvider
-        );
+        ));
     }
 
     private static CropGrowthPolicy policyFor(double chance) {

@@ -1,0 +1,185 @@
+package io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure;
+
+import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.AnimalTarget;
+import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.BlockTarget;
+import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.Target;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
+
+final class PaperInspectionHud implements Listener {
+    private static final long SAMPLE_INTERVAL_TICKS = 4;
+    private final JavaPlugin plugin;
+    private final InspectionTargetSelector targets;
+    private final NamespacedKey preferenceKey;
+    private final Map<UUID, Session> sessions = new HashMap<>();
+    private BukkitTask task;
+    private View view;
+
+    PaperInspectionHud(JavaPlugin plugin, InspectionTargetSelector targets) {
+        this.plugin = plugin;
+        this.targets = targets;
+        preferenceKey = new NamespacedKey(plugin, "inspection-hud");
+    }
+
+    void useView(View view) {
+        this.view = view;
+    }
+
+    void start() {
+        var server = plugin.getServer();
+        server.getPluginManager().registerEvents(this, plugin);
+        server.getOnlinePlayers().forEach(this::restore);
+        task = server.getScheduler().runTaskTimer(plugin, this::refresh, SAMPLE_INTERVAL_TICKS, SAMPLE_INTERVAL_TICKS);
+    }
+
+    void stop() {
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
+        HandlerList.unregisterAll(this);
+        sessions.values().forEach(session -> session.player.hideBossBar(session.bar));
+        sessions.clear();
+    }
+
+    boolean isEnabled(Player player) {
+        return sessions.containsKey(player.getUniqueId());
+    }
+
+    void setEnabled(Player player, boolean enabled) {
+        var data = player.getPersistentDataContainer();
+        if (enabled) {
+            data.set(preferenceKey, PersistentDataType.BOOLEAN, true);
+            show(player);
+        } else {
+            data.remove(preferenceKey);
+            hide(player);
+        }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        restore(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        hide(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        Session session = sessions.get(event.getPlayer().getUniqueId());
+        if (session != null) {
+            session.previousTarget = null;
+            session.setTitle(view.idle().apply(session.player));
+        }
+    }
+
+    private void restore(Player player) {
+        if (player.getPersistentDataContainer().getOrDefault(preferenceKey, PersistentDataType.BOOLEAN, false)) {
+            show(player);
+        }
+    }
+
+    private void show(Player player) {
+        sessions.computeIfAbsent(player.getUniqueId(), ignored -> new Session(player, view.idle().apply(player)));
+    }
+
+    private void hide(Player player) {
+        Session session = sessions.remove(player.getUniqueId());
+        if (session != null) {
+            session.player.hideBossBar(session.bar);
+        }
+    }
+
+    private void refresh() {
+        for (Session session : sessions.values()) {
+            Target target = targets.select(session.player).orElse(null);
+            Object key = switch (target) {
+                case AnimalTarget animal -> animal.entity().getUniqueId();
+                case BlockTarget hit -> blockKey(hit.block());
+                case null -> null;
+            };
+            boolean settled = key != null && key.equals(session.previousTarget);
+            session.previousTarget = key;
+            session.setTitle(settled ? summary(session.player, target) : view.idle().apply(session.player));
+        }
+    }
+
+    private BlockKey blockKey(Block block) {
+        Material material = block.getType();
+        if (!view.supportedBlock().test(material)) return null;
+        return new BlockKey(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ(), material);
+    }
+
+    private Component summary(Player player, Target target) {
+        return switch (target) {
+            case AnimalTarget animal -> view.animal().apply(animal.entity());
+            case BlockTarget block -> view.block().apply(block.block()).orElseGet(() -> view.idle().apply(player));
+        };
+    }
+
+    static Component environmentTitle(String season, Optional<String> biome) {
+        return Component.text(displayName(season) + " · "
+            + biome.map(PaperInspectionHud::displayName).orElse("Unknown biome"));
+    }
+
+    private static String displayName(String id) {
+        String path = id.substring(id.indexOf(':') + 1);
+        return Arrays.stream(path.split("[_/-]+"))
+            .filter(word -> !word.isEmpty())
+            .map(word -> word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1))
+            .collect(Collectors.joining(" "));
+    }
+
+    record View(
+        Function<Player, Component> idle,
+        Predicate<Material> supportedBlock,
+        Function<Block, Optional<Component>> block,
+        Function<Entity, Component> animal
+    ) {}
+
+    private record BlockKey(UUID world, int x, int y, int z, Material material) {}
+
+    private static final class Session {
+        private final Player player;
+        private final BossBar bar;
+        private Object previousTarget;
+
+        private Session(Player player, Component title) {
+            this.player = player;
+            bar = BossBar.bossBar(title, 1.0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
+            player.showBossBar(bar);
+        }
+
+        private void setTitle(Component title) {
+            if (!title.equals(bar.name())) {
+                bar.name(title);
+            }
+        }
+    }
+}

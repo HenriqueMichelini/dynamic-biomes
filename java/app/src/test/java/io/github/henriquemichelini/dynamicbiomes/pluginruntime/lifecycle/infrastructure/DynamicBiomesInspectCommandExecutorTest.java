@@ -3,6 +3,7 @@ package io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infras
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.infrastructure.PaperAnimalMapper;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -210,6 +211,7 @@ class DynamicBiomesInspectCommandExecutorTest {
             List<BiFunction<CommandSender, Block, Boolean>> blockDiagnostics
         ) {
             return new DynamicBiomesInspectCommandExecutor(
+                new InspectionTargetSelector(entity -> PaperAnimalMapper.kind(entity.getType()) != null),
                 blockDiagnostics, (sender, animal) -> animals.add(animal.getType())
             );
         }

@@ -10,6 +10,7 @@ import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.EcologicalRegionId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.Locale;
+import java.util.Optional;
 import lombok.NonNull;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -61,6 +62,14 @@ public final class BiomeCommandExecutor implements CommandExecutor {
         }
 
         return true;
+    }
+
+    public Optional<BiomeId> biomeIdAt(Player player) {
+        try {
+            return Optional.of(biomeResolver.resolve(positionOf(player)).biomeId());
+        } catch (UnsupportedBiomeException exception) {
+            return exception.biomeId();
+        }
     }
 
     private static BlockPosition positionOf(@NonNull Player player) {

@@ -7,6 +7,7 @@ import io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure
 import io.github.henriquemichelini.dynamicbiomes.animals.climate.application.AnimalClimateService;
 import io.github.henriquemichelini.dynamicbiomes.animals.drops.application.AnimalDropService;
 import io.github.henriquemichelini.dynamicbiomes.animals.drops.infrastructure.PaperAnimalDropListener;
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.infrastructure.PaperAnimalMapper;
 import io.github.henriquemichelini.dynamicbiomes.animals.inspection.application.AnimalInspectionService;
 import io.github.henriquemichelini.dynamicbiomes.animals.inspection.presentation.AnimalInspectDiagnostic;
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.application.AnimalTemperatureStressService;
@@ -18,10 +19,12 @@ import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeRe
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.infrastructure.BukkitBiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.presentation.BiomeCommandExecutor;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropGrowthService;
+import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropInspectionService;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.infrastructure.PaperCropGrowthListener;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.infrastructure.YamlCropGrowthPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.presentation.CropGrowthInspectDiagnostic;
+import io.github.henriquemichelini.dynamicbiomes.crops.identity.infrastructure.PaperCropMaterialMapper;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropEnvironmentalStateComposer;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceService;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceCalculator;
@@ -41,6 +44,7 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropQuantit
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure.PaperOreBreakListener;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure.YamlOreDropPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.presentation.OreInspectDiagnostic;
+import io.github.henriquemichelini.dynamicbiomes.ore.identity.infrastructure.PaperOreMaterialMapper;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.BufferedOreOriginRepository;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.OreOriginWriterSettings;
@@ -99,6 +103,9 @@ public final class DynamicBiomes extends JavaPlugin {
         "animal-breeding.yml"
     );
 
+    private final InspectionTargetSelector inspectionTargets =
+        new InspectionTargetSelector(entity -> PaperAnimalMapper.kind(entity.getType()) != null);
+    private PaperInspectionHud inspectionHud;
     private SeasonStateRepository seasonStateRepository;
     private BufferedOreOriginRepository oreOriginRepository;
     private OreOriginTrackingService originTracking;
@@ -110,7 +117,9 @@ public final class DynamicBiomes extends JavaPlugin {
     public void onEnable() {
         Path dataPath = getDataFolder().toPath();
         try {
+            inspectionHud = new PaperInspectionHud(this, inspectionTargets);
             startRuntime(dataPath);
+            inspectionHud.start();
             getLogger().info("Dynamic Biomes enabled.");
         } catch (RuntimeException failure) {
             getLogger().log(Level.SEVERE, "Could not start DynamicBiomes runtime.", failure);
@@ -259,26 +268,32 @@ public final class DynamicBiomes extends JavaPlugin {
         );
 
         AnimalClimateService animalClimate = new AnimalClimateService(biomeResolver, seasonProfileProvider);
+        var biomeCommand = new BiomeCommandExecutor(biomeResolver);
+        var cropInspection = new CropGrowthInspectDiagnostic(new CropInspectionService(
+            biomeResolver, cropGrowthPolicyProvider, seasonQuery, cropPerformanceService, cropYieldPolicyProvider
+        ));
+        var oreInspection = new OreInspectDiagnostic(
+            new OreInspectionService(biomeResolver, oreDropPolicyProvider, originTracking)
+        );
+        var animalInspection = new AnimalInspectDiagnostic(
+            new AnimalInspectionService(animalBreedingPolicyProvider, seasonQuery, animalClimate)
+        );
+        var hudView = new PaperInspectionHud.View(
+            player -> PaperInspectionHud.environmentTitle(
+                seasonQuery.currentSeason().value(), biomeCommand.biomeIdAt(player).map(BiomeId::value)
+            ),
+            material -> PaperCropMaterialMapper.isSupportedCrop(material)
+                || PaperOreMaterialMapper.isSupportedOre(material),
+            block -> cropInspection.hudSummary(block).or(() -> oreInspection.hudSummary(block)),
+            animalInspection::hudSummary
+        );
         DynamicBiomesCommandExecutor command = new DynamicBiomesCommandExecutor(
             new SeasonCommandExecutor(seasonQuery, seasonAdvancement::setCurrentSeason, seasonCalendar.seasons()),
-            new BiomeCommandExecutor(biomeResolver),
+            biomeCommand,
             new DynamicBiomesInspectCommandExecutor(
-                List.of(
-                    new CropGrowthInspectDiagnostic(
-                        biomeResolver,
-                        cropGrowthPolicyProvider,
-                        seasonQuery,
-                        cropPerformanceService,
-                        cropYieldPolicyProvider
-                    )::inspect,
-                    new OreInspectDiagnostic(
-                        new OreInspectionService(biomeResolver, oreDropPolicyProvider, originTracking)
-                    )::inspect
-                ),
-                new AnimalInspectDiagnostic(
-                    new AnimalInspectionService(animalBreedingPolicyProvider, seasonQuery, animalClimate)
-                )::inspect
+                inspectionTargets, List.of(cropInspection::inspect, oreInspection::inspect), animalInspection::inspect
             ),
+            new InspectionHudCommandExecutor(inspectionHud),
             new OreOriginDiagnosticsCommandExecutor(oreOriginRepository::diagnostics),
             this::reloadConfiguration
         );
@@ -306,7 +321,7 @@ public final class DynamicBiomes extends JavaPlugin {
             listeners.add(new PaperSeasonAdvancementListener(seasonAdvancement, cycleSettings));
         }
 
-        return new RuntimeConfiguration(command, List.copyOf(listeners), seasonQuery);
+        return new RuntimeConfiguration(command, List.copyOf(listeners), seasonQuery, hudView);
     }
 
     private CachedCurrentSeasonQuery seasonQueryFor(SeasonCalendar calendar) {
@@ -337,6 +352,7 @@ public final class DynamicBiomes extends JavaPlugin {
         unregisterRuntime();
         activeListeners = configuration.listeners();
         currentSeasonQuery = configuration.seasonQuery();
+        inspectionHud.useView(configuration.hudView());
     }
 
     private void unregisterRuntime() {
@@ -346,6 +362,10 @@ public final class DynamicBiomes extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (inspectionHud != null) {
+            inspectionHud.stop();
+            inspectionHud = null;
+        }
         unregisterRuntime();
         if (oreOriginRepository != null) {
             try {
@@ -397,6 +417,7 @@ public final class DynamicBiomes extends JavaPlugin {
     private record RuntimeConfiguration(
         DynamicBiomesCommandExecutor command,
         List<Listener> listeners,
-        CachedCurrentSeasonQuery seasonQuery
+        CachedCurrentSeasonQuery seasonQuery,
+        PaperInspectionHud.View hudView
     ) {}
 }

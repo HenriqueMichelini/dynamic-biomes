@@ -20,12 +20,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.jar.JarFile;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
+import net.kyori.adventure.text.Component;
 import org.bukkit.ExplosionResult;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
@@ -34,6 +36,7 @@ import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Ageable;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -44,6 +47,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.Plugin;
@@ -384,6 +390,145 @@ class DynamicBiomesPluginTest {
         return report;
     }
 
+    @Test
+    void hudOptInDebouncesTargetsAndKeepsItsBarAcrossReloads() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        InspectWorld world = inspectWorld();
+        world.setBiome(0, 64, 0, Biome.PLAINS);
+        Block target = world.getBlockAt(0, 64, 2);
+        target.setType(Material.IRON_ORE);
+        world.setBiome(0, 64, 2, Biome.PLAINS);
+        PlayerMock player = inspector(world, target);
+        server.addPlayer(player);
+        player.teleport(new Location(world, 0.5, 64, 0.5));
+        server.getPluginManager().enablePlugin(plugin);
+
+        server.getScheduler().performTicks(8);
+        assertTrue(player.getBossBars().isEmpty());
+        var command = server.getPluginCommand("dynamicbiomes");
+        assertEquals(List.of("hud"), command.tabComplete(player, "db", new String[] { "h" }));
+        assertEquals(List.of("on", "off"), command.tabComplete(player, "db", new String[] { "hud", "" }));
+        assertEquals("This command can only be used by a player.",
+            server.executeConsole("db", "hud", "on").getSender().nextMessage());
+        server.execute("db", player, "hud");
+        assertEquals("DynamicBiomes HUD is off. Use /db hud on or /db hud off.", player.nextMessage());
+        server.execute("db", player, "hud", "on");
+        assertEquals("DynamicBiomes HUD enabled.", player.nextMessage());
+        var bar = player.getBossBars().iterator().next();
+        assertEquals(Component.text("Spring · Plains"), bar.name());
+        server.getScheduler().performTicks(4);
+        assertEquals(Component.text("Spring · Plains"), bar.name());
+        server.getScheduler().performTicks(4);
+        assertEquals(oreHud("Biome drops eligible"), bar.name());
+
+        server.getPluginManager().callEvent(new BlockPlaceEvent(
+            target, null, null, null, player, true, EquipmentSlot.HAND
+        ));
+        server.getScheduler().performTicks(4);
+        assertEquals(oreHud("Player-placed · Vanilla drops"), bar.name());
+        Block natural = world.getBlockAt(0, 64, 3);
+        natural.setType(Material.IRON_ORE);
+        world.setBiome(0, 64, 3, Biome.PLAINS);
+        world.target = natural;
+        server.getScheduler().performTicks(4);
+        assertEquals(Component.text("Spring · Plains"), bar.name());
+        server.getScheduler().performTicks(4);
+        assertEquals(oreHud("Biome drops eligible"), bar.name());
+
+        Path oreDrops = plugin.getDataFolder().toPath().resolve("ore-drops.yml");
+        Files.writeString(oreDrops, "minecraft:forest:\n  ores:\n    minecraft:iron_ore: {min: 1.0, max: 1.0}\n");
+        assertEquals("DynamicBiomes configuration reloaded.", server.executeConsole("db", "reload").getSender().nextMessage());
+        server.getScheduler().performTicks(4);
+        assertEquals(oreHud("Vanilla drops"), bar.name());
+
+        Files.writeString(oreDrops, "unknown-field: true\n");
+        assertEquals("DynamicBiomes reload failed. See the server log for details.",
+            server.executeConsole("db", "reload").getSender().nextMessage());
+        server.getScheduler().performTicks(4);
+        assertEquals(oreHud("Vanilla drops"), bar.name());
+        assertEquals(java.util.Set.of(bar), player.getBossBars());
+
+        server.getPluginManager().callEvent(new PlayerChangedWorldEvent(player, world));
+        assertEquals(Component.text("Spring · Plains"), bar.name());
+        server.getPluginManager().callEvent(new PlayerQuitEvent(
+            player, Component.empty(), PlayerQuitEvent.QuitReason.DISCONNECTED
+        ));
+        assertTrue(player.getBossBars().isEmpty());
+        server.getPluginManager().callEvent(new PlayerJoinEvent(player, Component.empty()));
+        assertEquals(1, player.getBossBars().size());
+
+        server.getPluginManager().disablePlugin(plugin);
+        assertTrue(player.getBossBars().isEmpty());
+        Files.delete(oreDrops);
+        server.getPluginManager().enablePlugin(plugin);
+        assertEquals(1, player.getBossBars().size());
+        server.execute("db", player, "hud", "off");
+        assertEquals("DynamicBiomes HUD disabled.", player.nextMessage());
+        assertTrue(player.getBossBars().isEmpty());
+        server.getPluginManager().disablePlugin(plugin);
+        server.getPluginManager().enablePlugin(plugin);
+        assertTrue(player.getBossBars().isEmpty());
+    }
+
+    private static Component oreHud(String status) {
+        return Component.translatable(Material.IRON_ORE.translationKey()).append(Component.text(" · " + status));
+    }
+
+    @Test
+    void hudUsesTargetClimateAndReportsCropGrowthAndYieldIndependently() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        InspectWorld world = inspectWorld();
+        world.setBiome(0, 64, 0, Biome.PLAINS);
+        world.setBiome(0, 64, 2, Biome.SNOWY_PLAINS);
+        AtomicInteger cropAge = new AtomicInteger(2);
+        Ageable cropData = paperEventProxy(Ageable.class, Map.of("getAge", (Supplier<Integer>) cropAge::get,
+            "getMaximumAge", 7));
+        Block crop = paperEventProxy(Block.class, Map.of(
+            "getType", Material.WHEAT, "getWorld", world, "getX", 0, "getY", 64, "getZ", 2,
+            "getBlockData", cropData
+        ));
+        PlayerMock player = inspector(world, crop);
+        server.addPlayer(player);
+        player.teleport(new Location(world, 0.5, 64, 0.5));
+
+        Path data = plugin.getDataFolder().toPath();
+        Files.writeString(data.resolve("crop-growth.yml"), "crops: {}\n");
+        Files.writeString(data.resolve("crop-yields.yml"), "crops: {wheat: {multiplier: {min: 0.0, max: 0.0}}}\n");
+        assertEquals("DynamicBiomes configuration reloaded.", server.executeConsole("db", "reload").getSender().nextMessage());
+        server.execute("db", player, "hud", "on");
+        player.nextMessage();
+        var bar = player.getBossBars().iterator().next();
+        server.getScheduler().performTicks(8);
+        assertEquals(wheatHud("Growing · Vanilla growth"), bar.name());
+        assertTrue(inspectionReport(player).contains("Current biome: minecraft:snowy_plains"));
+
+        cropAge.set(7);
+        server.getScheduler().performTicks(4);
+        assertEquals(wheatHud("Ready · Yield ×0.00"), bar.name());
+
+        Files.writeString(data.resolve("crop-yields.yml"), "crops: {}\n");
+        assertEquals("DynamicBiomes configuration reloaded.", server.executeConsole("db", "reload").getSender().nextMessage());
+        server.getScheduler().performTicks(4);
+        assertEquals(wheatHud("Ready · Vanilla yield"), bar.name());
+
+        assertEquals("Current season: minecraft:winter",
+            server.executeConsole("db", "season", "set", "minecraft:winter").getSender().nextMessage());
+        world.animal = world.spawnEntity(new Location(world, 0.5, 64, 2.5), EntityType.COW);
+        server.getScheduler().performTicks(4);
+        assertEquals(Component.text("Winter · Plains"), bar.name());
+        server.getScheduler().performTicks(4);
+        String breeding = inspectionReport(player).stream()
+            .filter(line -> line.startsWith("Effective breeding chance (eligible attempt): "))
+            .findFirst().orElseThrow().substring("Effective breeding chance (eligible attempt): ".length());
+        assertEquals(Component.translatable(EntityType.COW.translationKey())
+            .append(Component.text(" · Cold stress · " + breeding + " breeding chance")), bar.name());
+    }
+
+    private static Component wheatHud(String status) {
+        return Component.translatable(Material.WHEAT.translationKey()).append(Component.text(" · " + status));
+    }
+
     private InspectWorld inspectWorld() {
         InspectWorld world = new InspectWorld();
         world.setName("inspect-world");
@@ -400,14 +545,16 @@ class DynamicBiomesPluginTest {
 
             @Override
             public RayTraceResult rayTraceBlocks(double maxDistance, FluidCollisionMode fluidCollisionMode) {
-                return block == null ? null : new RayTraceResult(
-                    getEyeLocation().toVector().add(new Vector(0, 0, 3)), block, BlockFace.NORTH
+                Block hit = world.target == null ? block : world.target;
+                return hit == null ? null : new RayTraceResult(
+                    getEyeLocation().toVector().add(new Vector(0, 0, 3)), hit, BlockFace.NORTH
                 );
             }
         };
     }
 
     private static final class InspectWorld extends WorldMock {
+        private Block target;
         private Entity animal;
 
         @Override
@@ -1095,7 +1242,10 @@ class DynamicBiomesPluginTest {
             advancement: {enabled: true, initial-delay-ticks: 1, interval-ticks: 7}
             """);
 
-        failingServer.registrationsBeforeFailure = initialListeners.size();
+        var hudListener = initialListeners.stream()
+            .filter(listener -> listener.getClass().getSimpleName().equals("PaperInspectionHud"))
+            .findFirst().orElseThrow();
+        failingServer.registrationsBeforeFailure = initialListeners.size() - 1;
         assertEquals(
             "DynamicBiomes reload failed. See the server log for details.",
             server.executeConsole("db", "reload").getSender().nextMessage()
@@ -1116,7 +1266,7 @@ class DynamicBiomesPluginTest {
             server.executeConsole("db", "reload").getSender().nextMessage()
         );
         assertEquals(initialListeners.size(), listenersFor(plugin).size());
-        assertTrue(listenersFor(plugin).stream().noneMatch(initialListeners::contains));
+        assertEquals(List.of(hudListener), listenersFor(plugin).stream().filter(initialListeners::contains).toList());
         performSeasonTicks(1);
         assertEquals("Current season: minecraft:winter", currentSeason());
     }

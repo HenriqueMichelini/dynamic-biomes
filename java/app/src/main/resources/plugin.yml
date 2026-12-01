@@ -7,11 +7,12 @@ website: https://github.com/HenriqueMichelini/dynamic-biomes
 
 commands:
   dynamicbiomes:
-    description: View the current season and local biome, inspect a targeted ore, crop, or farm animal, or run admin commands.
+    description: View the season or biome, inspect a target, change your HUD setting, or run admin commands.
     usage: |-
       /<command> season
       /<command> biome
       /<command> inspect
+      /<command> hud [on|off]
       /<command> season set <namespaced-id>
       /<command> diagnostics
       /<command> reload

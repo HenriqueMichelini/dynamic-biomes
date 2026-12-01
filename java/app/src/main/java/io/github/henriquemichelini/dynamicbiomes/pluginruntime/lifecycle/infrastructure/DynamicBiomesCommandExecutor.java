@@ -10,6 +10,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
 
 final class DynamicBiomesCommandExecutor implements TabExecutor {
     private static final String DIAGNOSTICS_PERMISSION = "dynamicbiomes.admin.diagnostics";
@@ -18,6 +19,7 @@ final class DynamicBiomesCommandExecutor implements TabExecutor {
     private final CommandExecutor seasonCommandExecutor;
     private final CommandExecutor biomeCommandExecutor;
     private final CommandExecutor inspectCommandExecutor;
+    private final TabExecutor hudCommandExecutor;
     private final CommandExecutor diagnosticsCommandExecutor;
     private final BooleanSupplier reload;
 
@@ -25,12 +27,14 @@ final class DynamicBiomesCommandExecutor implements TabExecutor {
         CommandExecutor seasonCommandExecutor,
         CommandExecutor biomeCommandExecutor,
         CommandExecutor inspectCommandExecutor,
+        TabExecutor hudCommandExecutor,
         CommandExecutor diagnosticsCommandExecutor,
         BooleanSupplier reload
     ) {
         this.seasonCommandExecutor = Objects.requireNonNull(seasonCommandExecutor);
         this.biomeCommandExecutor = Objects.requireNonNull(biomeCommandExecutor);
         this.inspectCommandExecutor = Objects.requireNonNull(inspectCommandExecutor);
+        this.hudCommandExecutor = Objects.requireNonNull(hudCommandExecutor);
         this.diagnosticsCommandExecutor = Objects.requireNonNull(diagnosticsCommandExecutor);
         this.reload = Objects.requireNonNull(reload);
     }
@@ -50,6 +54,9 @@ final class DynamicBiomesCommandExecutor implements TabExecutor {
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("inspect")) {
             return inspectCommandExecutor.onCommand(sender, command, label, args);
+        }
+        if (args.length > 0 && args[0].equalsIgnoreCase("hud")) {
+            return hudCommandExecutor.onCommand(sender, command, label, args);
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("diagnostics")) {
             if (!sender.hasPermission(DIAGNOSTICS_PERMISSION)) {
@@ -84,6 +91,9 @@ final class DynamicBiomesCommandExecutor implements TabExecutor {
             String prefix = args[0].toLowerCase(Locale.ROOT);
             return subcommandsFor(sender).stream().filter(name -> name.startsWith(prefix)).toList();
         }
+        if (args.length > 1 && args[0].equalsIgnoreCase("hud")) {
+            return hudCommandExecutor.onTabComplete(sender, command, alias, args);
+        }
         if (args.length > 1 && args[0].equalsIgnoreCase("season") && seasonCommandExecutor instanceof TabCompleter completer) {
             return completer.onTabComplete(sender, command, alias, args);
         }
@@ -92,6 +102,9 @@ final class DynamicBiomesCommandExecutor implements TabExecutor {
 
     private static List<String> subcommandsFor(CommandSender sender) {
         List<String> subcommands = new ArrayList<>(List.of("season", "biome", "inspect"));
+        if (sender instanceof Player) {
+            subcommands.add("hud");
+        }
         if (sender.hasPermission(DIAGNOSTICS_PERMISSION)) {
             subcommands.add("diagnostics");
         }

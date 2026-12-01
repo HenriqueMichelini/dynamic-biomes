@@ -42,6 +42,7 @@ class PluginResourcesTest {
                 "/<command> season",
                 "/<command> biome",
                 "/<command> inspect",
+                "/<command> hud [on|off]",
                 "/<command> season set <namespaced-id>",
                 "/<command> diagnostics",
                 "/<command> reload"
