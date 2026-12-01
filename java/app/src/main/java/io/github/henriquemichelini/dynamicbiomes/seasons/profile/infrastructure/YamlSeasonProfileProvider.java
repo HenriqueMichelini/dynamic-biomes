@@ -1,6 +1,7 @@
 package io.github.henriquemichelini.dynamicbiomes.seasons.profile.infrastructure;
 
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.InvalidSeasonProfileException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.MissingSeasonProfileException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
@@ -12,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -31,6 +33,7 @@ public final class YamlSeasonProfileProvider implements SeasonProfileProvider {
 
     public SeasonProfileProvider load() {
         Map<?, ?> root = loadRoot();
+        rejectUnknownKeys(root, Set.of("profiles"), "");
         Map<?, ?> configuredProfiles = requiredMap(root, "profiles", "season profiles");
         Map<SeasonId, SeasonProfile> profiles = new LinkedHashMap<>();
 
@@ -59,19 +62,18 @@ public final class YamlSeasonProfileProvider implements SeasonProfileProvider {
         };
     }
 
-    private static SeasonProfile parseProfile(SeasonId seasonId, Object profileValue) {
-        String description = "season profile '" + seasonId.value() + "'";
-        Map<?, ?> profile = requiredMapValue(profileValue, description);
-        Map<?, ?> climate = requiredMap(
-            profile,
-            "climate-adjustment",
-            description + ".climate-adjustment"
-        );
+    private SeasonProfile parseProfile(SeasonId seasonId, Object profileValue) {
+        String profilePath = "profiles." + seasonId.value();
+        String climatePath = profilePath + ".climate-adjustment";
+        Map<?, ?> profile = requiredMapValue(profileValue, profilePath);
+        rejectUnknownKeys(profile, Set.of("climate-adjustment"), profilePath + ".");
+        Map<?, ?> climate = requiredMap(profile, "climate-adjustment", climatePath);
+        rejectUnknownKeys(climate, Set.of("temperature", "humidity"), climatePath + ".");
         return new SeasonProfile(
             seasonId,
             new SeasonClimateAdjustment(
-                new SeasonalAdjustment(requiredNumber(climate, "temperature", description)),
-                new SeasonalAdjustment(requiredNumber(climate, "humidity", description))
+                adjustment(climate, "temperature", climatePath),
+                adjustment(climate, "humidity", climatePath)
             )
         );
     }
@@ -122,17 +124,27 @@ public final class YamlSeasonProfileProvider implements SeasonProfileProvider {
         return stringKey;
     }
 
-    private static double requiredNumber(
-        Map<?, ?> profile,
-        String field,
-        String profileDescription
-    ) {
-        Object value = profile.get(field);
-        if (!(value instanceof Number number)) {
-            throw new IllegalArgumentException(
-                "Missing required " + field + " for " + profileDescription
-            );
+    private void rejectUnknownKeys(Map<?, ?> fields, Set<String> supportedKeys, String path) {
+        for (Object key : fields.keySet()) {
+            if (!(key instanceof String name) || !supportedKeys.contains(name)) {
+                throw new IllegalArgumentException("Unknown season profile setting: " + path + key
+                    + " in " + profileFile);
+            }
         }
-        return number.doubleValue();
+    }
+
+    private SeasonalAdjustment adjustment(Map<?, ?> climate, String field, String climatePath) {
+        String location = climatePath + "." + field + " in " + profileFile;
+        if (!climate.containsKey(field)) {
+            throw new IllegalArgumentException("Missing required " + location);
+        }
+        if (!(climate.get(field) instanceof Number number)) {
+            throw new IllegalArgumentException(location + " must be numeric");
+        }
+        try {
+            return new SeasonalAdjustment(number.doubleValue());
+        } catch (InvalidSeasonProfileException exception) {
+            throw new InvalidSeasonProfileException(location + ": " + exception.getMessage(), exception);
+        }
     }
 }

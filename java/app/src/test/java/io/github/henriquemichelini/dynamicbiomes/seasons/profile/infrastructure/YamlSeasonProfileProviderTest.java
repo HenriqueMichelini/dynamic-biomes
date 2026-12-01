@@ -16,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class YamlSeasonProfileProviderTest {
     private static final SeasonId SPRING = new SeasonId("minecraft:spring");
@@ -67,6 +69,38 @@ class YamlSeasonProfileProviderTest {
         assertTrue(exception.getMessage().contains(winter.value()));
     }
 
+    @ParameterizedTest
+    @CsvSource(value = {
+        "0|unknown: true|unknown",
+        "4|fertility: 0.5|profiles.minecraft:spring.fertility",
+        "6|temprature: 0.5|profiles.minecraft:spring.climate-adjustment.temprature"
+    }, delimiter = '|')
+    void rejectsUnknownProfileFields(int indentation, String field, String fieldPath)
+        throws IOException {
+        Path profileFile = writeProfiles(validProfiles()
+            + " ".repeat(indentation) + field + "\n");
+
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class, () -> new YamlSeasonProfileProvider(profileFile).load()
+        );
+
+        assertTrue(exception.getMessage().contains(profileFile.toString()));
+        assertTrue(exception.getMessage().contains(fieldPath));
+    }
+
+    @Test
+    void distinguishesANonnumericFieldFromAMissingField() throws IOException {
+        Path profileFile = writeProfiles(validProfiles().replace("0.10", "warm"));
+
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class, () -> new YamlSeasonProfileProvider(profileFile).load()
+        );
+
+        assertTrue(exception.getMessage().contains(profileFile.toString()));
+        assertTrue(exception.getMessage().contains("profiles.minecraft:spring.climate-adjustment.temperature"));
+        assertTrue(exception.getMessage().contains("must be numeric"));
+    }
+
     @Test
     void rejectsInvalidAdjustmentValuesThroughDomainValidation() throws IOException {
         Path profileFile = writeProfiles(
@@ -84,6 +118,8 @@ class YamlSeasonProfileProviderTest {
             () -> new YamlSeasonProfileProvider(profileFile).profileFor(SPRING)
         );
 
+        assertTrue(exception.getMessage().contains(profileFile.toString()));
+        assertTrue(exception.getMessage().contains("profiles.minecraft:spring.climate-adjustment.temperature"));
         assertTrue(exception.getMessage().contains("Seasonal adjustment"));
     }
 

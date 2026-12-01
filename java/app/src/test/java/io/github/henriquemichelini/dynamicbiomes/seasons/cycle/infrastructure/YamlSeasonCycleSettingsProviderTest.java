@@ -69,6 +69,27 @@ class YamlSeasonCycleSettingsProviderTest {
         assertEquals(72000L, settings.intervalTicks());
     }
 
+    @ParameterizedTest
+    @CsvSource(value = {
+        "0|calender: [custom:dry]|calender",
+        "2|interval: 7|advancement.interval"
+    }, delimiter = '|')
+    void rejectsUnknownSettings(int indentation, String field, String fieldPath) throws IOException {
+        Path settingsFile = writeFile("""
+            advancement:
+              enabled: true
+              initial-delay-ticks: 0
+              interval-ticks: 1
+            """ + " ".repeat(indentation) + field + "\n");
+
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class, () -> new YamlSeasonCycleSettingsProvider(settingsFile).settings()
+        );
+
+        assertTrue(exception.getMessage().contains(settingsFile.toString()));
+        assertTrue(exception.getMessage().contains(fieldPath));
+    }
+
     @Test
     void failsWhenFileIsMissing() {
         Path settingsFile = temporaryDirectory.resolve("missing.yml");

@@ -4,4 +4,8 @@ public final class InvalidSeasonProfileException extends IllegalArgumentExceptio
     public InvalidSeasonProfileException(String message) {
         super(message);
     }
+
+    public InvalidSeasonProfileException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

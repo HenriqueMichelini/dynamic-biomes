@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -32,10 +33,13 @@ public final class YamlSeasonCycleSettingsProvider {
         try (Reader reader = Files.newBufferedReader(settingsFile)) {
             Object loaded = yaml().load(reader);
             Map<?, ?> root = requiredMap(loaded, "settings root");
+            rejectUnknownKeys(root, Set.of(CALENDAR_KEY, ADVANCEMENT_KEY), "");
             Map<?, ?> advancement = requiredMap(
                 root.get(ADVANCEMENT_KEY),
                 ADVANCEMENT_KEY
             );
+            rejectUnknownKeys(advancement, Set.of(ENABLED_KEY, INITIAL_DELAY_KEY, INTERVAL_KEY),
+                ADVANCEMENT_KEY + ".");
 
             return new SeasonCycleSettings(
                 requiredBoolean(advancement, ENABLED_KEY),
@@ -78,6 +82,14 @@ public final class YamlSeasonCycleSettingsProvider {
             throw invalid(context + " must be a mapping");
         }
         return map;
+    }
+
+    private void rejectUnknownKeys(Map<?, ?> fields, Set<String> supportedKeys, String path) {
+        for (Object key : fields.keySet()) {
+            if (!(key instanceof String name) || !supportedKeys.contains(name)) {
+                throw invalid("unknown field " + path + key + " in " + settingsFile);
+            }
+        }
     }
 
     private static boolean requiredBoolean(Map<?, ?> entry, String key) {
