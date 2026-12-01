@@ -12,7 +12,6 @@ import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceResult;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
-import java.util.OptionalInt;
 import java.util.function.BiFunction;
 import lombok.NonNull;
 
@@ -38,7 +37,7 @@ public final class CropGrowthService {
         @NonNull BlockPosition position,
         @NonNull CropKind cropKind
     ) {
-        return resolveGrowthStages(position, cropKind, OptionalInt.empty()) == 0
+        return naturalGrowthStages(position, cropKind, 1) == 0
             ? CropGrowthDecision.CANCEL_GROWTH
             : CropGrowthDecision.ALLOW_GROWTH;
     }
@@ -47,18 +46,6 @@ public final class CropGrowthService {
         @NonNull BlockPosition position,
         @NonNull CropKind cropKind,
         int remainingStages
-    ) {
-        return resolveGrowthStages(
-            position,
-            cropKind,
-            OptionalInt.of(remainingStages)
-        );
-    }
-
-    private int resolveGrowthStages(
-        BlockPosition position,
-        CropKind cropKind,
-        OptionalInt remainingStages
     ) {
         try {
             BiomeContext biomeContext = biomeResolver.resolve(position);
@@ -79,12 +66,10 @@ public final class CropGrowthService {
             if (policy.decide(performanceAdjustedChance) == CropGrowthDecision.CANCEL_GROWTH) {
                 return 0;
             }
-            return remainingStages.isPresent()
-                ? policy.stagesForAllowedGrowth(
-                    remainingStages.getAsInt(),
-                    cropPerformance.growthSpeedFactor()
-                )
-                : 1;
+            return policy.stagesForAllowedGrowth(
+                remainingStages,
+                cropPerformance.growthSpeedFactor()
+            );
         } catch (
             UnsupportedBiomeException
             | UnsupportedCropGrowthPolicyException e

@@ -230,6 +230,18 @@ class CropGrowthServiceTest {
     }
 
     @Test
+    void cancelsBooleanDecisionWhenTheSpeedFactorAllowsNoStage() {
+        CropGrowthService service = serviceWith(
+            policy(1.0, () -> { throw new AssertionError("Neither gate needs a roll"); }),
+            SPRING,
+            (position, cropKind) -> new CropPerformanceResult(OptionalDouble.empty(), 0.0, 1.0, 1.0)
+        );
+
+        assertEquals(CropGrowthDecision.CANCEL_GROWTH, service.decideNaturalGrowth(POSITION, CropKind.WHEAT));
+        assertEquals(0, service.naturalGrowthStages(POSITION, CropKind.WHEAT, 2));
+    }
+
+    @Test
     void capsSeasonAdjustedGrowthChanceBeforeApplyingPerformance() {
         CropGrowthService service = serviceWith(
             policy(
