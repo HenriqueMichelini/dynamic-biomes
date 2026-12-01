@@ -1,3 +1,7 @@
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import javax.inject.Inject
 import org.gradle.api.file.ArchiveOperations
 
@@ -23,17 +27,18 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    compileOnly(libs.paper.api)
 
     compileOnly("org.projectlombok:lombok:1.18.46")
     annotationProcessor("org.projectlombok:lombok:1.18.46")
-    implementation("org.yaml:snakeyaml:2.4")
+    // Paper supplies SnakeYAML and selects the version through its API dependency.
+    compileOnly("org.yaml:snakeyaml")
     implementation(libs.sqlite.jdbc)
     bundledSqlite(libs.sqlite.jdbc)
 
     testImplementation(libs.archunit.junit5)
     testImplementation(libs.junit.jupiter)
-    testImplementation("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    testImplementation(libs.paper.api)
 
     testCompileOnly("org.projectlombok:lombok:1.18.46")
     testAnnotationProcessor("org.projectlombok:lombok:1.18.46")
@@ -42,7 +47,7 @@ dependencies {
 
     add(pluginTest.implementationConfigurationName, libs.junit.jupiter)
     add(pluginTest.implementationConfigurationName, libs.mockbukkit)
-    add(pluginTest.implementationConfigurationName, "io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    add(pluginTest.implementationConfigurationName, libs.paper.api)
     add(pluginTest.runtimeOnlyConfigurationName, "org.junit.platform:junit-platform-launcher")
 }
 
@@ -111,28 +116,45 @@ base {
     archivesName.set(pluginArchiveName)
 }
 
-tasks.register<Delete>("cleanDockerPlugin") {
-    group = "docker"
-    description = "Removes old Dynamic Biomes plugin jars from the Docker Paper server plugins directory."
-
-    mustRunAfter(tasks.jar)
-    delete(
-        fileTree(paperPluginsDirectory) {
-            include("$pluginArchiveName-*.jar")
-            include("$pluginArchiveName.jar")
-        }
-    )
-}
-
-tasks.register<Copy>("copyPluginToDocker") {
+tasks.register<InstallPaperPlugin>("copyPluginToDocker") {
     group = "docker"
     description = "Builds the plugin and copies the jar into the Docker Paper server plugins directory."
 
-    dependsOn("cleanDockerPlugin")
-    dependsOn(tasks.named("jar"))
+    archive.set(tasks.jar.flatMap { it.archiveFile })
+    archiveBaseName.set(pluginArchiveName)
+    pluginsDirectory.set(paperPluginsDirectory)
+}
 
-    from(tasks.named<Jar>("jar").flatMap { it.archiveFile })
-    into(paperPluginsDirectory)
+abstract class InstallPaperPlugin : DefaultTask() {
+    @get:InputFile
+    abstract val archive: RegularFileProperty
+
+    @get:Input
+    abstract val archiveBaseName: Property<String>
+
+    @get:Internal
+    abstract val pluginsDirectory: DirectoryProperty
+
+    @TaskAction
+    fun install() {
+        val source = archive.get().asFile.toPath()
+        val baseName = archiveBaseName.get()
+        val plugins = Files.createDirectories(pluginsDirectory.get().asFile.toPath())
+        val installed = plugins.resolve(source.fileName)
+        val staged = Files.createTempFile(plugins, ".$baseName-", ".tmp")
+
+        try {
+            Files.copy(source, staged, REPLACE_EXISTING)
+            Files.move(staged, installed, ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(staged)
+        }
+
+        Files.newDirectoryStream(plugins, "{$baseName.jar,$baseName-*.jar}").use { archives ->
+            archives.filterNot { it == installed || Files.isDirectory(it, NOFOLLOW_LINKS) }
+                .forEach(Files::delete)
+        }
+    }
 }
 
 tasks.register<Exec>("startPaperDocker") {

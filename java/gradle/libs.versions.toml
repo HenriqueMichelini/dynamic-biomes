@@ -6,6 +6,7 @@ archunit = "1.4.1"
 guava = "33.5.0-jre"
 junit-jupiter = "6.0.1"
 mockbukkit = "4.0.0"
+paper-api = "1.21.4-R0.1-20250925.065901-231"
 sqlite-jdbc = "3.50.3.0"
 
 [libraries]
@@ -13,4 +14,5 @@ archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit-jupiter" }
 mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v1.21", version.ref = "mockbukkit" }
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }

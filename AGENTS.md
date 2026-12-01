@@ -159,6 +159,7 @@ Additional rules:
 ## Verification Commands
 
 Use the checked-in Gradle wrapper under `java/` with Java 21.
+The `build` task runs the packaged MockBukkit tests against the built JAR.
 
 Run after each implementation:
 
@@ -173,9 +174,9 @@ Inspect changed files:
 
 ```bash
 git diff --name-status
-git diff -- src/main/java
-git diff -- src/main/resources
-git diff -- src/test/java
+git diff -- java/app/src/main/java
+git diff -- java/app/src/main/resources
+git diff -- java/app/src/test/java java/app/src/pluginTest/java
 ```
 
 Useful architecture checks:
