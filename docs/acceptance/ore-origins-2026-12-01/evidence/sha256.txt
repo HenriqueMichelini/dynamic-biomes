@@ -1,0 +1,6 @@
+08abdb83f1dc14d1625ac58077f925793a8247aaa84ae2d44ea6aa707c2054bf  DynamicBiomes 1.0.0 JAR, java/app/build/libs/dynamic-biomes-1.0.0.jar
+08abdb83f1dc14d1625ac58077f925793a8247aaa84ae2d44ea6aa707c2054bf  DynamicBiomes 1.0.0 JAR, installed copy on the disposable server
+5ee4f542f628a14c644410b08c94ea42e772ef4d29fe92973636b6813d4eaffc  paper-1.21.4-232.jar, server launcher archive
+634f959fb9ade8cc96aa19e2eea8c0225ecf26b8bf25ad92d68faa0bb595ce36  legacy-seed.yml.txt, exact seeded YAML bytes
+634f959fb9ade8cc96aa19e2eea8c0225ecf26b8bf25ad92d68faa0bb595ce36  ore-origins.yml after first import
+634f959fb9ade8cc96aa19e2eea8c0225ecf26b8bf25ad92d68faa0bb595ce36  ore-origins.yml after final restart

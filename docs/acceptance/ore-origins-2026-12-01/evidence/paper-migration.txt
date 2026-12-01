@@ -1,0 +1,68 @@
+=== Fresh plugin data and initial import ===
+[00:12:55] [ServerMain/INFO]: [bootstrap] Running Java 21 (Java HotSpot(TM) 64-Bit Server VM 21.0.11+9-LTS-211; Oracle Corporation null) on Linux 7.3.6-200.fc44.x86_64 (amd64)
+[00:12:55] [ServerMain/INFO]: [bootstrap] Loading Paper 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) for Minecraft 1.21.4
+[00:13:06] [Server thread/INFO]: This server is running Paper version 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) (Implementing API version 1.21.4-R0.1-SNAPSHOT)
+[00:13:07] [Server thread/INFO]: Starting Minecraft server on 127.0.0.1:25568
+[00:13:12] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes enabled.
+[00:13:12] [Server thread/INFO]: Done (17.270s)! For help, type "help"
+[00:13:36] [Server thread/INFO]: Ore-origin write measurement window: 24.457 s since plugin startup
+[00:13:36] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:13:36] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:13:36] [Server thread/INFO]: Tracked ore origins: 1
+[00:13:36] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:13:36] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[00:13:36] [Server thread/INFO]: Stopping the server
+[00:13:36] [Server thread/INFO]: [dynamic-biomes] Disabling dynamic-biomes v1.0.0
+[00:13:36] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes disabled.
+[00:13:37] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+
+=== In-game break of the imported marker ===
+[00:28:10] [ServerMain/INFO]: [bootstrap] Running Java 21 (Java HotSpot(TM) 64-Bit Server VM 21.0.11+9-LTS-211; Oracle Corporation null) on Linux 7.3.6-200.fc44.x86_64 (amd64)
+[00:28:10] [ServerMain/INFO]: [bootstrap] Loading Paper 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) for Minecraft 1.21.4
+[00:28:15] [Server thread/INFO]: This server is running Paper version 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) (Implementing API version 1.21.4-R0.1-SNAPSHOT)
+[00:28:16] [Server thread/INFO]: Starting Minecraft server on 127.0.0.1:25568
+[00:28:18] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes enabled.
+[00:28:18] [Server thread/INFO]: Done (8.747s)! For help, type "help"
+[00:28:42] [Server thread/INFO]: Ore-origin write measurement window: 24.479 s since plugin startup
+[00:28:42] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:28:42] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:28:42] [Server thread/INFO]: Tracked ore origins: 1
+[00:28:42] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:28:42] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Natural ore fixture present
+[00:28:42] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Imported ore fixture present
+[00:30:17] [Server thread/INFO]: TestPlayer joined the game
+[00:30:17] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 7. Inspect the imported PLAYER_PLACED ore.: inspect overworld 32 80 26
+[00:30:24] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:30:27] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 7. Inspect the position seeded as NATURAL.: inspect overworld 36 80 26
+[00:30:34] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:30:42] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 7 imported marker removal world 32 80 26; expected raw=1, ore=0; observed raw=1, ore=0
+[00:30:42] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Legacy player break finished
+[00:31:08] [Server thread/INFO]: Ore-origin write measurement window: 170.765 s since plugin startup
+[00:31:08] [Server thread/INFO]: Ore-origin batches: 1 attempts, 1 succeeded, 0 failed
+[00:31:08] [Server thread/INFO]: Approximate p95 batch write duration: <= 4.000 ms
+[00:31:08] [Server thread/INFO]: Tracked ore origins: 0
+[00:31:08] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:31:08] [Server thread/INFO]: Stopping the server
+[00:31:08] [Server thread/INFO]: [dynamic-biomes] Disabling dynamic-biomes v1.0.0
+[00:31:08] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes disabled.
+[00:31:09] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+
+=== Startup after the imported marker was removed ===
+[00:31:25] [ServerMain/INFO]: [bootstrap] Running Java 21 (Java HotSpot(TM) 64-Bit Server VM 21.0.11+9-LTS-211; Oracle Corporation null) on Linux 7.3.6-200.fc44.x86_64 (amd64)
+[00:31:25] [ServerMain/INFO]: [bootstrap] Loading Paper 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) for Minecraft 1.21.4
+[00:31:30] [Server thread/INFO]: This server is running Paper version 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) (Implementing API version 1.21.4-R0.1-SNAPSHOT)
+[00:31:31] [Server thread/INFO]: Starting Minecraft server on 127.0.0.1:25568
+[00:31:32] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes enabled.
+[00:31:33] [Server thread/INFO]: Done (7.924s)! For help, type "help"
+[00:31:45] [Server thread/INFO]: Ore-origin write measurement window: 12.814 s since plugin startup
+[00:31:45] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:31:45] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:31:45] [Server thread/INFO]: Tracked ore origins: 0
+[00:31:45] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:31:45] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Imported fixture remains mined after restart
+[00:31:45] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Natural fixture remains intact after restart
+[00:31:49] [Server thread/INFO]: TestPlayer joined the game
+[00:31:55] [Server thread/INFO]: Stopping the server
+[00:31:55] [Server thread/INFO]: [dynamic-biomes] Disabling dynamic-biomes v1.0.0
+[00:31:55] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes disabled.
+[00:31:56] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved

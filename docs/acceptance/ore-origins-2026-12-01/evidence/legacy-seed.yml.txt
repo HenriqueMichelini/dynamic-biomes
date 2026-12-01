@@ -1,0 +1,12 @@
+# Disposable acceptance migration fixture
+origins:
+  - world: fb9b4054-527f-410c-a3db-39aa1568d804
+    x: 32
+    y: 80
+    z: 26
+    type: PLAYER_PLACED
+  - world: fb9b4054-527f-410c-a3db-39aa1568d804
+    x: 36
+    y: 80
+    z: 26
+    type: NATURAL

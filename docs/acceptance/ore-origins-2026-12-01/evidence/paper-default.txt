@@ -1,0 +1,96 @@
+=== Default queue, drops, movement, explosions, world isolation and burst ===
+[00:05:17] [ServerMain/INFO]: [bootstrap] Running Java 21 (Java HotSpot(TM) 64-Bit Server VM 21.0.11+9-LTS-211; Oracle Corporation null) on Linux 7.3.6-200.fc44.x86_64 (amd64)
+[00:05:17] [ServerMain/INFO]: [bootstrap] Loading Paper 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) for Minecraft 1.21.4
+[00:05:27] [Server thread/INFO]: This server is running Paper version 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) (Implementing API version 1.21.4-R0.1-SNAPSHOT)
+[00:05:27] [Server thread/INFO]: Starting Minecraft server on 127.0.0.1:25567
+[00:05:32] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes enabled.
+[00:05:32] [Server thread/INFO]: Done (16.412s)! For help, type "help"
+[00:06:00] [Server thread/INFO]: Ore-origin write measurement window: 27.839 s since plugin startup
+[00:06:00] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:06:00] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:06:00] [Server thread/INFO]: Tracked ore origins: 0
+[00:06:00] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:06:00] [Thread-8/INFO]: This server is running Paper version 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) (Implementing API version 1.21.4-R0.1-SNAPSHOT)
+[00:07:01] [Server thread/INFO]: TestPlayer joined the game
+[00:09:00] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 1A world 0 80 0: block still present; retry this step.
+[00:09:15] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:10:09] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Initial ore was mined.
+[00:10:19] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Silk fixture was also mined.
+[00:10:54] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 1A world 0 80 0; expected raw=2, ore=0; observed raw=2, ore=0
+[00:11:31] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in world at 4 80 0
+[00:11:48] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:12:03] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 1B world 4 80 0; expected raw=1, ore=0; observed raw=1, ore=0
+[00:12:18] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 1C world 8 80 0: block still present; retry this step.
+[00:12:23] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:12:28] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Piston fixture verified.
+[00:12:28] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Queue fixture verified.
+[00:12:28] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Nether fixture verified.
+[00:12:28] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Blast fixture biome verified.
+[00:12:45] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 1C world 8 80 0; expected raw=0, ore=1; observed raw=0, ore=1
+[00:12:57] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in world at 12 80 0
+[00:13:05] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:13:33] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 1D world 12 80 0; expected raw=0, ore=1; observed raw=0, ore=1
+[00:13:43] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:13:58] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 2A world 4 80 0; expected raw=2, ore=0; observed raw=2, ore=0
+[00:14:05] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in world at 4 80 0
+[00:14:13] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:14:33] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 2B world 4 80 0 no-drop break; expected raw=0, ore=0; observed raw=0, ore=0
+[00:14:42] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:14:44] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player group 1 finished
+[00:15:06] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:15:14] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 1A world 0 80 0; expected raw=2, ore=0; observed raw=2, ore=0
+[00:15:14] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Clean untracked-ore retest finished
+[00:15:53] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 23 81 10
+[00:15:53] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 3A. Before extension, marked ore.: inspect overworld 23 81 10
+[00:16:31] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:16:33] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Piston powered
+[00:16:39] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Extension vacated marked source observed minecraft:air
+[00:16:39] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Extension marked destination observed minecraft:iron_ore
+[00:16:39] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Extension untracked destination observed minecraft:iron_ore
+[00:16:39] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Extension vacated untracked source observed minecraft:air
+[00:16:39] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 3B. Extended marked destination.: inspect overworld 24 81 10
+[00:16:48] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:17:06] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 3B. Extended untracked destination.: inspect overworld 24 81 11
+[00:17:12] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:17:19] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Sticky piston unpowered
+[00:17:26] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Retraction vacated marked source observed minecraft:air
+[00:17:26] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Retraction vacated untracked source observed minecraft:air
+[00:17:26] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Retraction untracked destination observed minecraft:iron_ore
+[00:17:26] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Retraction marked destination observed minecraft:iron_ore
+[00:17:26] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 3C. Retracted marked destination.: inspect overworld 23 81 10
+[00:17:37] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:17:39] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 3C. Retracted untracked destination.: inspect overworld 23 81 11
+[00:17:42] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:19:07] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Main TNT fixture still empty
+[00:19:20] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 38 80 12
+[00:19:37] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 49 80 12
+[00:19:37] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] TNT lit in overworld at 37.5 80 12.5
+[00:19:47] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] TNT inside position observed minecraft:air
+[00:19:47] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] TNT outside position observed minecraft:iron_ore
+[00:19:47] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 4A. Surviving ore outside the blast.: inspect overworld 49 80 12
+[00:20:04] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:20:13] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 58 80 12
+[00:20:21] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in the_nether at 58 80 12
+[00:20:21] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Both world placements complete; snapshot gate
+[00:21:22] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:21:30] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Overworld removal observed minecraft:air
+[00:21:30] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Nether counterpart remains
+[00:21:30] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player group 2 finished
+[00:21:30] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Default-queue burst started
+[00:21:30] [Server thread/INFO]: Ore-origin write measurement window: 958.490 s since plugin startup
+[00:21:30] [Server thread/INFO]: Ore-origin batches: 16 attempts, 16 succeeded, 0 failed
+[00:21:30] [Server thread/INFO]: Approximate p95 batch write duration: <= 4.000 ms
+[00:21:30] [Server thread/INFO]: Tracked ore origins: 3
+[00:21:30] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:21:54] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Default-queue burst after placements: ore blocks in row=16
+[00:22:05] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Default-queue burst after breaks: ore blocks in row=0
+[00:22:05] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Default-queue burst finished
+[00:22:06] [Server thread/INFO]: Ore-origin write measurement window: 994.389 s since plugin startup
+[00:22:06] [Server thread/INFO]: Ore-origin batches: 48 attempts, 48 succeeded, 0 failed
+[00:22:06] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.500 ms
+[00:22:06] [Server thread/INFO]: Tracked ore origins: 3
+[00:22:06] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:22:18] [Server thread/INFO]: Stopping the server
+[00:22:18] [Server thread/INFO]: [dynamic-biomes] Disabling dynamic-biomes v1.0.0
+[00:22:18] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes disabled.
+[00:22:18] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved

@@ -1,0 +1,315 @@
+=== Two-slot queue, reload, retry and replacement ===
+[00:22:34] [ServerMain/INFO]: [bootstrap] Running Java 21 (Java HotSpot(TM) 64-Bit Server VM 21.0.11+9-LTS-211; Oracle Corporation null) on Linux 7.3.6-200.fc44.x86_64 (amd64)
+[00:22:34] [ServerMain/INFO]: [bootstrap] Loading Paper 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) for Minecraft 1.21.4
+[00:22:39] [Server thread/INFO]: This server is running Paper version 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) (Implementing API version 1.21.4-R0.1-SNAPSHOT)
+[00:22:40] [Server thread/INFO]: Starting Minecraft server on 127.0.0.1:25567
+[00:22:42] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes enabled.
+[00:22:42] [Server thread/INFO]: Done (7.901s)! For help, type "help"
+[00:22:48] [Server thread/INFO]: Ore-origin write measurement window: 7.022 s since plugin startup
+[00:22:48] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:22:48] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:22:48] [Server thread/INFO]: Tracked ore origins: 3
+[00:22:48] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:22:48] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Restart restored the piston marked block position
+[00:22:48] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Restart preserved the vacated piston position
+[00:23:20] [Server thread/INFO]: TestPlayer joined the game
+[00:23:20] [Server thread/INFO]: Ore-origin write measurement window: 38.965 s since plugin startup
+[00:23:20] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:23:20] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:23:20] [Server thread/INFO]: Tracked ore origins: 3
+[00:23:20] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:23:20] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Diagnostics before SQLite write lock
+[00:23:20] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] SQLite write lock acquired for capacity-2
+[00:23:20] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 3C. Retracted marked destination.: inspect overworld 23 81 10
+[00:23:20] [Server thread/INFO]: Ore-origin write measurement window: 39.116 s since plugin startup
+[00:23:20] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:23:20] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:23:20] [Server thread/INFO]: Tracked ore origins: 3
+[00:23:20] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:23:28] [Server thread/INFO]: Ore-origin write measurement window: 47.165 s since plugin startup
+[00:23:28] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:23:28] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:23:28] [Server thread/INFO]: Tracked ore origins: 3
+[00:23:28] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:23:36] [Server thread/INFO]: Ore-origin write measurement window: 55.165 s since plugin startup
+[00:23:36] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:23:36] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:23:36] [Server thread/INFO]: Tracked ore origins: 3
+[00:23:36] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:23:43] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:23:45] [Server thread/INFO]: Ore-origin write measurement window: 63.215 s since plugin startup
+[00:23:45] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:23:45] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:23:45] [Server thread/INFO]: Tracked ore origins: 3
+[00:23:45] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:23:53] [Server thread/INFO]: Ore-origin write measurement window: 71.265 s since plugin startup
+[00:23:53] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:23:53] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:23:53] [Server thread/INFO]: Tracked ore origins: 3
+[00:23:53] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:24:01] [Server thread/INFO]: Ore-origin write measurement window: 79.265 s since plugin startup
+[00:24:01] [Server thread/INFO]: Ore-origin batches: 32 attempts, 0 succeeded, 32 failed
+[00:24:01] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:24:01] [Server thread/INFO]: Tracked ore origins: 4
+[00:24:01] [Server thread/INFO]: Pending ore-origin changes: 1 (0 deferred removals)
+[00:24:01] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:24:01] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 5 80 32
+[00:24:01] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 5B. Verify the first pending origin.: inspect overworld 5 80 32
+[00:24:01] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Diagnostics after the first accepted pending placement
+[00:24:01] [Server thread/INFO]: Ore-origin write measurement window: 80.065 s since plugin startup
+[00:24:01] [Server thread/INFO]: Ore-origin batches: 40 attempts, 0 succeeded, 40 failed
+[00:24:01] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:24:01] [Server thread/INFO]: Tracked ore origins: 4
+[00:24:01] [Server thread/INFO]: Pending ore-origin changes: 1 (0 deferred removals)
+[00:24:01] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:24:09] [Server thread/INFO]: Ore-origin write measurement window: 87.314 s since plugin startup
+[00:24:09] [Server thread/INFO]: Ore-origin batches: 112 attempts, 0 succeeded, 112 failed
+[00:24:09] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:24:09] [Server thread/INFO]: Tracked ore origins: 4
+[00:24:09] [Server thread/INFO]: Pending ore-origin changes: 1 (0 deferred removals)
+[00:24:09] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:24:17] [Server thread/INFO]: Ore-origin write measurement window: 95.365 s since plugin startup
+[00:24:17] [Server thread/INFO]: Ore-origin batches: 192 attempts, 0 succeeded, 192 failed
+[00:24:17] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:24:17] [Server thread/INFO]: Tracked ore origins: 4
+[00:24:17] [Server thread/INFO]: Pending ore-origin changes: 1 (0 deferred removals)
+[00:24:17] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:24:25] [Server thread/INFO]: Ore-origin write measurement window: 103.364 s since plugin startup
+[00:24:25] [Server thread/INFO]: Ore-origin batches: 271 attempts, 0 succeeded, 271 failed
+[00:24:25] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:24:25] [Server thread/INFO]: Tracked ore origins: 4
+[00:24:25] [Server thread/INFO]: Pending ore-origin changes: 1 (0 deferred removals)
+[00:24:25] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:24:32] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:24:33] [Server thread/INFO]: Ore-origin write measurement window: 111.415 s since plugin startup
+[00:24:33] [Server thread/INFO]: Ore-origin batches: 351 attempts, 0 succeeded, 351 failed
+[00:24:33] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:24:33] [Server thread/INFO]: Tracked ore origins: 4
+[00:24:33] [Server thread/INFO]: Pending ore-origin changes: 1 (0 deferred removals)
+[00:24:33] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:24:40] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 8 80 32
+[00:24:41] [Server thread/INFO]: Ore-origin write measurement window: 119.464 s since plugin startup
+[00:24:41] [Server thread/INFO]: Ore-origin batches: 431 attempts, 0 succeeded, 431 failed
+[00:24:41] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:24:41] [Server thread/INFO]: Tracked ore origins: 5
+[00:24:41] [Server thread/INFO]: Pending ore-origin changes: 2 (0 deferred removals)
+[00:24:41] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:24:49] [Server thread/INFO]: Ore-origin write measurement window: 127.464 s since plugin startup
+[00:24:49] [Server thread/INFO]: Ore-origin batches: 511 attempts, 0 succeeded, 511 failed
+[00:24:49] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:24:49] [Server thread/INFO]: Tracked ore origins: 5
+[00:24:49] [Server thread/INFO]: Pending ore-origin changes: 2 (0 deferred removals)
+[00:24:49] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:24:55] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Third placement with 2 slots observed minecraft:air
+[00:24:55] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Powered the ore piston while the queue was full
+[00:24:57] [Server thread/INFO]: Ore-origin write measurement window: 135.514 s since plugin startup
+[00:24:57] [Server thread/INFO]: Ore-origin batches: 591 attempts, 0 succeeded, 591 failed
+[00:24:57] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:24:57] [Server thread/INFO]: Tracked ore origins: 5
+[00:24:57] [Server thread/INFO]: Pending ore-origin changes: 2 (0 deferred removals)
+[00:24:57] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:05] [Server thread/INFO]: Ore-origin write measurement window: 143.565 s since plugin startup
+[00:25:05] [Server thread/INFO]: Ore-origin batches: 671 attempts, 0 succeeded, 671 failed
+[00:25:05] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:05] [Server thread/INFO]: Tracked ore origins: 5
+[00:25:05] [Server thread/INFO]: Pending ore-origin changes: 2 (0 deferred removals)
+[00:25:05] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:13] [Server thread/INFO]: Ore-origin write measurement window: 151.564 s since plugin startup
+[00:25:13] [Server thread/INFO]: Ore-origin batches: 750 attempts, 0 succeeded, 750 failed
+[00:25:13] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:13] [Server thread/INFO]: Tracked ore origins: 5
+[00:25:13] [Server thread/INFO]: Pending ore-origin changes: 2 (0 deferred removals)
+[00:25:13] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:21] [Server thread/INFO]: Ore-origin write measurement window: 159.615 s since plugin startup
+[00:25:21] [Server thread/INFO]: Ore-origin batches: 831 attempts, 0 succeeded, 831 failed
+[00:25:21] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:21] [Server thread/INFO]: Tracked ore origins: 5
+[00:25:21] [Server thread/INFO]: Pending ore-origin changes: 2 (0 deferred removals)
+[00:25:21] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:26] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Full-queue piston observed minecraft:sticky_piston[facing=east,extended=false]
+[00:25:26] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Full-queue marked piston destination observed minecraft:air
+[00:25:26] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Full-queue marked piston source observed minecraft:iron_ore
+[00:25:26] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Piston marker while queue is full: inspect overworld 23 81 10
+[00:25:29] [Server thread/INFO]: Ore-origin write measurement window: 167.664 s since plugin startup
+[00:25:29] [Server thread/INFO]: Ore-origin batches: 911 attempts, 0 succeeded, 911 failed
+[00:25:29] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:29] [Server thread/INFO]: Tracked ore origins: 5
+[00:25:29] [Server thread/INFO]: Pending ore-origin changes: 2 (0 deferred removals)
+[00:25:29] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:34] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:25:37] [Server thread/INFO]: Ore-origin write measurement window: 175.665 s since plugin startup
+[00:25:37] [Server thread/INFO]: Ore-origin batches: 990 attempts, 0 succeeded, 990 failed
+[00:25:37] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:37] [Server thread/INFO]: Tracked ore origins: 5
+[00:25:37] [Server thread/INFO]: Pending ore-origin changes: 2 (0 deferred removals)
+[00:25:37] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:43] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Full-queue break finished; reload gate
+[00:25:43] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 5B full-queue break world 5 80 32; expected raw=1, ore=0; observed raw=1, ore=0
+[00:25:43] [Server thread/INFO]: Ore-origin write measurement window: 181.915 s since plugin startup
+[00:25:43] [Server thread/INFO]: Ore-origin batches: 1052 attempts, 0 succeeded, 1052 failed
+[00:25:43] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:43] [Server thread/INFO]: Tracked ore origins: 4
+[00:25:43] [Server thread/INFO]: Pending ore-origin changes: 3 (1 deferred removals)
+[00:25:43] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:43] [Server thread/INFO]: DynamicBiomes configuration reloaded.
+[00:25:43] [Server thread/INFO]: Ore-origin write measurement window: 181.943 s since plugin startup
+[00:25:43] [Server thread/INFO]: Ore-origin batches: 1053 attempts, 0 succeeded, 1053 failed
+[00:25:43] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:43] [Server thread/INFO]: Tracked ore origins: 4
+[00:25:43] [Server thread/INFO]: Pending ore-origin changes: 3 (1 deferred removals)
+[00:25:43] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:43] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Full and deferred before /db reload
+[00:25:43] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 6A. Inspect the second pending ore after configuration reload.: inspect overworld 8 80 32
+[00:25:43] [Server thread/INFO]: Ore-origin write measurement window: 182.114 s since plugin startup
+[00:25:43] [Server thread/INFO]: Ore-origin batches: 1054 attempts, 0 succeeded, 1054 failed
+[00:25:43] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:43] [Server thread/INFO]: Tracked ore origins: 4
+[00:25:43] [Server thread/INFO]: Pending ore-origin changes: 3 (1 deferred removals)
+[00:25:43] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:46] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:25:51] [Server thread/INFO]: Ore-origin write measurement window: 190.114 s since plugin startup
+[00:25:51] [Server thread/INFO]: Ore-origin batches: 1134 attempts, 0 succeeded, 1134 failed
+[00:25:51] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:51] [Server thread/INFO]: Tracked ore origins: 4
+[00:25:51] [Server thread/INFO]: Pending ore-origin changes: 3 (1 deferred removals)
+[00:25:51] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:25:59] [Server thread/INFO]: Ore-origin write measurement window: 198.164 s since plugin startup
+[00:25:59] [Server thread/INFO]: Ore-origin batches: 1214 attempts, 0 succeeded, 1214 failed
+[00:25:59] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:25:59] [Server thread/INFO]: Tracked ore origins: 4
+[00:25:59] [Server thread/INFO]: Pending ore-origin changes: 3 (1 deferred removals)
+[00:25:59] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:26:08] [Server thread/INFO]: Ore-origin write measurement window: 206.214 s since plugin startup
+[00:26:08] [Server thread/INFO]: Ore-origin batches: 1294 attempts, 0 succeeded, 1294 failed
+[00:26:08] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:26:08] [Server thread/INFO]: Tracked ore origins: 4
+[00:26:08] [Server thread/INFO]: Pending ore-origin changes: 3 (1 deferred removals)
+[00:26:08] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:26:13] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Third placement after reload observed minecraft:air
+[00:26:13] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Reload gate complete; release SQLite lock
+[00:26:13] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] SQLite lock released; writer draining
+[00:26:13] [Server thread/INFO]: Ore-origin write measurement window: 211.564 s since plugin startup
+[00:26:13] [Server thread/INFO]: Ore-origin batches: 1349 attempts, 3 succeeded, 1346 failed
+[00:26:13] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:26:13] [Server thread/INFO]: Tracked ore origins: 4
+[00:26:13] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:26:13] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:26:13] [Server thread/INFO]: Ore-origin write measurement window: 211.864 s since plugin startup
+[00:26:13] [Server thread/INFO]: Ore-origin batches: 1349 attempts, 3 succeeded, 1346 failed
+[00:26:13] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:26:13] [Server thread/INFO]: Tracked ore origins: 4
+[00:26:13] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:26:13] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:26:27] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 5 80 32
+[00:26:27] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 5C. Inspect the accepted replacement.: inspect overworld 5 80 32
+[00:26:38] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:26:41] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Small-queue placement group finished
+[00:26:41] [Server thread/INFO]: Ore-origin write measurement window: 239.664 s since plugin startup
+[00:26:41] [Server thread/INFO]: Ore-origin batches: 1350 attempts, 4 succeeded, 1346 failed
+[00:26:41] [Server thread/INFO]: Approximate p95 batch write duration: <= 0.750 ms
+[00:26:41] [Server thread/INFO]: Tracked ore origins: 5
+[00:26:41] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:26:41] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:26:41] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Diagnostics after same-coordinate replacement
+[00:26:46] [Server thread/INFO]: Stopping the server
+[00:26:46] [Server thread/INFO]: [dynamic-biomes] Disabling dynamic-biomes v1.0.0
+[00:26:46] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes disabled.
+[00:26:47] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+
+=== Three-slot queue and graceful stop ===
+[00:27:00] [ServerMain/INFO]: [bootstrap] Running Java 21 (Java HotSpot(TM) 64-Bit Server VM 21.0.11+9-LTS-211; Oracle Corporation null) on Linux 7.3.6-200.fc44.x86_64 (amd64)
+[00:27:00] [ServerMain/INFO]: [bootstrap] Loading Paper 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) for Minecraft 1.21.4
+[00:27:05] [Server thread/INFO]: This server is running Paper version 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) (Implementing API version 1.21.4-R0.1-SNAPSHOT)
+[00:27:06] [Server thread/INFO]: Starting Minecraft server on 127.0.0.1:25567
+[00:27:07] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes enabled.
+[00:27:07] [Server thread/INFO]: Done (8.061s)! For help, type "help"
+[00:27:52] [Server thread/INFO]: TestPlayer joined the game
+[00:27:52] [Server thread/INFO]: Ore-origin write measurement window: 45.529 s since plugin startup
+[00:27:52] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:27:52] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:27:52] [Server thread/INFO]: Tracked ore origins: 5
+[00:27:52] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:27:52] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Diagnostics before SQLite write lock
+[00:27:52] [Server thread/INFO]: Ore-origin write measurement window: 45.633 s since plugin startup
+[00:27:52] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:27:52] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:27:52] [Server thread/INFO]: Tracked ore origins: 5
+[00:27:52] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:27:52] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] SQLite write lock acquired for capacity-3-shutdown
+[00:28:00] [Server thread/INFO]: Ore-origin write measurement window: 53.668 s since plugin startup
+[00:28:00] [Server thread/INFO]: Ore-origin batches: 19 attempts, 0 succeeded, 19 failed
+[00:28:00] [Server thread/INFO]: Approximate p95 batch write duration: <= 6.000 ms
+[00:28:00] [Server thread/INFO]: Tracked ore origins: 6
+[00:28:00] [Server thread/INFO]: Pending ore-origin changes: 1 (0 deferred removals)
+[00:28:00] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:28:01] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 11 80 32
+[00:28:06] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 14 80 32
+[00:28:08] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Player placement present in overworld at 17 80 32
+[00:28:08] [Server thread/INFO]: Ore-origin write measurement window: 61.718 s since plugin startup
+[00:28:08] [Server thread/INFO]: Ore-origin batches: 99 attempts, 0 succeeded, 99 failed
+[00:28:08] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:28:08] [Server thread/INFO]: Tracked ore origins: 8
+[00:28:08] [Server thread/INFO]: Pending ore-origin changes: 3 (0 deferred removals)
+[00:28:08] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:28:12] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Fourth placement with 3 slots observed minecraft:air
+[00:28:17] [Server thread/INFO]: Ore-origin write measurement window: 69.768 s since plugin startup
+[00:28:17] [Server thread/INFO]: Ore-origin batches: 179 attempts, 0 succeeded, 179 failed
+[00:28:17] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.500 ms
+[00:28:17] [Server thread/INFO]: Tracked ore origins: 8
+[00:28:17] [Server thread/INFO]: Pending ore-origin changes: 3 (0 deferred removals)
+[00:28:17] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:28:22] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] 6B pending shutdown removal world 5 80 32; expected raw=1, ore=0; observed raw=1, ore=0
+[00:28:22] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Graceful shutdown gate
+[00:28:22] [Server thread/INFO]: Ore-origin write measurement window: 75.318 s since plugin startup
+[00:28:22] [Server thread/INFO]: Ore-origin batches: 234 attempts, 0 succeeded, 234 failed
+[00:28:22] [Server thread/INFO]: Approximate p95 batch write duration: <= 1.000 ms
+[00:28:22] [Server thread/INFO]: Tracked ore origins: 7
+[00:28:22] [Server thread/INFO]: Pending ore-origin changes: 4 (1 deferred removals)
+[00:28:22] [Server thread/INFO]: Latest ore-origin failure: Could not write ore origins in plugins/dynamic-biomes/ore-origins.sqlite ([SQLITE_BUSY] The database file is locked (database is locked))
+[00:28:22] [Server thread/INFO]: Stopping the server
+[00:28:22] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Confirmed pending work before graceful stop
+[00:28:22] [Server thread/INFO]: [dynamic-biomes] Disabling dynamic-biomes v1.0.0
+[00:28:22] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes disabled.
+[00:28:23] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+
+=== Startup after graceful stop ===
+[00:28:35] [ServerMain/INFO]: [bootstrap] Running Java 21 (Java HotSpot(TM) 64-Bit Server VM 21.0.11+9-LTS-211; Oracle Corporation null) on Linux 7.3.6-200.fc44.x86_64 (amd64)
+[00:28:35] [ServerMain/INFO]: [bootstrap] Loading Paper 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) for Minecraft 1.21.4
+[00:28:40] [Server thread/INFO]: This server is running Paper version 1.21.4-232-ver/1.21.4@12d8fe0 (2025-06-09T10:15:42Z) (Implementing API version 1.21.4-R0.1-SNAPSHOT)
+[00:28:40] [Server thread/INFO]: Starting Minecraft server on 127.0.0.1:25567
+[00:28:42] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes enabled.
+[00:28:42] [Server thread/INFO]: Done (7.791s)! For help, type "help"
+[00:28:50] [Server thread/INFO]: Ore-origin write measurement window: 8.797 s since plugin startup
+[00:28:50] [Server thread/INFO]: Ore-origin batches: 0 attempts, 0 succeeded, 0 failed
+[00:28:50] [Server thread/INFO]: Approximate p95 batch write duration: no data (no write attempts)
+[00:28:50] [Server thread/INFO]: Tracked ore origins: 7
+[00:28:50] [Server thread/INFO]: Pending ore-origin changes: 0 (0 deferred removals)
+[00:28:50] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Three pending placement blocks persisted after restart
+[00:28:50] [Server thread/INFO]: [Not Secure] [Server] [ORE ACCEPTANCE] Physical removal persisted after restart
+[00:29:45] [Server thread/INFO]: TestPlayer joined the game
+[00:29:45] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Inspect committed shutdown addition at 11 80 32
+[00:29:48] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:29:54] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Inspect command-created ore on cleared shutdown removal at 5 80 32
+[00:30:01] [Server thread/INFO]: TestPlayer issued server command: /db inspect
+[00:30:03] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Shutdown restart player inspections complete
+[00:30:08] [Server thread/INFO]: Stopping the server
+[00:30:08] [Server thread/INFO]: [dynamic-biomes] Disabling dynamic-biomes v1.0.0
+[00:30:08] [Server thread/INFO]: [dynamic-biomes] Dynamic Biomes disabled.
+[00:30:08] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+
+=== Two-slot lock and rollback ===
+2026-12-01T00:23:20.850-03:00: BEGIN IMMEDIATE acquired without row edits
+2026-12-01T00:25:43.619-03:00: [00:25:43] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Full-queue break finished; reload gate
+2026-12-01T00:25:43.698-03:00: Set queue-capacity to 3 on disk; running server was started with capacity 2
+2026-12-01T00:25:43.847-03:00: [00:25:43] [Server thread/INFO]: DynamicBiomes configuration reloaded.
+2026-12-01T00:26:13.254-03:00: [00:26:13] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Reload gate complete; release SQLite lock
+2026-12-01T00:26:13.306-03:00: SQLite write lock released with ROLLBACK
+2026-12-01T00:26:13.676-03:00: Pending changes and deferred removals are zero after lock release
+2026-12-01T00:26:41.404-03:00: [00:26:41] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Small-queue placement group finished
+
+=== Three-slot lock and rollback during shutdown ===
+2026-12-01T00:27:52.800-03:00: BEGIN IMMEDIATE acquired without row edits
+2026-12-01T00:28:22.477-03:00: [00:28:22] [Server thread/INFO]: [Not Secure] [TestPlayer] [ORE ACCEPTANCE] Graceful shutdown gate
+2026-12-01T00:28:22.552-03:00: Requested graceful stop with BEGIN IMMEDIATE held
+2026-12-01T00:28:22.677-03:00: [00:28:22] [Server thread/INFO]: [dynamic-biomes] Disabling dynamic-biomes v1.0.0
+2026-12-01T00:28:22.677-03:00: SQLite write lock released with ROLLBACK

@@ -1,0 +1,145 @@
+=== Disposable world UUIDs ===
+world a4d2448e-abf5-4eb0-bf8a-078133d75139
+world_nether 82b5cc18-1935-462c-9407-97fe2468326b
+world_the_end e7020966-906c-4a59-85cd-1dbae471637d
+
+=== World isolation before mining the Overworld copy ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+a4d2448e-abf5-4eb0-bf8a-078133d75139 58 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== World isolation after mining the Overworld copy ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Piston marker after restart ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Before default-queue burst ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Two slots before SQLite write lock ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Two slots after first placement while SQLite was locked ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Two slots before configuration reload ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Two slots after reload and before lock release ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Two slots after drain and before replacement ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 8 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Two slots after same-coordinate replacement ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 5 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 8 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Three slots before the shutdown test lock ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 5 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 8 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Three slots with pending work before graceful stop ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 5 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 8 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Three slots after graceful stop ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 8 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 11 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 14 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 17 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Three slots after startup ===
+schema version: 1
+world: 1 a4d2448e-abf5-4eb0-bf8a-078133d75139
+world: 2 82b5cc18-1935-462c-9407-97fe2468326b
+a4d2448e-abf5-4eb0-bf8a-078133d75139 8 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 11 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 14 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 17 80 32
+a4d2448e-abf5-4eb0-bf8a-078133d75139 23 81 10
+a4d2448e-abf5-4eb0-bf8a-078133d75139 49 80 12
+82b5cc18-1935-462c-9407-97fe2468326b 58 80 12
+
+=== Legacy import at first startup ===
+schema version: 1
+world: 1 fb9b4054-527f-410c-a3db-39aa1568d804
+fb9b4054-527f-410c-a3db-39aa1568d804 32 80 26
+
+=== Legacy database after in-game break ===
+schema version: 1
+world: 1 fb9b4054-527f-410c-a3db-39aa1568d804
+
+=== Legacy database after final restart ===
+schema version: 1
+world: 1 fb9b4054-527f-410c-a3db-39aa1568d804
