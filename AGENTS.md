@@ -122,10 +122,16 @@ The bundled biome profiles cover Minecraft 1.21.4's 54 Overworld-tagged biomes.
 `YamlBiomeProfileProviderTest` checks their IDs, aliases, and environmental
 values. Biome profiles use `soil-fertility` and accept the legacy `fertility` key.
 `YamlOreDropPolicyProviderTest` checks the effective rules for all 54 listed
-biomes and 16 supported ores. Forest has explicit ranges under
+biomes and 16 supported ores. Forest has explicit `1.00–1.00` ranges under
 `biomes → <biome> → ores → <ore>`. The other listed biomes inherit the shared
-`defaults → multiplier → min/max` range of `1.0–1.0`. Unlisted biomes use vanilla
+`defaults → multiplier → min/max` range of `1.00–1.00`. Unlisted biomes use vanilla
 ore drops.
+
+The bundled season cycle starts with advancement disabled and sets both
+timers to 168,000 active ticks. Bundled crop and animal rules cover all four
+seasons for every supported crop and farm animal. Bundled tree growth covers
+forest at 100%, 95%, 85%, and 70% in calendar order. Keep calibration sources
+with the [README notes](README.md#sources-for-the-bundled-defaults).
 
 Crop policies use global `crops` and complete per-crop replacements under
 `biomes → <biome> → crops → <crop>`. Breeding probabilities use

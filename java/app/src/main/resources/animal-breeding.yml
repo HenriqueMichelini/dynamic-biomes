@@ -1,10 +1,28 @@
 # Base chances for player-fed cows, sheep, pigs, and chickens range from 0.0 to 1.0.
 # An unlisted animal or season has a base chance of 1.0 before local climate adjusts it.
 # A base chance of 0.0 blocks breeding after Paper has consumed the food.
-animals: {}
-
-# Replace the empty animals mapping with a block like this.
-# animals:
-#   cow:
-#     seasonal-chances:
-#       minecraft:winter: 0.5
+animals:
+  cow:
+    seasonal-chances:
+      minecraft:spring: 1.00
+      minecraft:summer: 0.96
+      minecraft:autumn: 1.00
+      minecraft:winter: 0.98
+  sheep:
+    seasonal-chances:
+      minecraft:spring: 0.92
+      minecraft:summer: 0.90
+      minecraft:autumn: 1.00
+      minecraft:winter: 0.98
+  pig:
+    seasonal-chances:
+      minecraft:spring: 1.00
+      minecraft:summer: 0.95
+      minecraft:autumn: 0.97
+      minecraft:winter: 1.00
+  chicken:
+    seasonal-chances:
+      minecraft:spring: 1.00
+      minecraft:summer: 1.00
+      minecraft:autumn: 0.97
+      minecraft:winter: 0.92

@@ -5,17 +5,55 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure.YamlAnimalBreedingPolicyProvider;
+import io.github.henriquemichelini.dynamicbiomes.animals.climate.application.AnimalClimateService;
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.animals.inspection.application.AnimalInspectionService;
+import io.github.henriquemichelini.dynamicbiomes.animals.temperature.domain.AnimalTemperatureStress;
+import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.infrastructure.YamlBiomeProfileProvider;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
+import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropInspectionService;
+import io.github.henriquemichelini.dynamicbiomes.crops.growth.infrastructure.YamlCropGrowthPolicyProvider;
+import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropEnvironmentalStateComposer;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceService;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceCalculator;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.infrastructure.YamlCropPerformanceProfileProvider;
+import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldMultiplierRange;
+import io.github.henriquemichelini.dynamicbiomes.crops.yield.infrastructure.YamlCropYieldPolicyProvider;
+import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonCycleSettings;
+import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.YamlSeasonCycleSettingsProvider;
+import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.infrastructure.YamlSeasonProfileProvider;
+import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
+import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import org.bukkit.plugin.InvalidDescriptionException;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.yaml.snakeyaml.Yaml;
 
 class PluginResourcesTest {
     private static final ClassLoader CLASS_LOADER = PluginResourcesTest.class.getClassLoader();
+
+    private static final List<SeasonId> SEASONS = List.of(
+        new SeasonId("minecraft:spring"), new SeasonId("minecraft:summer"),
+        new SeasonId("minecraft:autumn"), new SeasonId("minecraft:winter")
+    );
+    private static final BlockPosition POSITION = new BlockPosition(new WorldReference(new UUID(0, 1)), 0, 64, 0);
 
     @Test
     void pluginMetadataResolvesTheLifecycleEntrypoint() throws IOException, ClassNotFoundException {
@@ -101,6 +139,134 @@ class PluginResourcesTest {
         assertTrue(seasonProfiles.contains("minecraft:autumn:"));
         assertTrue(seasonProfiles.contains("minecraft:winter:"));
         assertNull(CLASS_LOADER.getResource("seasons.yml"));
+    }
+
+    @Test
+    void bundledCalendarDisablesAdvancementWithSevenDayDelays() throws URISyntaxException {
+        var settings = new YamlSeasonCycleSettingsProvider(resourcePath("season-cycle.yml")).settings();
+        assertEquals(new SeasonCycleSettings(false, 168_000, 168_000), settings);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "spring,  0.00,  0.02",
+        "summer,  0.13,  0.10",
+        "autumn,  0.01, -0.02",
+        "winter, -0.14, -0.10"
+    })
+    void bundledSeasonAdjustmentsMatchTheTemperateReference(String name, double temperature, double humidity)
+        throws URISyntaxException {
+        var profiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var adjustment = profiles.profileFor(new SeasonId("minecraft:" + name)).climateAdjustment();
+        assertEquals(temperature, adjustment.temperature().normalized());
+        assertEquals(humidity, adjustment.humidity().normalized());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "WHEAT,    0.52, 0.64, 0.60, 0.68, 1.00, 0.96, 0.98, 0.90, 1.02, 1.00, 1.00, 0.96",
+        "CARROTS,  0.55, 0.64, 0.60, 0.68, 1.00, 0.94, 1.00, 0.90, 1.02, 0.98, 1.02, 0.95",
+        "POTATOES, 0.58, 0.63, 0.60, 0.75, 1.00, 0.92, 0.98, 0.88, 1.02, 0.96, 1.00, 0.94",
+        "BEETROOT, 0.55, 0.64, 0.55, 0.68, 1.00, 0.95, 1.00, 0.90, 1.02, 0.98, 1.02, 0.95"
+    })
+    void bundledCropRulesCoverAllSeasonsAndKeepForestAndPlainsProductive(
+        CropKind crop, double humidity, double temperature, double solar, double fertility,
+        double springGrowth, double summerGrowth, double autumnGrowth, double winterGrowth,
+        double springYield, double summerYield, double autumnYield, double winterYield
+    ) throws IOException, URISyntaxException {
+        var growthPolicies = new YamlCropGrowthPolicyProvider(resourcePath("crop-growth.yml"), () -> 0.5);
+        var yieldPolicies = new YamlCropYieldPolicyProvider(resourcePath("crop-yields.yml"));
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var cropProfiles = new YamlCropPerformanceProfileProvider(resourcePath("crop-profiles.yml"));
+        var performance = new CropPerformanceService(
+            seasonProfiles, new CropEnvironmentalStateComposer(), cropProfiles, new CropPerformanceCalculator()
+        );
+        var preferences = cropProfiles.profileFor(crop);
+        assertEquals(0.50, preferences.preferredWindSpeed().normalized());
+        assertEquals(0.50, preferences.preferredRainStrength().normalized());
+        assertEquals(humidity, preferences.preferredHumidity().normalized());
+        assertEquals(temperature, preferences.preferredTemperature().normalized());
+        assertEquals(solar, preferences.preferredSolarIncidence().normalized());
+        assertEquals(fertility, preferences.preferredSoilFertility().normalized());
+
+        Map<?, ?> yieldYaml = new Yaml().load(readResource("crop-yields.yml"));
+        Map<?, ?> cropRule = (Map<?, ?>) ((Map<?, ?>) yieldYaml.get("crops")).get(crop.policyKey());
+        assertEquals(Set.of("minecraft:spring", "minecraft:summer", "minecraft:autumn", "minecraft:winter"),
+            ((Map<?, ?>) cropRule.get("seasonal-factors")).keySet());
+
+        double[] growthFactors = {springGrowth, summerGrowth, autumnGrowth, winterGrowth};
+        double[] yieldFactors = {springYield, summerYield, autumnYield, winterYield};
+        for (String biome : List.of("forest", "plains")) {
+            BiomeResolver resolver = bundledBiome(biome);
+            for (int i = 0; i < SEASONS.size(); i++) {
+                SeasonId season = SEASONS.get(i);
+                String context = crop + " in " + biome + " during " + season.value();
+                var inspection = new CropInspectionService(
+                    resolver, growthPolicies, () -> season, performance, yieldPolicies
+                );
+                var conditions = inspection.inspect(POSITION, crop).conditions().orElseThrow();
+                var growth = conditions.growth().orElseThrow();
+                var harvest = conditions.harvest().orElseThrow();
+
+                assertEquals(1.00, growth.policy().configuredChance().value(), context);
+                assertEquals(growthFactors[i], growth.policy().seasonalFactorFor(season).orElseThrow().factor(), context);
+                assertEquals(new CropYieldMultiplierRange(0.98, 1.12), harvest.configuredRange(), context);
+                assertEquals(yieldFactors[i], harvest.seasonalFactor(), context);
+
+                assertTrue(growth.advanceChance().value() >= 0.74,
+                    () -> context + " growth chance was " + growth.advanceChance().value());
+                // The uniform multiplier and unbiased quantity rounding preserve this mean.
+                double expectedHarvest = (harvest.effectiveMinimum() + harvest.effectiveMaximum()) / 2;
+                assertTrue(expectedHarvest >= 0.90, () -> context + " expected harvest was " + expectedHarvest);
+            }
+        }
+    }
+
+    @Test
+    void bundledColdBiomeKeepsAllFourAnimalsBreedableInWinter() throws URISyntaxException {
+        var policies = new YamlAnimalBreedingPolicyProvider(resourcePath("animal-breeding.yml"));
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var climate = new AnimalClimateService(bundledBiome("snowy_plains"), seasonProfiles);
+        var inspection = new AnimalInspectionService(policies, () -> new SeasonId("minecraft:winter"), climate);
+
+        for (AnimalKind animal : AnimalKind.values()) {
+            double chance = inspection.inspect(animal, POSITION).breeding().effective();
+            assertTrue(chance >= 0.45, () -> animal + " breeding chance was " + chance);
+        }
+    }
+
+    @Test
+    void bundledClimateKeepsForestAndPlainsTemperateAndRetainsExtremeDamage() throws URISyntaxException {
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        for (String biome : List.of("forest", "plains")) {
+            var climate = new AnimalClimateService(bundledBiome(biome), seasonProfiles);
+            for (SeasonId season : SEASONS) {
+                var temperature = climate.climateAt(POSITION, season).orElseThrow().temperature();
+                assertTrue(AnimalTemperatureStress.risk(temperature).isEmpty(), biome + " during " + season.value());
+            }
+        }
+
+        var mountain = new AnimalClimateService(bundledBiome("snowy_slopes"), seasonProfiles);
+        var winter = mountain.climateAt(POSITION, new SeasonId("minecraft:winter")).orElseThrow();
+        assertEquals(AnimalTemperatureStress.Kind.COLD,
+            AnimalTemperatureStress.risk(winter.temperature()).orElseThrow().kind());
+
+        var desert = new AnimalClimateService(bundledBiome("desert"), seasonProfiles);
+        var summer = desert.climateAt(POSITION, new SeasonId("minecraft:summer")).orElseThrow();
+        assertEquals(AnimalTemperatureStress.Kind.HEAT,
+            AnimalTemperatureStress.risk(summer.temperature()).orElseThrow().kind());
+    }
+
+    private static BiomeResolver bundledBiome(String name) throws URISyntaxException {
+        var id = new BiomeId("minecraft:" + name);
+        var profile = new YamlBiomeProfileProvider(resourcePath("biome-profiles.yml")).load().profileFor(id);
+        return ignored -> new BiomeContext(id, profile);
+    }
+
+    private static Path resourcePath(String name) throws URISyntaxException {
+        var resource = CLASS_LOADER.getResource(name);
+        assertNotNull(resource, () -> "Missing resource: " + name);
+        return Path.of(resource.toURI());
     }
 
     private static String readResource(String name) throws IOException {

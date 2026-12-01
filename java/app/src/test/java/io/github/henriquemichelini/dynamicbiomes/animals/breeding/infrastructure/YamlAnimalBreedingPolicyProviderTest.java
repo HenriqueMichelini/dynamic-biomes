@@ -14,9 +14,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.yaml.snakeyaml.error.MarkedYAMLException;
 
@@ -75,15 +77,26 @@ class YamlAnimalBreedingPolicyProviderTest {
         assertTrue(provider.policyFor(AnimalKind.PIG).isEmpty());
     }
 
-    @Test
-    void bundledPolicyLeavesEveryAnimalAtItsNeutralBase() throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+        "COW,     1.00, 0.96, 1.00, 0.98",
+        "SHEEP,   0.92, 0.90, 1.00, 0.98",
+        "PIG,     1.00, 0.95, 0.97, 1.00",
+        "CHICKEN, 1.00, 1.00, 0.97, 0.92"
+    })
+    void bundledPolicyDefinesAllFourSeasonalChances(
+        AnimalKind animal, double spring, double summer, double autumn, double winter
+    ) throws Exception {
         var resource = getClass().getClassLoader().getResource("animal-breeding.yml");
         assertNotNull(resource);
         var provider = new YamlAnimalBreedingPolicyProvider(Path.of(resource.toURI()));
 
-        for (AnimalKind animal : AnimalKind.values()) {
-            assertTrue(provider.policyFor(animal).isEmpty());
-        }
+        assertEquals(Map.of(
+            new SeasonId("minecraft:spring"), spring,
+            new SeasonId("minecraft:summer"), summer,
+            new SeasonId("minecraft:autumn"), autumn,
+            new SeasonId("minecraft:winter"), winter
+        ), provider.policyFor(animal).orElseThrow().seasonalChances());
     }
 
     @ParameterizedTest

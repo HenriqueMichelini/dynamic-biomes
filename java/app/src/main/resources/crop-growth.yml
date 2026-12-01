@@ -4,33 +4,33 @@
 # A crop with no applicable rule uses vanilla growth.
 crops:
   wheat:
-    growth-chance: 0.75
+    growth-chance: 1.00
     seasonal-factors:
-      minecraft:spring: 1.20
-      minecraft:summer: 1.00
-      minecraft:autumn: 0.80
-      minecraft:winter: 0.50
+      minecraft:spring: 1.00
+      minecraft:summer: 0.96
+      minecraft:autumn: 0.98
+      minecraft:winter: 0.90
   carrots:
-    growth-chance: 0.65
+    growth-chance: 1.00
     seasonal-factors:
-      minecraft:spring: 1.10
-      minecraft:summer: 1.00
-      minecraft:autumn: 0.85
-      minecraft:winter: 0.60
+      minecraft:spring: 1.00
+      minecraft:summer: 0.94
+      minecraft:autumn: 1.00
+      minecraft:winter: 0.90
   potatoes:
-    growth-chance: 0.60
+    growth-chance: 1.00
     seasonal-factors:
-      minecraft:spring: 1.10
-      minecraft:summer: 1.00
-      minecraft:autumn: 0.85
-      minecraft:winter: 0.60
+      minecraft:spring: 1.00
+      minecraft:summer: 0.92
+      minecraft:autumn: 0.98
+      minecraft:winter: 0.88
   beetroot:
-    growth-chance: 0.55
+    growth-chance: 1.00
     seasonal-factors:
-      minecraft:spring: 1.05
-      minecraft:summer: 1.00
-      minecraft:autumn: 0.85
-      minecraft:winter: 0.65
+      minecraft:spring: 1.00
+      minecraft:summer: 0.95
+      minecraft:autumn: 1.00
+      minecraft:winter: 0.90
 
 # Uncomment this example to customize wheat in forest.
 # biomes:

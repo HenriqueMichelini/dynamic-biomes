@@ -10,5 +10,5 @@ calendar:
 # Set enabled to false to advance only by command.
 advancement:
   enabled: false
-  initial-delay-ticks: 24000
-  interval-ticks: 24000
+  initial-delay-ticks: 168000
+  interval-ticks: 168000

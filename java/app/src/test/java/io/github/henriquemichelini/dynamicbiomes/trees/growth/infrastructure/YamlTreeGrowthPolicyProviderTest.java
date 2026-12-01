@@ -59,7 +59,7 @@ class YamlTreeGrowthPolicyProviderTest {
     }
 
     @Test
-    void bundledPolicyPreservesForestGrowthInSpringAndChangesItInWinter() throws IOException {
+    void bundledPolicyDefinesForestChancesForAllFourSeasons() throws IOException {
         Path file = directory.resolve("tree-growth.yml");
         try (InputStream bundled = getClass().getResourceAsStream("/tree-growth.yml")) {
             Files.copy(Objects.requireNonNull(bundled), file);
@@ -68,7 +68,9 @@ class YamlTreeGrowthPolicyProviderTest {
 
         TreeGrowthPolicy forest = provider.policyFor(FOREST);
         assertEquals(new TreeGrowthChance(1.0), forest.effectiveChanceFor(new SeasonId("minecraft:spring")));
-        assertEquals(new TreeGrowthChance(0.4), forest.effectiveChanceFor(WINTER));
+        assertEquals(new TreeGrowthChance(0.95), forest.effectiveChanceFor(SUMMER));
+        assertEquals(new TreeGrowthChance(0.85), forest.effectiveChanceFor(new SeasonId("minecraft:autumn")));
+        assertEquals(new TreeGrowthChance(0.70), forest.effectiveChanceFor(WINTER));
         assertThrows(UnsupportedTreeGrowthPolicyException.class, () -> provider.policyFor(PLAINS));
     }
 

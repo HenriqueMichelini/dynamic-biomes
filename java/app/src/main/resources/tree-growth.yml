@@ -4,9 +4,9 @@
 # Paper 1.21.4 reports dispenser bone meal as natural growth, so it can use these policies.
 biomes:
   minecraft:forest:
-    growth-chance: 0.80
+    growth-chance: 1.00
     seasonal-factors:
-      minecraft:spring: 1.25
-      minecraft:summer: 1.00
+      minecraft:spring: 1.00
+      minecraft:summer: 0.95
       minecraft:autumn: 0.85
-      minecraft:winter: 0.50
+      minecraft:winter: 0.70

@@ -5,76 +5,76 @@
 # An omitted season uses 1.0.
 defaults:
   multiplier:
-    min: 1.0
-    max: 1.0
+    min: 1.00
+    max: 1.00
 
 biomes:
   minecraft:forest:
     ores:
       minecraft:coal_ore:
         multiplier:
-          min: 1.0
-          max: 1.1
+          min: 1.00
+          max: 1.00
       minecraft:deepslate_coal_ore:
         multiplier:
-          min: 1.0
-          max: 1.1
+          min: 1.00
+          max: 1.00
       minecraft:copper_ore:
         multiplier:
-          min: 1.0
-          max: 1.15
+          min: 1.00
+          max: 1.00
       minecraft:deepslate_copper_ore:
         multiplier:
-          min: 1.0
-          max: 1.15
+          min: 1.00
+          max: 1.00
       minecraft:iron_ore:
         multiplier:
-          min: 1.0
-          max: 1.2
+          min: 1.00
+          max: 1.00
       minecraft:deepslate_iron_ore:
         multiplier:
-          min: 1.0
-          max: 1.2
+          min: 1.00
+          max: 1.00
       minecraft:gold_ore:
         multiplier:
-          min: 1.0
-          max: 1.15
+          min: 1.00
+          max: 1.00
       minecraft:deepslate_gold_ore:
         multiplier:
-          min: 1.0
-          max: 1.15
+          min: 1.00
+          max: 1.00
       minecraft:redstone_ore:
         multiplier:
-          min: 1.0
-          max: 1.1
+          min: 1.00
+          max: 1.00
       minecraft:deepslate_redstone_ore:
         multiplier:
-          min: 1.0
-          max: 1.1
+          min: 1.00
+          max: 1.00
       minecraft:lapis_ore:
         multiplier:
-          min: 1.0
-          max: 1.1
+          min: 1.00
+          max: 1.00
       minecraft:deepslate_lapis_ore:
         multiplier:
-          min: 1.0
-          max: 1.1
+          min: 1.00
+          max: 1.00
       minecraft:diamond_ore:
         multiplier:
-          min: 1.0
-          max: 1.05
+          min: 1.00
+          max: 1.00
       minecraft:deepslate_diamond_ore:
         multiplier:
-          min: 1.0
-          max: 1.05
+          min: 1.00
+          max: 1.00
       minecraft:emerald_ore:
         multiplier:
-          min: 1.0
-          max: 1.05
+          min: 1.00
+          max: 1.00
       minecraft:deepslate_emerald_ore:
         multiplier:
-          min: 1.0
-          max: 1.05
+          min: 1.00
+          max: 1.00
 
   minecraft:birch_forest: {}
   minecraft:old_growth_birch_forest: {}

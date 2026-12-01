@@ -41,30 +41,35 @@ class YamlBiomeProfileProviderTest {
 
         Map<?, ?> root = new Yaml().load(Files.readString(path));
         assertEquals(54, ((Map<?, ?>) root.get("profiles")).size());
-        assertProfiles(profiles, 0.50, 0.50, 0.50, "forest");
-        assertProfiles(profiles, 0.51, 0.48, 0.57, "birch_forest", "old_growth_birch_forest", "flower_forest");
-        assertProfiles(profiles, 0.48, 0.55, 0.56, "dark_forest", "pale_garden");
-        assertProfiles(profiles, 0.64, 0.51, 0.86, "plains", "sunflower_plains");
-        assertProfiles(profiles, 0.53, 0.45, 0.69, "meadow", "cherry_grove");
-        assertProfiles(profiles, 0.42, 0.57, 0.80, "taiga", "old_growth_pine_taiga", "old_growth_spruce_taiga");
-        assertProfiles(profiles, 0.34, 0.51, 0.69, "snowy_plains", "snowy_taiga", "grove");
-        assertProfiles(profiles, 0.29, 0.47, 0.62, "snowy_slopes", "jagged_peaks", "frozen_peaks", "ice_spikes");
-        assertProfiles(profiles, 0.43, 0.49, 0.63,
-            "windswept_hills", "windswept_gravelly_hills", "windswept_forest", "stony_shore");
-        assertProfiles(profiles, 0.55, 0.43, 0.60, "stony_peaks");
-        assertProfiles(profiles, 0.75, 0.40, 0.63, "savanna", "savanna_plateau", "windswept_savanna");
-        assertProfiles(profiles, 0.79, 0.35, 0.66, "desert");
-        assertProfiles(profiles, 0.77, 0.37, 0.65, "badlands", "wooded_badlands", "eroded_badlands");
-        assertProfiles(profiles, 0.69, 0.68, 0.76, "jungle", "sparse_jungle", "bamboo_jungle");
-        assertProfiles(profiles, 0.57, 0.68, 0.78, "swamp", "mangrove_swamp");
-        assertProfiles(profiles, 0.54, 0.57, 0.71, "river");
-        assertProfiles(profiles, 0.54, 0.51, 0.55, "beach", "ocean", "deep_ocean");
-        assertProfiles(profiles, 0.37, 0.53, 0.59,
-            "snowy_beach", "frozen_river", "cold_ocean", "deep_cold_ocean", "frozen_ocean", "deep_frozen_ocean");
-        assertProfiles(profiles, 0.67, 0.48, 0.55, "lukewarm_ocean", "deep_lukewarm_ocean", "warm_ocean");
-        assertProfiles(profiles, 0.52, 0.55, 0.69, "mushroom_fields");
-        assertProfiles(profiles, 0.50, 0.63, 0.73, "lush_caves");
-        assertProfiles(profiles, 0.45, 0.52, 0.60, "dripstone_caves", "deep_dark");
+        assertProfiles(profiles, 0.58, 0.53, 0.62, "forest");
+        assertProfiles(profiles, 0.53, 0.50, 0.62, "birch_forest", "old_growth_birch_forest", "flower_forest");
+        assertProfiles(profiles, 0.55, 0.58, 0.62, "dark_forest", "pale_garden");
+        assertProfiles(profiles, 0.60, 0.48, 0.85, "plains", "sunflower_plains");
+        assertProfiles(profiles, 0.53, 0.55, 0.62, "meadow", "cherry_grove");
+        assertProfiles(profiles, 0.45, 0.52, 0.40, "taiga", "old_growth_pine_taiga", "old_growth_spruce_taiga");
+        assertProfiles(profiles, 0.41, 0.47, 0.45, "snowy_plains", "snowy_taiga", "grove");
+        assertProfiles(profiles, 0.32, 0.43, 0.15, "snowy_slopes", "jagged_peaks", "frozen_peaks", "ice_spikes");
+        assertProfiles(profiles, 0.47, 0.54, 0.40, "windswept_hills", "windswept_gravelly_hills", "windswept_forest");
+        assertProfiles(profiles, 0.49, 0.59, 0.25, "stony_shore");
+        assertProfiles(profiles, 0.53, 0.47, 0.25, "stony_peaks");
+        assertProfiles(profiles, 0.73, 0.46, 0.56, "savanna", "savanna_plateau", "windswept_savanna");
+        assertProfiles(profiles, 0.82, 0.28, 0.25, "desert");
+        assertProfiles(profiles, 0.77, 0.35, 0.25, "badlands", "wooded_badlands", "eroded_badlands");
+        assertProfiles(profiles, 0.74, 0.70, 0.45, "jungle", "sparse_jungle", "bamboo_jungle");
+        assertProfiles(profiles, 0.62, 0.66, 0.48, "swamp");
+        assertProfiles(profiles, 0.75, 0.70, 0.30, "mangrove_swamp");
+        assertProfiles(profiles, 0.58, 0.58, 0.72, "river");
+        assertProfiles(profiles, 0.59, 0.59, 0.25, "beach");
+        assertProfiles(profiles, 0.55, 0.61, 0.15, "ocean", "deep_ocean");
+        assertProfiles(profiles, 0.40, 0.55, 0.25, "snowy_beach", "frozen_river");
+        assertProfiles(profiles, 0.43, 0.59, 0.15, "cold_ocean", "deep_cold_ocean");
+        assertProfiles(profiles, 0.36, 0.58, 0.15, "frozen_ocean", "deep_frozen_ocean");
+        assertProfiles(profiles, 0.65, 0.65, 0.15, "lukewarm_ocean", "deep_lukewarm_ocean");
+        assertProfiles(profiles, 0.73, 0.69, 0.15, "warm_ocean");
+        assertProfiles(profiles, 0.56, 0.64, 0.55, "mushroom_fields");
+        assertProfiles(profiles, 0.55, 0.69, 0.50, "lush_caves");
+        assertProfiles(profiles, 0.52, 0.63, 0.25, "dripstone_caves");
+        assertProfiles(profiles, 0.50, 0.60, 0.15, "deep_dark");
     }
 
     private static void assertProfiles(

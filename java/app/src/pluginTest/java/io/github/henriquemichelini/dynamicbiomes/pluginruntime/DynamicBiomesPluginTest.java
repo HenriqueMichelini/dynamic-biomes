@@ -349,7 +349,7 @@ class DynamicBiomesPluginTest {
         );
         List<String> reloaded = inspectionReport(inspector);
         assertTrue(reloaded.contains("Base breeding chance: 40.00%"));
-        assertTrue(reloaded.contains("Effective breeding chance (eligible attempt): 52.00%"));
+        assertTrue(reloaded.contains("Effective breeding chance (eligible attempt): 60.00%"));
 
         Files.writeString(breeding, "cow: {minecraft:spring: 0.1}\npig: {minecraft:spring: 1.1}\n");
         assertEquals(
@@ -514,6 +514,7 @@ class DynamicBiomesPluginTest {
 
         assertEquals("Current season: minecraft:winter",
             server.executeConsole("db", "season", "set", "minecraft:winter").getSender().nextMessage());
+        world.setBiome(0, 64, 2, Biome.SNOWY_SLOPES);
         world.animal = world.spawnEntity(new Location(world, 0.5, 64, 2.5), EntityType.COW);
         server.getScheduler().performTicks(4);
         assertEquals(Component.text("Winter · Plains"), bar.name());

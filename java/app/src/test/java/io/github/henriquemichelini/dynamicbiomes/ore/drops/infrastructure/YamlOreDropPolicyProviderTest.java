@@ -52,23 +52,23 @@ class YamlOreDropPolicyProviderTest {
         assertEquals(54, biomeProfiles.size());
         assertEquals(biomeProfiles.keySet(), bundledPolicies.keySet());
 
-        Map<String, Double> forestMaximums = Map.ofEntries(
-            Map.entry("minecraft:coal_ore", 1.1),
-            Map.entry("minecraft:deepslate_coal_ore", 1.1),
-            Map.entry("minecraft:copper_ore", 1.15),
-            Map.entry("minecraft:deepslate_copper_ore", 1.15),
-            Map.entry("minecraft:iron_ore", 1.2),
-            Map.entry("minecraft:deepslate_iron_ore", 1.2),
-            Map.entry("minecraft:gold_ore", 1.15),
-            Map.entry("minecraft:deepslate_gold_ore", 1.15),
-            Map.entry("minecraft:redstone_ore", 1.1),
-            Map.entry("minecraft:deepslate_redstone_ore", 1.1),
-            Map.entry("minecraft:lapis_ore", 1.1),
-            Map.entry("minecraft:deepslate_lapis_ore", 1.1),
-            Map.entry("minecraft:diamond_ore", 1.05),
-            Map.entry("minecraft:deepslate_diamond_ore", 1.05),
-            Map.entry("minecraft:emerald_ore", 1.05),
-            Map.entry("minecraft:deepslate_emerald_ore", 1.05)
+        Set<String> supportedOres = Set.of(
+            "minecraft:coal_ore",
+            "minecraft:deepslate_coal_ore",
+            "minecraft:copper_ore",
+            "minecraft:deepslate_copper_ore",
+            "minecraft:iron_ore",
+            "minecraft:deepslate_iron_ore",
+            "minecraft:gold_ore",
+            "minecraft:deepslate_gold_ore",
+            "minecraft:redstone_ore",
+            "minecraft:deepslate_redstone_ore",
+            "minecraft:lapis_ore",
+            "minecraft:deepslate_lapis_ore",
+            "minecraft:diamond_ore",
+            "minecraft:deepslate_diamond_ore",
+            "minecraft:emerald_ore",
+            "minecraft:deepslate_emerald_ore"
         );
 
         for (var biomeEntry : bundledPolicies.entrySet()) {
@@ -77,19 +77,17 @@ class YamlOreDropPolicyProviderTest {
             Map<?, ?> biomePolicy = (Map<?, ?>) biomeEntry.getValue();
             if (biomeId.equals(FOREST)) {
                 Map<?, ?> oreRules = (Map<?, ?>) biomePolicy.get("ores");
-                assertEquals(forestMaximums.keySet(), oreRules.keySet());
-                forestMaximums.forEach((ore, max) ->
-                    assertEquals(Map.of("multiplier", Map.of("min", 1.0, "max", max)), oreRules.get(ore), ore));
+                assertEquals(supportedOres, oreRules.keySet());
+                supportedOres.forEach(ore ->
+                    assertEquals(Map.of("multiplier", Map.of("min", 1.0, "max", 1.0)), oreRules.get(ore), ore));
             } else {
                 assertTrue(biomePolicy.isEmpty(), biomeId.value());
             }
 
-            for (var oreEntry : forestMaximums.entrySet()) {
-                String oreKey = oreEntry.getKey();
+            for (String oreKey : supportedOres) {
                 String rulePath = biomeId.value() + ".ores." + oreKey;
-                double maximum = biomeId.equals(FOREST) ? oreEntry.getValue() : 1.0;
                 assertEquals(
-                    new OreDropMultiplierRange(1.0, maximum),
+                    new OreDropMultiplierRange(1.0, 1.0),
                     policy.multiplierRangeFor(new OreKind(oreKey)),
                     rulePath
                 );

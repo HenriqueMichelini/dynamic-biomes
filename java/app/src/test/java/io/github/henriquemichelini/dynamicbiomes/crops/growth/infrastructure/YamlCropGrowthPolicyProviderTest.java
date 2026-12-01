@@ -1,7 +1,7 @@
 package io.github.henriquemichelini.dynamicbiomes.crops.growth.infrastructure;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,8 +56,8 @@ class YamlCropGrowthPolicyProviderTest {
             () -> 0.5
         ).policyFor(FOREST, CropKind.CARROTS);
 
-        assertEquals(0.65, policy.configuredChance().value());
-        assertEquals(0.39, policy.effectiveChanceFor(WINTER).value(), 0.0000001);
+        assertEquals(1.00, policy.configuredChance().value());
+        assertEquals(0.90, policy.effectiveChanceFor(WINTER).value());
     }
 
     @Test
@@ -71,24 +71,9 @@ class YamlCropGrowthPolicyProviderTest {
             () -> 0.5
         );
 
-        assertAll(
-            () -> assertEquals(
-                0.75,
-                provider.policyFor(FOREST, CropKind.WHEAT).configuredChance().value()
-            ),
-            () -> assertEquals(
-                0.65,
-                provider.policyFor(FOREST, CropKind.CARROTS).configuredChance().value()
-            ),
-            () -> assertEquals(
-                0.60,
-                provider.policyFor(FOREST, CropKind.POTATOES).configuredChance().value()
-            ),
-            () -> assertEquals(
-                0.55,
-                provider.policyFor(FOREST, CropKind.BEETROOT).configuredChance().value()
-            )
-        );
+        for (CropKind crop : CropKind.values()) {
+            assertEquals(1.00, provider.policyFor(FOREST, crop).configuredChance().value(), crop.policyKey());
+        }
     }
 
     @Test
