@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -58,15 +59,11 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
     }
 
     private static BiomeProfile readProfile(BiomeId biomeId, Object value) {
-        Map<?, ?> profile = requiredMapValue(
-            value,
-            "biome profile '" + biomeId.value() + "'"
-        );
-        Map<?, ?> climate = requiredMap(
-            profile,
-            "climate",
-            "biome profile '" + biomeId.value() + "'.climate"
-        );
+        String profilePath = "profiles." + biomeId.value();
+        Map<?, ?> profile = requiredMapValue(value, profilePath);
+        rejectUnknownKeys(profile, Set.of("climate", "fertility"), profilePath + ".");
+        Map<?, ?> climate = requiredMap(profile, "climate", profilePath + ".climate");
+        rejectUnknownKeys(climate, Set.of("humidity", "temperature"), profilePath + ".climate.");
 
         return new BiomeProfile(
             biomeId,
@@ -79,7 +76,9 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
     }
 
     private Map<?, ?> loadProfiles() {
-        return requiredMap(loadRoot(), "profiles", "biome profiles");
+        Map<?, ?> root = loadRoot();
+        rejectUnknownKeys(root, Set.of("profiles"), profileFile + ": ");
+        return requiredMap(root, "profiles", "biome profiles");
     }
 
     private Map<?, ?> loadRoot() {
@@ -119,6 +118,14 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
             throw new IllegalArgumentException("Required " + description + " must be a mapping");
         }
         return map;
+    }
+
+    private static void rejectUnknownKeys(Map<?, ?> fields, Set<String> supportedKeys, String path) {
+        for (Object key : fields.keySet()) {
+            if (!(key instanceof String name) || !supportedKeys.contains(name)) {
+                throw new IllegalArgumentException("Unknown biome profile setting: " + path + key);
+            }
+        }
     }
 
     private static double requiredNumber(

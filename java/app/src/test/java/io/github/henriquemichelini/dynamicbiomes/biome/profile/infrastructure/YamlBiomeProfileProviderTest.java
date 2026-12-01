@@ -21,6 +21,8 @@ import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.yaml.snakeyaml.Yaml;
 
 class YamlBiomeProfileProviderTest {
@@ -123,6 +125,27 @@ class YamlBiomeProfileProviderTest {
         );
         assertTrue(exception.getMessage().contains(profileFile.toString()));
         assertTrue(exception.getMessage().contains("minecraft:desert"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {
+        "0|unknown: true|unknown",
+        "4|cropYieldMultiplier: 2|profiles.minecraft:plains.cropYieldMultiplier",
+        "6|wind: 0.5|profiles.minecraft:plains.climate.wind"
+    }, delimiter = '|')
+    void rejectsUnknownFieldsInTheSnapshot(int indentation, String field, String fieldPath)
+        throws IOException {
+        String fieldLine = " ".repeat(indentation) + field + "\n";
+        Path profileFile = writeProfiles(indentation == 6
+            ? validProfiles().replace("    fertility:", fieldLine + "    fertility:")
+            : validProfiles() + fieldLine);
+
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class, () -> new YamlBiomeProfileProvider(profileFile).load()
+        );
+
+        assertTrue(exception.getMessage().contains(profileFile.toString()));
+        assertTrue(exception.getMessage().contains(fieldPath));
     }
 
     @Test
