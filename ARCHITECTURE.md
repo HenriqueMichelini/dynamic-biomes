@@ -668,7 +668,9 @@ requires a plugin restart to apply edits.
 
 The bundled `biome-profiles.yml` contains one profile per biome in Minecraft
 1.21.4's `#minecraft:is_overworld` tag. Each biome retains its own `BiomeId`
-when YAML aliases share climate and fertility values.
+when YAML aliases share climate and fertility values. Biome resolution uses
+Paper's stored noise biome for the target block. The computed biome used by
+the client and displayed in F3 can differ at boundaries.
 
 The biome resolver supplies a configured profile and, in normal worlds, the
 current world-level sky weather and clock phase for the requested ecological

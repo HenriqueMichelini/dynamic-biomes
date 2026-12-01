@@ -35,6 +35,9 @@ Use `/dynamicbiomes` or its shorter alias `/db`.
 
 Administrative permissions default to server operators. Biome and inspect
 commands require a player. Inspect also requires looking at a supported block.
+The biome command and gameplay rules use the stored noise biome for the target
+block. At biome boundaries, the client's F3 screen can show a different biome
+computed from surrounding cells.
 
 Diagnostics cover the time since plugin startup. The approximate p95 is an
 upper bound from a fixed histogram of SQLite batch write attempts, including
