@@ -7,6 +7,8 @@ import io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure
 import io.github.henriquemichelini.dynamicbiomes.animals.climate.application.AnimalClimateService;
 import io.github.henriquemichelini.dynamicbiomes.animals.drops.application.AnimalDropService;
 import io.github.henriquemichelini.dynamicbiomes.animals.drops.infrastructure.PaperAnimalDropListener;
+import io.github.henriquemichelini.dynamicbiomes.animals.temperature.application.AnimalTemperatureStressService;
+import io.github.henriquemichelini.dynamicbiomes.animals.temperature.infrastructure.PaperAnimalTemperatureListener;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.infrastructure.YamlBiomeProfileProvider;
@@ -290,7 +292,10 @@ public final class DynamicBiomes extends JavaPlugin {
                 new AnimalBreedingService(animalBreedingPolicyProvider, seasonQuery, animalClimate, Math::random),
                 task -> getServer().getScheduler().runTask(this, task)
             ),
-            new PaperAnimalDropListener(new AnimalDropService(seasonQuery, animalClimate, Math::random))
+            new PaperAnimalDropListener(new AnimalDropService(seasonQuery, animalClimate, Math::random)),
+            new PaperAnimalTemperatureListener(
+                getServer()::getWorlds, new AnimalTemperatureStressService(seasonQuery, animalClimate, Math::random)
+            )
         ));
         if (cycleSettings.enabled()) {
             listeners.add(new PaperSeasonAdvancementListener(seasonAdvancement, cycleSettings));

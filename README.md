@@ -2,7 +2,7 @@
 
 DynamicBiomes is a Paper 1.21.4 plugin for biome- and season-aware Minecraft
 gameplay. It adjusts ore drops, crop growth and harvests, tree generation,
-and farm animal breeding and death drops.
+and farm animal breeding, temperature stress, and death drops.
 
 ## Build and install
 
@@ -101,6 +101,14 @@ successful attempt. A base chance of zero always blocks breeding. Death drops
 use the animal's location and scale the meat, leather, wool, and feathers
 already rolled by Paper. This also applies to cooked meat and Looting-adjusted
 quantities. Climate is neutral when a biome profile is missing.
+
+Those four species can also take temperature damage while ticking in a loaded
+chunk. About every 30 seconds at normal tick speed, each animal gets an
+independent chance of taking damage if its season-adjusted biome temperature
+is below 0.30 or above 0.90 on the normalized 0–1 scale. More extreme
+temperatures make hits more likely and more severe, up to a 50% chance and
+two hearts per check. Repeated exposure can kill. With the bundled profiles,
+this can happen in snowy plains in winter and in deserts in summer.
 
 A successful reload preserves the current season and restarts the configured
 advancement countdown. The countdown uses active Paper server ticks and pauses

@@ -2,7 +2,7 @@
 
 This handoff records the original seasonal breeding implementation and its
 Paper trials. The current animal domain adds local biome climate to breeding,
-bonus offspring, and death drops. See [Architecture §18.5](../ARCHITECTURE.md#185-trees-and-animals)
+bonus offspring, temperature damage, and death drops. See [Architecture §18.5](../ARCHITECTURE.md#185-trees-and-animals)
 for the current rules.
 
 Reviewed on 2026-12-01 at `main` commit `6bda30d222de123cfcec8a5caf050f3fe57ecf08`.

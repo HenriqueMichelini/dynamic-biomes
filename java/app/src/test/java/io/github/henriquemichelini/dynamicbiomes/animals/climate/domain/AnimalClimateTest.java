@@ -31,9 +31,9 @@ class AnimalClimateTest {
     }
 
     private static double suitability(double temperature, double humidity, double warming, double humidifying) {
-        return AnimalClimate.suitability(
+        return AnimalClimate.from(
             new ClimateProfile(new Humidity(humidity), new Temperature(temperature)),
             new SeasonClimateAdjustment(new SeasonalAdjustment(warming), new SeasonalAdjustment(humidifying))
-        );
+        ).suitability();
     }
 }

@@ -411,10 +411,14 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   └── infrastructure/
 │   │       ├── PaperAnimalBreedingListener.java
 │   │       └── YamlAnimalBreedingPolicyProvider.java
-│   └── drops/
-│       ├── application/AnimalDropService.java
-│       ├── domain/AnimalDropQuantity.java
-│       └── infrastructure/PaperAnimalDropListener.java
+│   ├── drops/
+│   │   ├── application/AnimalDropService.java
+│   │   ├── domain/AnimalDropQuantity.java
+│   │   └── infrastructure/PaperAnimalDropListener.java
+│   └── temperature/
+│       ├── application/AnimalTemperatureStressService.java
+│       ├── domain/AnimalTemperatureStress.java
+│       └── infrastructure/PaperAnimalTemperatureListener.java
 │
 └── pluginruntime/
     └── lifecycle/
@@ -865,6 +869,17 @@ for those species by the same climate factor, rounding fractional quantities
 probabilistically. Meat includes cooked variants. Paper's item selection,
 Looting roll, experience, and unrelated drops are preserved. Other animal
 products such as eggs, milk, and shearing yields use vanilla behavior.
+
+The animal temperature listener starts a sweep of animals in loaded worlds
+every 600 active server ticks after entity updates when the previous sweep has finished. It processes
+up to 128 candidates per tick and checks only living, ticking cows, sheep, pigs,
+and chickens. The listener resolves each animal's current position and season
+when it reaches that animal. A missing profile or a normalized temperature in
+0.30–0.90 skips the roll. Outside that range, severity increases linearly and
+caps at a distance of 0.10 beyond the threshold. Each check rolls independently
+with up to a 50% chance to deal 1–4 health points. Paper handles cold as freeze
+damage and heat as drying-out damage, including normal damage cancellation and
+death events. Reload replaces the listener and restarts its countdown.
 
 ### 18.6 Deferred Design
 

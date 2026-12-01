@@ -9,6 +9,7 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.MissingS
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import java.util.Objects;
+import java.util.Optional;
 
 public final class AnimalClimateService {
     private final BiomeResolver biomeResolver;
@@ -20,11 +21,15 @@ public final class AnimalClimateService {
     }
 
     public double suitabilityAt(BlockPosition position, SeasonId season) {
+        return climateAt(position, season).map(AnimalClimate::suitability).orElse(1.0);
+    }
+
+    public Optional<AnimalClimate> climateAt(BlockPosition position, SeasonId season) {
         try {
             ClimateProfile biome = biomeResolver.resolve(position).profile().climate();
-            return AnimalClimate.suitability(biome, seasonProfiles.profileFor(season).climateAdjustment());
+            return Optional.of(AnimalClimate.from(biome, seasonProfiles.profileFor(season).climateAdjustment()));
         } catch (UnsupportedBiomeException | MissingSeasonProfileException exception) {
-            return 1.0;
+            return Optional.empty();
         }
     }
 }
