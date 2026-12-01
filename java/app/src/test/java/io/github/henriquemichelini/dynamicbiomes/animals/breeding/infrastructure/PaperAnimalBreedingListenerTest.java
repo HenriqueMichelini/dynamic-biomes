@@ -13,6 +13,8 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonI
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import org.bukkit.entity.Animals;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -25,6 +27,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 class PaperAnimalBreedingListenerTest {
     private static final SeasonId WINTER = new SeasonId("minecraft:winter");
     private static final ItemStack BREED_ITEM = new ItemStack() {};
+    private static final UUID FEEDER = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @ParameterizedTest
     @CsvSource({"COW, COW", "SHEEP, SHEEP", "PIG, PIG", "CHICKEN, CHICKEN"})
@@ -83,11 +86,11 @@ class PaperAnimalBreedingListenerTest {
     @Test
     void skipsBreedingWithoutPlayerFeedingMetadata() {
         PaperAnimalBreedingListener listener = ineligibleListener();
-        EntityBreedEvent noBreeder = eventFor(EntityType.COW, EntityType.COW, null, BREED_ITEM);
+        EntityBreedEvent noBreeder = cowEvent(null, BREED_ITEM, null, null);
         EntityBreedEvent nonPlayerBreeder = eventFor(
             EntityType.COW, EntityType.COW, entity(EntityType.ZOMBIE), BREED_ITEM
         );
-        EntityBreedEvent noBreedItem = eventFor(EntityType.COW, EntityType.COW, player(), null);
+        EntityBreedEvent noBreedItem = cowEvent(player(), null, null, null);
 
         listener.onEntityBreed(noBreeder);
         listener.onEntityBreed(nonPlayerBreeder);
@@ -96,6 +99,26 @@ class PaperAnimalBreedingListenerTest {
         assertFalse(noBreeder.isCancelled());
         assertFalse(nonPlayerBreeder.isCancelled());
         assertFalse(noBreedItem.isCancelled());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, false, false", "true, false, true", "false, true, false", "false, false, false"})
+    void enforcesPoliciesWhenPaperRetainsAParentsFeederUuid(
+        boolean motherWasFed,
+        boolean hasEventBreeder,
+        boolean hasBreedItem
+    ) {
+        EntityBreedEvent event = cowEvent(
+            hasEventBreeder ? player() : null,
+            hasBreedItem ? BREED_ITEM : null,
+            motherWasFed ? FEEDER : null,
+            motherWasFed ? null : FEEDER
+        );
+
+        listener(animal -> Optional.of(new AnimalBreedingPolicy(Map.of(WINTER, 0.0)))).onEntityBreed(event);
+
+        assertTrue(event.isCancelled());
+        assertEquals(3, event.getExperience());
     }
 
     private static PaperAnimalBreedingListener listener(AnimalBreedingPolicyProvider provider) {
@@ -129,20 +152,34 @@ class PaperAnimalBreedingListenerTest {
     }
 
     private static LivingEntity entity(EntityType type) {
-        return entityProxy(LivingEntity.class, type);
+        return entityProxy(LivingEntity.class, type, null);
     }
 
     private static Player player() {
-        return entityProxy(Player.class, EntityType.PLAYER);
+        return entityProxy(Player.class, EntityType.PLAYER, null);
     }
 
-    private static <T extends LivingEntity> T entityProxy(Class<T> apiType, EntityType entityType) {
+    private static EntityBreedEvent cowEvent(LivingEntity breeder, ItemStack item, UUID motherFeeder, UUID fatherFeeder) {
+        return new EntityBreedEvent(
+            entity(EntityType.COW),
+            entityProxy(Animals.class, EntityType.COW, motherFeeder),
+            entityProxy(Animals.class, EntityType.COW, fatherFeeder),
+            breeder,
+            item,
+            3
+        );
+    }
+
+    private static <T extends LivingEntity> T entityProxy(Class<T> apiType, EntityType entityType, UUID feeder) {
         return apiType.cast(Proxy.newProxyInstance(
             apiType.getClassLoader(),
             new Class<?>[] {apiType},
             (entity, method, arguments) -> {
                 if (method.getName().equals("getType")) {
                     return entityType;
+                }
+                if (method.getName().equals("getBreedCause")) {
+                    return feeder;
                 }
                 throw new AssertionError("Unexpected entity call: " + method.getName());
             }

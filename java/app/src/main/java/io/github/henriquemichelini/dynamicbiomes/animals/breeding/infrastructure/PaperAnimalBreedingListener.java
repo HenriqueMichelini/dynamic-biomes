@@ -3,7 +3,9 @@ package io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructur
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.application.AnimalBreedingService;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalKind;
 import java.util.Objects;
+import org.bukkit.entity.Animals;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -18,7 +20,7 @@ public final class PaperAnimalBreedingListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onEntityBreed(EntityBreedEvent event) {
-        if (event.isCancelled() || !(event.getBreeder() instanceof Player) || event.getBredWith() == null) {
+        if (event.isCancelled()) {
             return;
         }
 
@@ -34,8 +36,21 @@ public final class PaperAnimalBreedingListener implements Listener {
             case CHICKEN -> AnimalKind.CHICKEN;
             default -> null;
         };
-        if (animal != null && !breedingService.allowsBreeding(animal)) {
+        if (animal != null && wasPlayerFed(event) && !breedingService.allowsBreeding(animal)) {
             event.setCancelled(true);
         }
+    }
+
+    private static boolean wasPlayerFed(EntityBreedEvent event) {
+        if (event.getBreeder() instanceof Player && event.getBredWith() != null) {
+            return true;
+        }
+
+        return hasStoredFeeder(event.getMother()) || hasStoredFeeder(event.getFather());
+    }
+
+    private static boolean hasStoredFeeder(LivingEntity parent) {
+        // Paper retains the feeder UUID when the player or breeding item is unavailable.
+        return parent instanceof Animals animal && animal.getBreedCause() != null;
     }
 }
