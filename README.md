@@ -16,10 +16,10 @@ cd java
 Copy `java/app/build/libs/dynamic-biomes-1.0.0.jar` to the Paper server's
 `plugins/` directory and start the server. For the local Docker test server, run
 `./server build-plugin` from the repository root to build the current checkout
-and copy the JAR to `docker/server-data/plugins/`. Paper loads the new JAR the
-next time it starts. Run `./server restart --plugin` to build, copy, and restart
-in one step. Compose pins Paper 1.21.4 build 232 and publishes the development
-server on IPv4 loopback. Connect to `127.0.0.1:25566`.
+and install it as `docker/server-data/plugins/dynamic-biomes.jar`. Paper loads
+the new JAR the next time it starts. Run `./server restart --plugin` to build,
+copy, and restart in one step. Compose pins Paper 1.21.4 build 232 and publishes
+the development server on IPv4 loopback. Connect to `127.0.0.1:25566`.
 GitHub Actions runs the Gradle build and checks the season and reload commands
 on that Paper server.
 

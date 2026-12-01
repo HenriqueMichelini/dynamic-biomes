@@ -140,7 +140,7 @@ abstract class InstallPaperPlugin : DefaultTask() {
         val source = archive.get().asFile.toPath()
         val baseName = archiveBaseName.get()
         val plugins = Files.createDirectories(pluginsDirectory.get().asFile.toPath())
-        val installed = plugins.resolve(source.fileName)
+        val installed = plugins.resolve("$baseName.jar")
         val staged = Files.createTempFile(plugins, ".$baseName-", ".tmp")
 
         try {
@@ -150,9 +150,9 @@ abstract class InstallPaperPlugin : DefaultTask() {
             Files.deleteIfExists(staged)
         }
 
-        Files.newDirectoryStream(plugins, "{$baseName.jar,$baseName-*.jar}").use { archives ->
-            archives.filterNot { it == installed || Files.isDirectory(it, NOFOLLOW_LINKS) }
-                .forEach(Files::delete)
+        Files.newDirectoryStream(plugins, "$baseName-*.jar").use { archives ->
+            archives.filterNot { Files.isDirectory(it, NOFOLLOW_LINKS) }
+                .forEach(Files::deleteIfExists)
         }
     }
 }

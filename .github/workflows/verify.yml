@@ -27,7 +27,7 @@ jobs:
           test "${#jars[@]}" -eq 1
           jar="${jars[0]}"
           plugins=docker/server-data/plugins
-          target="$plugins/${jar##*/}"
+          target="$plugins/dynamic-biomes.jar"
           previous="$plugins/dynamic-biomes-previous.jar"
           mkdir -p "$target"
           touch "$target/obstruction"
