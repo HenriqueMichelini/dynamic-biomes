@@ -11,6 +11,7 @@ usage() {
 Usage:
   ./server down
   ./server up
+  ./server build-plugin
   ./server restart
   ./server restart --plugin
 EOF
@@ -47,6 +48,12 @@ case "$command" in
     shift
     require_no_extra_args "$@"
     run_compose up
+    ;;
+
+  build-plugin)
+    shift
+    require_no_extra_args "$@"
+    run_gradle copyPluginToDocker
     ;;
 
   restart)

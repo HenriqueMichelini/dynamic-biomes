@@ -14,9 +14,11 @@ cd java
 ```
 
 Copy `java/app/build/libs/dynamic-biomes-1.0.0.jar` to the Paper server's
-`plugins/` directory and start the server. For a local Docker test server, run
-`./server restart --plugin` from the repository root and connect to
-`localhost:25566`.
+`plugins/` directory and start the server. For the local Docker test server, run
+`./server build-plugin` from the repository root to build the current checkout
+and copy the JAR to `docker/server-data/plugins/`. Paper loads the new JAR the
+next time it starts. Run `./server restart --plugin` to build, copy, and restart
+in one step. Connect to `localhost:25566`.
 
 ## Commands
 
