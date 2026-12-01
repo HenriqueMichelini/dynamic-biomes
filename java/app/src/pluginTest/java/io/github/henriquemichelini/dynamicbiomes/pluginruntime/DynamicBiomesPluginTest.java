@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -159,6 +160,36 @@ class DynamicBiomesPluginTest {
         try (var bundled = plugin.getResource("biome-profiles.yml")) {
             assertNotNull(bundled);
             assertArrayEquals(bundled.readAllBytes(), Files.readAllBytes(profiles));
+        }
+    }
+
+    @Test
+    void startupPreservesExistingOreDropsAndInstallsTheBundleWhenMissing() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path dataFolder = plugin.getDataFolder().toPath();
+        Files.createDirectories(dataFolder);
+        Path oreDrops = dataFolder.resolve("ore-drops.yml");
+        byte[] existing = """
+            # Customized server rules
+            minecraft:forest:
+              ores:
+                minecraft:iron_ore:
+                  min: 1.35
+                  max: 1.6
+            """.getBytes(StandardCharsets.UTF_8);
+        Files.write(oreDrops, existing);
+
+        server.getPluginManager().enablePlugin(plugin);
+        assertTrue(plugin.isEnabled());
+        assertArrayEquals(existing, Files.readAllBytes(oreDrops));
+
+        server.getPluginManager().disablePlugin(plugin);
+        Files.delete(oreDrops);
+        server.getPluginManager().enablePlugin(plugin);
+        assertTrue(plugin.isEnabled());
+        try (var bundled = plugin.getResource("ore-drops.yml")) {
+            assertNotNull(bundled);
+            assertArrayEquals(bundled.readAllBytes(), Files.readAllBytes(oreDrops));
         }
     }
 

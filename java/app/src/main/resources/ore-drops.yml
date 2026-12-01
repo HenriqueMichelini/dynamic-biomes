@@ -48,3 +48,1010 @@ minecraft:forest:
     minecraft:deepslate_emerald_ore:
       min: 1.0
       max: 1.05
+
+minecraft:birch_forest:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:old_growth_birch_forest:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:flower_forest:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:dark_forest:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:pale_garden:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:plains:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:sunflower_plains:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:meadow:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:cherry_grove:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:taiga:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:old_growth_pine_taiga:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:old_growth_spruce_taiga:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:snowy_plains:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:snowy_taiga:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:grove:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:snowy_slopes:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:jagged_peaks:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:frozen_peaks:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:ice_spikes:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:windswept_hills:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:windswept_gravelly_hills:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:windswept_forest:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:stony_shore:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:stony_peaks:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:savanna:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:savanna_plateau:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:windswept_savanna:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:desert:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:badlands:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:wooded_badlands:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:eroded_badlands:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:jungle:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:sparse_jungle:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:bamboo_jungle:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:swamp:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:mangrove_swamp:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:river:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:beach:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:ocean:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:deep_ocean:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:snowy_beach:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:frozen_river:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:cold_ocean:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:deep_cold_ocean:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:frozen_ocean:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:deep_frozen_ocean:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:lukewarm_ocean:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:deep_lukewarm_ocean:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:warm_ocean:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:mushroom_fields:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:lush_caves:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:dripstone_caves:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}
+
+minecraft:deep_dark:
+  ores:
+    minecraft:coal_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_coal_ore: {min: 1.0, max: 1.0}
+    minecraft:copper_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_copper_ore: {min: 1.0, max: 1.0}
+    minecraft:iron_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_iron_ore: {min: 1.0, max: 1.0}
+    minecraft:gold_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_gold_ore: {min: 1.0, max: 1.0}
+    minecraft:redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_redstone_ore: {min: 1.0, max: 1.0}
+    minecraft:lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_lapis_ore: {min: 1.0, max: 1.0}
+    minecraft:diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_diamond_ore: {min: 1.0, max: 1.0}
+    minecraft:emerald_ore: {min: 1.0, max: 1.0}
+    minecraft:deepslate_emerald_ore: {min: 1.0, max: 1.0}

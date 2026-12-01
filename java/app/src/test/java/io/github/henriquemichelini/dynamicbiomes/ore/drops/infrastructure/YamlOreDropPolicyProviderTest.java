@@ -17,9 +17,11 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.yaml.snakeyaml.Yaml;
 
 class YamlOreDropPolicyProviderTest {
     private static final BiomeId FOREST = new BiomeId("minecraft:forest");
@@ -31,38 +33,63 @@ class YamlOreDropPolicyProviderTest {
     Path temporaryDirectory;
 
     @Test
-    void defaultForestPolicyConfiguresCommonOverworldOres()
-        throws URISyntaxException {
-        URL resource = getClass().getClassLoader().getResource("ore-drops.yml");
-        assertNotNull(resource, "Missing packaged ore-drops.yml");
+    void bundledPoliciesCoverTheMinecraft1214OverworldBiomes()
+        throws IOException, URISyntaxException {
+        Path policyPath = bundledResourcePath("ore-drops.yml");
+        OreDropPolicyProvider policies = new YamlOreDropPolicyProvider(policyPath).load();
+        Yaml yaml = new Yaml();
+        Map<?, ?> bundledPolicies = yaml.load(Files.readString(policyPath));
+        Map<?, ?> profileRoot = yaml.load(Files.readString(bundledResourcePath("biome-profiles.yml")));
+        Map<?, ?> biomeProfiles = (Map<?, ?>) profileRoot.get("profiles");
 
-        OreDropPolicy policy = new YamlOreDropPolicyProvider(
-            Path.of(resource.toURI())
-        ).policyFor(FOREST);
+        assertEquals(54, biomeProfiles.size());
+        assertEquals(biomeProfiles.keySet(), bundledPolicies.keySet());
 
-        List.of(
-            "minecraft:coal_ore",
-            "minecraft:deepslate_coal_ore",
-            "minecraft:copper_ore",
-            "minecraft:deepslate_copper_ore",
-            "minecraft:iron_ore",
-            "minecraft:deepslate_iron_ore",
-            "minecraft:gold_ore",
-            "minecraft:deepslate_gold_ore",
-            "minecraft:redstone_ore",
-            "minecraft:deepslate_redstone_ore",
-            "minecraft:lapis_ore",
-            "minecraft:deepslate_lapis_ore",
-            "minecraft:diamond_ore",
-            "minecraft:deepslate_diamond_ore",
-            "minecraft:emerald_ore",
-            "minecraft:deepslate_emerald_ore"
-        ).forEach(oreKey ->
-            assertTrue(
-                policy.multiplierRangeFor(new OreKind(oreKey)).maximum() <= 1.2,
-                () -> "Missing conservative forest ore rule for " + oreKey
-            )
+        Map<String, Double> forestMaximums = Map.ofEntries(
+            Map.entry("minecraft:coal_ore", 1.1),
+            Map.entry("minecraft:deepslate_coal_ore", 1.1),
+            Map.entry("minecraft:copper_ore", 1.15),
+            Map.entry("minecraft:deepslate_copper_ore", 1.15),
+            Map.entry("minecraft:iron_ore", 1.2),
+            Map.entry("minecraft:deepslate_iron_ore", 1.2),
+            Map.entry("minecraft:gold_ore", 1.15),
+            Map.entry("minecraft:deepslate_gold_ore", 1.15),
+            Map.entry("minecraft:redstone_ore", 1.1),
+            Map.entry("minecraft:deepslate_redstone_ore", 1.1),
+            Map.entry("minecraft:lapis_ore", 1.1),
+            Map.entry("minecraft:deepslate_lapis_ore", 1.1),
+            Map.entry("minecraft:diamond_ore", 1.05),
+            Map.entry("minecraft:deepslate_diamond_ore", 1.05),
+            Map.entry("minecraft:emerald_ore", 1.05),
+            Map.entry("minecraft:deepslate_emerald_ore", 1.05)
         );
+
+        for (var biomeEntry : bundledPolicies.entrySet()) {
+            BiomeId biomeId = new BiomeId((String) biomeEntry.getKey());
+            OreDropPolicy policy = policies.policyFor(biomeId);
+            Map<?, ?> biomePolicy = (Map<?, ?>) biomeEntry.getValue();
+            Map<?, ?> oreRules = (Map<?, ?>) biomePolicy.get("ores");
+            assertEquals(forestMaximums.keySet(), oreRules.keySet(), biomeId.value());
+
+            for (var oreEntry : forestMaximums.entrySet()) {
+                String oreKey = oreEntry.getKey();
+                String rulePath = biomeId.value() + ".ores." + oreKey;
+                double maximum = biomeId.equals(FOREST) ? oreEntry.getValue() : 1.0;
+                assertEquals(
+                    new OreDropMultiplierRange(1.0, maximum),
+                    policy.multiplierRangeFor(new OreKind(oreKey)),
+                    rulePath
+                );
+                Map<?, ?> oreRule = (Map<?, ?>) oreRules.get(oreKey);
+                assertEquals(Set.of("min", "max"), oreRule.keySet(), rulePath);
+            }
+        }
+    }
+
+    private static Path bundledResourcePath(String name) throws URISyntaxException {
+        URL resource = YamlOreDropPolicyProviderTest.class.getClassLoader().getResource(name);
+        assertNotNull(resource, () -> "Missing packaged " + name);
+        return Path.of(resource.toURI());
     }
 
     @Test

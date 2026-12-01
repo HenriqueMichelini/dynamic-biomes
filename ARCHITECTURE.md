@@ -678,6 +678,11 @@ season before updating the cached query.
 
 ### 18.3 Ores
 
+The bundled `ore-drops.yml` covers the same 54 Minecraft 1.21.4 Overworld biome
+IDs as `biome-profiles.yml`. Each biome has rules for 16 Overworld ore blocks.
+Forest keeps its original ranges. The other biomes default to a fixed `1.0`
+multiplier with no seasonal adjustments.
+
 Ore modification uses configured biome and ore rules and optional seasonal
 factors. The listener adjusts the matching ore product in Paper's captured
 drop event, respects item stack limits, and reports a delta when the event is

@@ -51,7 +51,7 @@ Unrecognized settings in `crop-growth.yml` or `crop-yields.yml` fail validation.
 | `biome-profiles.yml` | Temperature, humidity, and soil fertility for all 54 Minecraft 1.21.4 Overworld biomes, including oceans and caves. Forest has 0.50 for all three values. |
 | `season-cycle.yml` | Ordered calendar and optional automatic season advancement. Advancement is disabled by default. |
 | `season-profiles.yml` | Climate adjustments for each season in the calendar. |
-| `ore-drops.yml` | Ore multipliers by biome, ore, and season. Silk Touch and player-placed ore retain vanilla drops. |
+| `ore-drops.yml` | Ore multipliers for all 54 Minecraft 1.21.4 Overworld biomes. Forest keeps its original ranges, and the other biomes use a neutral `1.0` multiplier for all 16 ores. |
 | `crop-profiles.yml` | Environmental preferences for wheat, carrots, potatoes, and beetroot. |
 | `crop-growth.yml`, `crop-yields.yml` | Crop-wide tuning and optional season factors. Existing rules for a specific biome and crop take precedence. |
 | `tree-growth.yml` | Chances of eligible tree generation by biome and season. The bundled forest rule leaves spring at its vanilla rate. |
@@ -63,9 +63,18 @@ to install all 54 defaults. Some entries share values through YAML aliases.
 When copying a `*name` alias, include the entry that defines `&name` above it,
 or copy the values into a full mapping to tune that biome independently.
 
-Crop-wide growth and yield rules apply wherever a biome has a profile. The
-bundled ore and tree rules cover forest only. Adding a biome profile can also
-activate existing ore, tree, or crop rules configured for that biome.
+To adopt the expanded ore rules, back up `plugins/dynamic-biomes/ore-drops.yml`.
+In a separate directory, extract the defaults with
+`jar xf /path/to/dynamic-biomes-1.0.0.jar ore-drops.yml` using the new JAR.
+Copy missing biome blocks into the server file. For biomes already configured,
+add missing ore entries under `ores` and keep your existing rules. Run
+`/db reload` after saving the changes.
+
+Ore and tree rules apply in biomes with a matching `biome-profiles.yml` entry.
+Crop-wide growth and yield rules also apply wherever a biome has a profile. The
+bundled tree rules cover forest. Silk Touch and player-placed ore retain vanilla
+drops. For eligible natural ore, multipliers apply to the quantity Paper
+already computed with Fortune.
 
 A successful reload preserves the current season and restarts the configured
 advancement countdown. To remove the current season from the calendar, select a

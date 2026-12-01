@@ -117,6 +117,8 @@ animal-breeding.yml  -> animals/breeding
 
 The bundled biome profiles cover Minecraft 1.21.4's 54 Overworld-tagged biomes.
 Their IDs and environmental values are checked in `YamlBiomeProfileProviderTest`.
+`YamlOreDropPolicyProviderTest` checks that the bundled ore rules cover the same
+IDs, preserve the original forest ranges, and use neutral ranges elsewhere.
 
 Additional rules:
 
