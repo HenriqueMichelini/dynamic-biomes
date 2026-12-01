@@ -1,0 +1,57 @@
+name: Verify DynamicBiomes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Run unit and packaged tests
+        working-directory: java
+        run: ./gradlew test build --no-daemon
+      - name: Exercise the development plugin install
+        run: |
+          jars=(java/app/build/libs/dynamic-biomes-*.jar)
+          test "${#jars[@]}" -eq 1
+          jar="${jars[0]}"
+          plugins=docker/server-data/plugins
+          target="$plugins/${jar##*/}"
+          previous="$plugins/dynamic-biomes-previous.jar"
+          mkdir -p "$target"
+          touch "$target/obstruction"
+          cp "$jar" "$previous"
+          if ./server build-plugin > "$RUNNER_TEMP/plugin-copy.log" 2>&1; then
+            echo 'Expected plugin installation to fail when the destination is obstructed.'
+            exit 1
+          fi
+          cmp "$jar" "$previous"
+          rm "$target/obstruction"
+          rmdir "$target"
+          ./server build-plugin
+          cmp "$jar" "$target"
+          test ! -e "$previous"
+      - name: Verify the plugin on Paper
+        run: |
+          docker compose -f docker/compose.dev.yml up -d --wait --wait-timeout 240
+          docker compose -f docker/compose.dev.yml exec -T paper rcon-cli "db season" |
+            grep -Fx 'Current season: minecraft:spring'
+          docker compose -f docker/compose.dev.yml exec -T paper rcon-cli "db reload" |
+            grep -Fx 'DynamicBiomes configuration reloaded.'
+      - name: Show Paper logs on failure
+        if: failure()
+        run: docker compose -f docker/compose.dev.yml logs --no-color paper
+      - name: Stop Paper
+        if: always()
+        run: docker compose -f docker/compose.dev.yml down
