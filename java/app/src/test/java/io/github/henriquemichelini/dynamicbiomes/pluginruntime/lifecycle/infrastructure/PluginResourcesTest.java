@@ -7,7 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import org.bukkit.plugin.InvalidDescriptionException;
+import org.bukkit.plugin.PluginDescriptionFile;
 import org.junit.jupiter.api.Test;
 
 class PluginResourcesTest {
@@ -25,6 +29,25 @@ class PluginResourcesTest {
             valueFor(pluginMetadata, "version")
         );
         assertEquals("\"1.21.4\"", valueFor(pluginMetadata, "api-version"));
+    }
+
+    @Test
+    void pluginMetadataListsCompleteCommandSyntax() throws IOException, InvalidDescriptionException {
+        var metadata = new PluginDescriptionFile(new StringReader(readResource("plugin.yml")));
+        var command = metadata.getCommands().get("dynamicbiomes");
+
+        assertEquals(List.of("db"), command.get("aliases"));
+        assertEquals(
+            List.of(
+                "/<command> season",
+                "/<command> biome",
+                "/<command> inspect",
+                "/<command> season set <namespaced-id>",
+                "/<command> diagnostics",
+                "/<command> reload"
+            ),
+            ((String) command.get("usage")).lines().toList()
+        );
     }
 
     @Test

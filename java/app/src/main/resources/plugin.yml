@@ -2,18 +2,30 @@ name: dynamic-biomes
 version: "${version}"
 main: io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.DynamicBiomes
 api-version: "1.21.4"
+description: Adds biome- and season-based rules for ore drops, crops, trees, and animal breeding.
+website: https://github.com/HenriqueMichelini/dynamic-biomes
+
 commands:
   dynamicbiomes:
-    description: Shows DynamicBiomes information and runs administration commands
-    usage: /dynamicbiomes <season|biome|inspect|diagnostics|reload>
-    aliases: [db]
+    description: View the current season and local biome, inspect a targeted crop or ore, or run admin commands.
+    usage: |-
+      /<command> season
+      /<command> biome
+      /<command> inspect
+      /<command> season set <namespaced-id>
+      /<command> diagnostics
+      /<command> reload
+    aliases:
+      - db
+
+# These permissions apply to individual admin subcommands.
 permissions:
   dynamicbiomes.admin.diagnostics:
-    description: Shows DynamicBiomes diagnostics
+    description: Allows /db diagnostics to view ore-origin persistence metrics.
     default: op
   dynamicbiomes.admin.reload:
-    description: Reloads DynamicBiomes configuration
+    description: Allows /db reload to apply edited configuration files.
     default: op
   dynamicbiomes.admin.season:
-    description: Sets the current DynamicBiomes season
+    description: Allows /db season set <namespaced-id> to set and save the current season.
     default: op

@@ -655,6 +655,10 @@ configured biome temperature, humidity, and soil fertility and available sky
 observation at the player's position (`/db biome`), and targeted ore and crop
 diagnostics (`/db inspect`).
 
+Paper registers `/dynamicbiomes` and its `/db` alias from `plugin.yml`. The
+descriptor gives `/help dynamicbiomes` the full command syntax. The command
+handlers enforce permissions for individual administrative subcommands.
+
 `/db diagnostics` requires `dynamicbiomes.admin.diagnostics`, which defaults to
 operators. The root command routes to the ore-origin presentation adapter,
 which renders in-memory counts for tracked origins, pending changes, deferred
