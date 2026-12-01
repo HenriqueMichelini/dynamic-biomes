@@ -700,6 +700,9 @@ The bundled `ore-drops.yml` covers the same 54 Minecraft 1.21.4 Overworld biome
 IDs as `biome-profiles.yml`. Each biome has rules for 16 Overworld ore blocks.
 Forest keeps its original ranges. The other biomes default to a fixed `1.0`
 multiplier with no seasonal adjustments.
+Ore policy files accept flat `min` and `max` bounds or a `multiplier` mapping.
+Unknown fields, mixed bounds, and ore materials the listener cannot process
+fail configuration validation.
 
 Ore modification uses configured biome and ore rules and optional seasonal
 factors. The listener adjusts the matching ore product in Paper's captured

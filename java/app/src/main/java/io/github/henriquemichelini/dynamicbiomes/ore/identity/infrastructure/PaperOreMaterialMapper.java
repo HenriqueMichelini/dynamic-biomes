@@ -59,4 +59,8 @@ public final class PaperOreMaterialMapper {
     public static boolean isSupportedOre(Material material) {
         return oreKindFor(material).isPresent();
     }
+
+    public static boolean supportsOreKind(OreKind oreKind) {
+        return ORE_KINDS.containsValue(oreKind);
+    }
 }

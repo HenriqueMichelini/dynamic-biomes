@@ -8,6 +8,7 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicyP
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropSeasonalAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.UnsupportedOreDropConfigurationException;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
+import io.github.henriquemichelini.dynamicbiomes.ore.identity.infrastructure.PaperOreMaterialMapper;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import java.io.IOException;
 import java.io.Reader;
@@ -15,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -82,6 +84,7 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
     ) {
         String policyDescription = "policy '" + biomeId.value() + "'";
         Map<?, ?> policy = requiredMapValue(policyValue, policyDescription);
+        rejectUnknownKeys(policy, policyDescription, "ores");
         Map<?, ?> ores = requiredMap(
             policy,
             "ores",
@@ -93,10 +96,15 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
             OreKind oreKind = new OreKind(
                 requiredKey(oreEntry.getKey(), "ore kind key")
             );
+            String rulePath = policyDescription + ".ores." + oreKind.value();
+            if (!PaperOreMaterialMapper.supportsOreKind(oreKind)) {
+                throw new IllegalArgumentException("Unsupported ore material at " + rulePath);
+            }
             Map<?, ?> oreRule = requiredMapValue(
                 oreEntry.getValue(),
-                policyDescription + ".ores." + oreKind.value()
+                rulePath
             );
+            rejectUnknownKeys(oreRule, rulePath, MULTIPLIER_KEY, MIN_KEY, MAX_KEY, SEASONAL_ADJUSTMENTS_KEY);
             OreDropMultiplierRange multiplierRange = parseMultiplierRange(
                 oreRule,
                 biomeId,
@@ -125,9 +133,15 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
     ) {
         String rulePath = "policy '" + biomeId.value() + "'.ores." + oreKind.value();
         Object multiplierValue = oreRule.get(MULTIPLIER_KEY);
-        Map<?, ?> rangeMap = multiplierValue == null
-            ? oreRule
-            : requiredMapValue(multiplierValue, rulePath + ".multiplier");
+        Map<?, ?> rangeMap = oreRule;
+        if (multiplierValue != null) {
+            if (oreRule.containsKey(MIN_KEY) || oreRule.containsKey(MAX_KEY)) {
+                throw new IllegalArgumentException("Use either flat bounds or multiplier bounds at " + rulePath);
+            }
+            String multiplierPath = rulePath + ".multiplier";
+            rangeMap = requiredMapValue(multiplierValue, multiplierPath);
+            rejectUnknownKeys(rangeMap, multiplierPath, MIN_KEY, MAX_KEY);
+        }
 
         double minimum = requiredNumber(rangeMap, MIN_KEY, biomeId, oreKind);
         double maximum = requiredNumber(rangeMap, MAX_KEY, biomeId, oreKind);
@@ -157,6 +171,7 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
                 adjustmentEntry.getValue(),
                 adjustmentsPath + "." + seasonId.value()
             );
+            rejectUnknownKeys(adjustment, adjustmentsPath + "." + seasonId.value(), MULTIPLIER_FACTOR_KEY);
             double factor = requiredMultiplierFactor(
                 adjustment,
                 biomeId,
@@ -240,6 +255,15 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
             );
         }
         return map;
+    }
+
+    private static void rejectUnknownKeys(Map<?, ?> fields, String location, String... knownKeys) {
+        Set<String> known = Set.of(knownKeys);
+        for (Object key : fields.keySet()) {
+            if (!(key instanceof String name) || !known.contains(name)) {
+                throw new IllegalArgumentException("Unknown field '" + key + "' at " + location);
+            }
+        }
     }
 
     private static String requiredKey(Object key, String description) {

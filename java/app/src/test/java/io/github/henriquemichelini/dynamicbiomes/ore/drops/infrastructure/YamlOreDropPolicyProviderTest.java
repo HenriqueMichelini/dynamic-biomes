@@ -21,6 +21,8 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.yaml.snakeyaml.Yaml;
 
 class YamlOreDropPolicyProviderTest {
@@ -171,6 +173,26 @@ class YamlOreDropPolicyProviderTest {
             IllegalArgumentException.class,
             () -> new YamlOreDropPolicyProvider(policyFile).load()
         );
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+        ores: {'minecraft:iron_ore': {min: 1, max: 2}}, unexpected: true|unexpected
+        ores: {'minecraft:iron_ore': {min: 1, max: 2, seasonal-adjustment: {}}}|seasonal-adjustment
+        ores: {'minecraft:iron_ore': {multiplier: {min: 1, max: 2, extra: 3}}}|extra
+        ores: {'minecraft:iron_ore': {min: 1, multiplier: {min: 1, max: 2}}}|multiplier
+        ores: {'minecraft:iron_oer': {min: 1, max: 2}}|minecraft:iron_oer
+        ores: {'minecraft:iron_ore': {min: 1, max: 2, seasonal-adjustments: {'minecraft:summer': {multiplier-factor: 2, extra: true}}}}|extra
+        """)
+    void rejectsUnknownFieldsConflictingBoundsAndUnsupportedMaterials(String policy, String invalidField) throws IOException {
+        Path policyFile = writePolicy("minecraft:forest: {" + policy + "}\n");
+
+        IllegalArgumentException failure = assertThrows(
+            IllegalArgumentException.class, () -> new YamlOreDropPolicyProvider(policyFile).load()
+        );
+
+        assertTrue(failure.getMessage().contains("minecraft:forest"), failure.getMessage());
+        assertTrue(failure.getMessage().contains(invalidField), failure.getMessage());
     }
 
     @Test
