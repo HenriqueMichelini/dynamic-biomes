@@ -42,11 +42,13 @@ public final class PaperAnimalBreedingListener implements Listener {
     }
 
     private static boolean wasPlayerFed(EntityBreedEvent event) {
-        if (event.getBreeder() instanceof Player && event.getBredWith() != null) {
-            return true;
+        LivingEntity breeder = event.getBreeder();
+        if (breeder != null && !(breeder instanceof Player)) {
+            return false;
         }
 
-        return hasStoredFeeder(event.getMother()) || hasStoredFeeder(event.getFather());
+        return (breeder != null && event.getBredWith() != null)
+            || hasStoredFeeder(event.getMother()) || hasStoredFeeder(event.getFather());
     }
 
     private static boolean hasStoredFeeder(LivingEntity parent) {

@@ -820,7 +820,8 @@ pig, and chicken breeding. The bundled file is neutral. Paper calls the
 breeding event after the player has fed the animals, so a cancelled attempt
 still consumes the food already used. When the event loses its breeder or item
 metadata, the listener can use either parent's stored feeder UUID. Events
-without evidence of player feeding preserve vanilla behavior.
+without evidence of player feeding or with an explicit non-player breeder
+preserve vanilla behavior.
 Invalid chances report the configuration file, animal key, and season in the
 startup or reload log. Malformed YAML reports the parser's source location
 when available. The YAML adapter retains the original validation or parsing

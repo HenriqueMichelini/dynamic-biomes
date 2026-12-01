@@ -101,6 +101,15 @@ class PaperAnimalBreedingListenerTest {
         assertFalse(noBreedItem.isCancelled());
     }
 
+    @Test
+    void skipsAnExplicitNonPlayerBreederEvenWhenAParentRetainsAFeederUuid() {
+        EntityBreedEvent event = cowEvent(entity(EntityType.ZOMBIE), null, FEEDER, null);
+
+        ineligibleListener().onEntityBreed(event);
+
+        assertFalse(event.isCancelled());
+    }
+
     @ParameterizedTest
     @CsvSource({"true, false, false", "true, false, true", "false, true, false", "false, false, false"})
     void enforcesPoliciesWhenPaperRetainsAParentsFeederUuid(
