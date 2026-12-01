@@ -94,7 +94,8 @@ drops. For eligible natural ore, multipliers apply to the quantity Paper
 already computed with Fortune.
 
 A successful reload preserves the current season and restarts the configured
-advancement countdown. To remove the current season from the calendar, select a
+advancement countdown. The countdown uses active Paper server ticks and pauses
+when the server pauses. To remove the current season from the calendar, select a
 season that will remain in it before reloading. The plugin persists seasons in
 `season-state.yml` and player-placed ore origins in `ore-origins.sqlite`. The
 first SQLite startup imports player-placed entries from `ore-origins.yml` and
