@@ -2,6 +2,7 @@ package io.github.henriquemichelini.dynamicbiomes.trees.growth.infrastructure;
 
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.trees.growth.domain.InvalidTreeGrowthPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.domain.TreeGrowthChance;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.domain.TreeGrowthChanceVariationSource;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.domain.TreeGrowthPolicy;
@@ -75,14 +76,22 @@ public final class YamlTreeGrowthPolicyProvider implements TreeGrowthPolicyProvi
             Map<?, ?> policy = requiredMap(entry.getValue(), path);
             rejectUnknownKeys(policy, Set.of(GROWTH_CHANCE_KEY, SEASONAL_FACTORS_KEY), path);
 
-            double chance = requiredNumber(policy.get(GROWTH_CHANCE_KEY), path + "." + GROWTH_CHANCE_KEY);
             result.put(biomeId, new TreeGrowthPolicy(
-                new TreeGrowthChance(chance),
+                parseGrowthChance(policy, path),
                 parseSeasonalFactors(policy, path),
                 variationSource
             ));
         }
         return Map.copyOf(result);
+    }
+
+    private static TreeGrowthChance parseGrowthChance(Map<?, ?> policy, String policyPath) {
+        String path = policyPath + "." + GROWTH_CHANCE_KEY;
+        try {
+            return new TreeGrowthChance(requiredNumber(policy.get(GROWTH_CHANCE_KEY), path));
+        } catch (InvalidTreeGrowthPolicyException exception) {
+            throw new IllegalArgumentException(path + ": " + exception.getMessage(), exception);
+        }
     }
 
     private static Map<SeasonId, TreeGrowthSeasonalFactor> parseSeasonalFactors(
@@ -98,8 +107,12 @@ public final class YamlTreeGrowthPolicyProvider implements TreeGrowthPolicyProvi
         Map<SeasonId, TreeGrowthSeasonalFactor> result = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : factors.entrySet()) {
             SeasonId seasonId = new SeasonId(requiredKey(entry.getKey(), path));
-            double factor = requiredNumber(entry.getValue(), path + "." + seasonId.value());
-            result.put(seasonId, new TreeGrowthSeasonalFactor(factor));
+            String factorPath = path + "." + seasonId.value();
+            try {
+                result.put(seasonId, new TreeGrowthSeasonalFactor(requiredNumber(entry.getValue(), factorPath)));
+            } catch (InvalidTreeGrowthPolicyException exception) {
+                throw new IllegalArgumentException(factorPath + ": " + exception.getMessage(), exception);
+            }
         }
         return result;
     }

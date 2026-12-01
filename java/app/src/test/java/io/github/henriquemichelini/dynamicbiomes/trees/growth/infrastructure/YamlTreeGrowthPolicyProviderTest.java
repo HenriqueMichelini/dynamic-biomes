@@ -1,10 +1,12 @@
 package io.github.henriquemichelini.dynamicbiomes.trees.growth.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.trees.growth.domain.InvalidTreeGrowthPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.domain.TreeGrowthChance;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.domain.TreeGrowthDecision;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.domain.TreeGrowthPolicy;
@@ -17,6 +19,7 @@ import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class YamlTreeGrowthPolicyProviderTest {
@@ -93,6 +96,21 @@ class YamlTreeGrowthPolicyProviderTest {
     })
     void rejectsMalformedConfigurationWhenConstructed(String yaml) {
         assertThrows(IllegalArgumentException.class, () -> providerFor(yaml));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+        growth-chance: 1.1 | growth-chance: Tree growth chance must be within [0.0, 1.0]
+        growth-chance: 0.8, seasonal-factors: {minecraft:winter: -0.5} | seasonal-factors.minecraft:winter: Tree growth seasonal factor must be a finite non-negative number
+        """)
+    void reportsTheRulePathWhenANumberIsOutOfRange(String policy, String expectedError) {
+        String yaml = "biomes: {minecraft:forest: {" + policy + "}}";
+
+        var exception = assertThrows(IllegalArgumentException.class, () -> providerFor(yaml));
+
+        assertEquals("Invalid tree growth policy file " + directory.resolve("tree-growth.yml")
+            + ": biomes.minecraft:forest." + expectedError, exception.getMessage());
+        assertInstanceOf(InvalidTreeGrowthPolicyException.class, exception.getCause().getCause());
     }
 
     @Test
