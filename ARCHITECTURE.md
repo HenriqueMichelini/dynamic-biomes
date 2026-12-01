@@ -809,14 +809,22 @@ biomes. The bundled forest policy allows 100% of eligible spring attempts,
 80% in summer, 68% in autumn, and 40% in winter. Paper marks player bone
 meal and the listener skips it. Paper 1.21.4 can report dispenser bone meal as
 natural growth, which makes those attempts eligible for the configured rule.
+The biome lookup uses the growth event location. For a 2×2 sapling stand,
+Paper reports the triggering sapling, so different attempts can use different
+biomes when the stand crosses a biome boundary.
+Out-of-range growth chances and seasonal factors report the configuration
+file and the offending biome rule or seasonal factor.
 
 `animal-breeding.yml` controls the seasonal chance of player-fed cow, sheep,
 pig, and chicken breeding. The bundled file is neutral. Paper calls the
 breeding event after the player has fed the animals, so a cancelled attempt
-still consumes the food already used.
-Invalid numeric chances report the configuration file, animal key, and season
-in the startup or reload log. The YAML adapter adds the file and animal context
-to the domain validation error and retains its cause.
+still consumes the food already used. When the event loses its breeder or item
+metadata, the listener can use either parent's stored feeder UUID. Events
+without evidence of player feeding preserve vanilla behavior.
+Invalid chances report the configuration file, animal key, and season in the
+startup or reload log. Malformed YAML reports the parser's source location
+when available. The YAML adapter retains the original validation or parsing
+error as the cause.
 
 ### 18.6 Deferred Design
 
