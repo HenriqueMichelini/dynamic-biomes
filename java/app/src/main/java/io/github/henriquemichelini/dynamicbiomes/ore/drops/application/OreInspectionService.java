@@ -32,7 +32,7 @@ public final class OreInspectionService {
         try {
             biomeId = biomeResolver.resolve(position).biomeId();
         } catch (UnsupportedBiomeException exception) {
-            return new UnsupportedBiome(exception.biomeId());
+            return new UnsupportedBiome(exception.biomeId(), originTracking.originTypeAt(position));
         }
 
         boolean policySupported = hasPolicyRule(biomeId, oreKind);
@@ -60,5 +60,5 @@ public final class OreInspectionService {
         }
     }
 
-    public record UnsupportedBiome(Optional<BiomeId> biomeId) implements Inspection {}
+    public record UnsupportedBiome(Optional<BiomeId> biomeId, OreOriginType originType) implements Inspection {}
 }

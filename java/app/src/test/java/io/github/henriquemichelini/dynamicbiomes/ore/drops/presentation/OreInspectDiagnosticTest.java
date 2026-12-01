@@ -214,13 +214,15 @@ class OreInspectDiagnosticTest {
     }
 
     @Test
-    void reportsUnsupportedBiomeWithoutCheckingPolicy() {
+    void reportsPlacedOreInUnsupportedBiomeWithoutCheckingPolicy() {
         RecordingSender sender = new RecordingSender();
         Block target = block(Material.IRON_ORE);
         CountingOreDropPolicyProvider policyProvider =
             new CountingOreDropPolicyProvider();
         InMemoryOreOriginRepository originRepository =
             new InMemoryOreOriginRepository();
+        originRepository.save(new OreOrigin(TARGET_POSITION, OreOriginType.PLAYER_PLACED));
+        originRepository.clearMutations();
         BiomeId biomeId = new BiomeId("minecraft:dripstone_caves");
         OreInspectDiagnostic command = command(
             position -> {
@@ -241,7 +243,7 @@ class OreInspectDiagnosticTest {
                 "Current biome: minecraft:dripstone_caves",
                 "DynamicBiomes profile: unsupported",
                 "Ore drop policy: skipped",
-                "Ore origin: not checked",
+                "Ore origin: player-placed",
                 "Eligible for multiplier: no"
             ),
             sender.messages

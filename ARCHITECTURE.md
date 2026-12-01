@@ -751,7 +751,9 @@ pending changes.
 A hard crash can lose uncommitted changes.
 
 Ore inspection delegates to `OreInspectionService` for biome policy and origin
-lookup. The diagnostic renders that result without rolling a multiplier.
+lookup. It reports the recorded origin even when a biome has no profile and
+the policy check is skipped. The diagnostic renders the result without rolling
+a multiplier.
 
 ### 18.4 Crops
 

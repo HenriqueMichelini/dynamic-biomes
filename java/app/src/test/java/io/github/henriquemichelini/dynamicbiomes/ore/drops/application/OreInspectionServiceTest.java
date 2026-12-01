@@ -77,7 +77,7 @@ class OreInspectionServiceTest {
     }
 
     @Test
-    void unsupportedBiomeSkipsPolicyAndOriginReads() {
+    void unsupportedBiomeReadsOriginWithoutCheckingPolicy() {
         ReadOnlyOriginRepository repository = new ReadOnlyOriginRepository(Optional.empty());
         OreInspectionService service = new OreInspectionService(
             position -> { throw new UnsupportedBiomeException("Unknown biome"); },
@@ -85,8 +85,8 @@ class OreInspectionServiceTest {
             new OreOriginTrackingService(repository)
         );
 
-        assertEquals(new UnsupportedBiome(Optional.empty()), service.inspect(POSITION, IRON_ORE));
-        assertEquals(0, repository.reads);
+        assertEquals(new UnsupportedBiome(Optional.empty(), OreOriginType.NATURAL), service.inspect(POSITION, IRON_ORE));
+        assertEquals(1, repository.reads);
     }
 
     @Test

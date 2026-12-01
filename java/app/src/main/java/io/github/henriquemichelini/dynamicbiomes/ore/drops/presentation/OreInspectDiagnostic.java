@@ -6,6 +6,7 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.application.OreInspec
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.application.OreInspectionService.UnsupportedBiome;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.infrastructure.PaperOreMaterialMapper;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.Objects;
@@ -43,11 +44,7 @@ public final class OreInspectDiagnostic {
         sender.sendMessage(
             "Ore drop policy: " + (result.policySupported() ? "supported" : "unsupported")
         );
-        String origin = switch (result.originType()) {
-            case NATURAL -> "natural/untracked";
-            case PLAYER_PLACED -> "player-placed";
-        };
-        sender.sendMessage("Ore origin: " + origin);
+        reportOrigin(sender, result.originType());
         sender.sendMessage("Eligible for multiplier: " + (result.eligibleForMultiplier() ? "yes" : "no"));
     }
 
@@ -55,7 +52,15 @@ public final class OreInspectDiagnostic {
         sender.sendMessage("Current biome: " + result.biomeId().map(BiomeId::value).orElse("unknown"));
         sender.sendMessage("DynamicBiomes profile: unsupported");
         sender.sendMessage("Ore drop policy: skipped");
-        sender.sendMessage("Ore origin: not checked");
+        reportOrigin(sender, result.originType());
         sender.sendMessage("Eligible for multiplier: no");
+    }
+
+    private static void reportOrigin(CommandSender sender, OreOriginType originType) {
+        String origin = switch (originType) {
+            case NATURAL -> "natural/untracked";
+            case PLAYER_PLACED -> "player-placed";
+        };
+        sender.sendMessage("Ore origin: " + origin);
     }
 }
