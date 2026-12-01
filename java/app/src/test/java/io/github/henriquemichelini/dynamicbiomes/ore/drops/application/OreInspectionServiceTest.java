@@ -130,17 +130,12 @@ class OreInspectionServiceTest {
         }
 
         @Override
-        public void save(OreOrigin origin) {
-            throw new AssertionError("Inspection must not save an origin");
+        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
+            throw new AssertionError("Inspection must not remove origins");
         }
 
         @Override
-        public void removeByPosition(BlockPosition position) {
-            throw new AssertionError("Inspection must not remove an origin");
-        }
-
-        @Override
-        public void applyChanges(
+        public void finishReservedWrite(
             Collection<BlockPosition> removedPositions,
             Collection<OreOrigin> savedOrigins
         ) {

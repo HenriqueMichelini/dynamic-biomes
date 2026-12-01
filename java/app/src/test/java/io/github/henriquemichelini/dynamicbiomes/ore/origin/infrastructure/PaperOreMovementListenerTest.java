@@ -1,7 +1,6 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
@@ -57,7 +56,7 @@ class PaperOreMovementListenerTest {
             List.of(movedBlock(Material.IRON_ORE, SOURCE)),
             BlockFace.NORTH
         );
-        listener.onPistonExtend(event);
+        dispatchExtend(listener, event);
 
         assertTrue(repository.findByPosition(SOURCE).isEmpty());
         assertEquals(
@@ -84,7 +83,7 @@ class PaperOreMovementListenerTest {
             List.of(movedBlock(Material.DIAMOND_ORE, SOURCE)),
             BlockFace.NORTH
         );
-        listener.onPistonExtend(event);
+        dispatchExtend(listener, event);
 
         assertTrue(repository.findByPosition(SOURCE).isEmpty());
         assertEquals(
@@ -110,7 +109,7 @@ class PaperOreMovementListenerTest {
             List.of(movedBlock(Material.IRON_ORE, SOURCE)),
             BlockFace.NORTH
         );
-        listener.onPistonExtend(event);
+        dispatchExtend(listener, event);
 
         assertTrue(repository.findByPosition(SOURCE).isEmpty());
         assertTrue(repository.findByPosition(destination).isEmpty());
@@ -122,18 +121,17 @@ class PaperOreMovementListenerTest {
         BlockPosition next = new BlockPosition(SOURCE.world(), SOURCE.x(), SOURCE.y(), SOURCE.z() - 1);
         BlockPosition last = new BlockPosition(SOURCE.world(), SOURCE.x(), SOURCE.y(), SOURCE.z() - 2);
         repository.save(new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED));
-        repository.save(new OreOrigin(next, OreOriginType.NATURAL));
         BlockPistonExtendEvent event = new BlockPistonExtendEvent(
             pistonBlock(),
             List.of(movedBlock(Material.IRON_ORE, SOURCE), movedBlock(Material.DIAMOND_ORE, next)),
             BlockFace.NORTH
         );
 
-        listener(repository).onPistonExtend(event);
+        dispatchExtend(listener(repository), event);
 
         assertTrue(repository.findByPosition(SOURCE).isEmpty());
         assertEquals(Optional.of(new OreOrigin(next, OreOriginType.PLAYER_PLACED)), repository.findByPosition(next));
-        assertEquals(Optional.of(new OreOrigin(last, OreOriginType.NATURAL)), repository.findByPosition(last));
+        assertTrue(repository.findByPosition(last).isEmpty());
     }
 
     @Test
@@ -154,7 +152,7 @@ class PaperOreMovementListenerTest {
             List.of(movedBlock(Material.STONE, SOURCE)),
             BlockFace.NORTH
         );
-        listener.onPistonExtend(event);
+        dispatchExtend(listener, event);
 
         assertEquals(
             new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED),
@@ -182,6 +180,7 @@ class PaperOreMovementListenerTest {
             BlockFace.SOUTH
         );
         listener.onPistonRetract(event);
+        listener.onPistonRetractFinished(event);
 
         assertTrue(repository.findByPosition(SOURCE).isEmpty());
         assertEquals(
@@ -191,7 +190,7 @@ class PaperOreMovementListenerTest {
     }
 
     @Test
-    void cancelsMovementWhenTheMovedOriginsCannotBePersisted() {
+    void cancelsMovementBeforeChangingTheOriginsWhenTheQueueIsFull() {
         InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
         OreOrigin origin = new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED);
         repository.save(origin);
@@ -202,10 +201,15 @@ class PaperOreMovementListenerTest {
             BlockFace.NORTH
         );
 
-        assertThrows(IllegalStateException.class, () -> listener(repository).onPistonExtend(event));
+        dispatchExtend(listener(repository), event);
 
         assertTrue(event.isCancelled());
         assertEquals(Optional.of(origin), repository.findByPosition(SOURCE));
+    }
+
+    private static void dispatchExtend(PaperOreMovementListener listener, BlockPistonExtendEvent event) {
+        listener.onPistonExtend(event);
+        listener.onPistonExtendFinished(event);
     }
 
     private static PaperOreMovementListener listener(
@@ -259,7 +263,11 @@ class PaperOreMovementListenerTest {
         private boolean failWrites;
 
         @Override
-        public void save(OreOrigin origin) {
+        public boolean reserveWrite() {
+            return !failWrites;
+        }
+
+        private void save(OreOrigin origin) {
             origins.put(origin.position(), origin);
         }
 
@@ -268,17 +276,20 @@ class PaperOreMovementListenerTest {
             return Optional.ofNullable(origins.get(position));
         }
 
-        @Override
-        public void removeByPosition(BlockPosition position) {
+        private void removeByPosition(BlockPosition position) {
             origins.remove(position);
         }
 
         @Override
-        public void applyChanges(
+        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
+            positions.forEach(this::removeByPosition);
+        }
+
+        @Override
+        public void finishReservedWrite(
             Collection<BlockPosition> removedPositions,
             Collection<OreOrigin> savedOrigins
         ) {
-            if (failWrites) throw new IllegalStateException("Origin storage unavailable");
             removedPositions.forEach(this::removeByPosition);
             savedOrigins.forEach(this::save);
         }

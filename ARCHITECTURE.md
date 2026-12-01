@@ -284,6 +284,7 @@ io.github.henriquemichelini.dynamicbiomes/
 │   ├── origin/
 │   │   ├── domain/
 │   │   │   ├── OreOrigin.java
+│   │   │   ├── OreOriginChange.java
 │   │   │   ├── OreOriginRepository.java
 │   │   │   └── OreOriginType.java
 │   │   ├── application/
@@ -293,8 +294,12 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   │   ├── PaperOreMovementListener.java
 │   │   │   ├── PaperOreRemovalListener.java
 │   │   │   ├── PaperOreBreakCleanup.java
+│   │   │   ├── BufferedOreOriginRepository.java
+│   │   │   ├── LegacyOreOriginReader.java
+│   │   │   ├── OreOriginWriter.java
+│   │   │   ├── OreOriginWriterSettings.java
 │   │   │   ├── OreOriginWriteHistogram.java
-│   │   │   └── YamlOreOriginRepository.java
+│   │   │   └── SqliteOreOriginRepository.java
 │   │   └── presentation/
 │   │       └── OreOriginDiagnosticsCommandExecutor.java
 │   └── drops/
@@ -437,6 +442,9 @@ Dynamic state must not contain ore, crop, or animal rule results.
 - Paper listeners for ore placement, movement, and removal live in `ore/origin/infrastructure`.
 - `ore/drops` consumes ore origin data but does not own origin tracking.
 - `OreOrigin` uses pure domain types only; no Bukkit imports.
+- `OreOriginChange` describes an immutable set of removals and additions.
+  The Paper adapter owns event admission and the repository adapter owns the
+  live index and ordered persistence.
 
 ### 8.4 Crop Performance Owns Crop Environmental Interpretation
 
@@ -523,7 +531,8 @@ seasons/cycle/domain/SeasonStateRepository.java
 Persistence adapters implement those ports:
 
 ```text
-ore/origin/infrastructure/YamlOreOriginRepository.java
+ore/origin/infrastructure/BufferedOreOriginRepository.java
+ore/origin/infrastructure/SqliteOreOriginRepository.java
 seasons/cycle/infrastructure/YamlSeasonStateRepository.java
 ```
 
@@ -641,16 +650,18 @@ diagnostics (`/db inspect`).
 
 `/db diagnostics` requires `dynamicbiomes.admin.diagnostics`, which defaults to
 operators. The root command routes to the ore-origin presentation adapter,
-which renders a snapshot of in-memory persistence metrics. Reading the
-snapshot leaves the repository's lazy loading intact.
+which renders in-memory counts for tracked origins, pending changes, deferred
+removals, and successful and failed SQLite batch attempts. It also shows the
+approximate p95 batch duration and the latest failure when available.
 
 `/db reload` requires `dynamicbiomes.admin.reload`. It validates a complete
-candidate configuration before replacing the active listeners, command handlers,
+candidate gameplay configuration before replacing the active listeners, command handlers,
 and season schedule on the server thread. A failed reload leaves the active
-configuration running and logs the error. Reload keeps the current season and
-the ore origin repository and pending player-break cleanups in memory. A
-successful reload starts the enabled advancement schedule from its configured
-initial delay.
+configuration running and logs the error. Reload keeps the current season,
+live ore index, writer, and pending player-break cleanups. A successful reload
+starts the enabled advancement schedule from its configured initial delay.
+The `ore-origin-writer` section of `config.yml` is validated on startup and
+requires a plugin restart to apply edits.
 
 ### 18.2 Biomes and Seasons
 
@@ -689,26 +700,47 @@ drop event, respects item stack limits, and reports a delta when the event is
 accepted. Unsupported biome and policy cases, player-placed ore, and Silk
 Touch drops preserve the vanilla result.
 
-Origin tracking records placed ore and persists origin changes atomically.
-Pistons move origin entries as a batch in the direction reported by Paper.
+Before registering ore listeners, startup opens `ore-origins.sqlite`, enables
+foreign keys, and loads player-placed positions into one Paper-thread-owned
+`HashSet<BlockPosition>`. Startup failure disables the plugin and logs the
+cause. Each distinct world UUID occupies one 16-byte BLOB row in `world_uuid`.
+`player_placed_ore` keys separate integer coordinates by the SQLite world ID.
+The first open imports `PLAYER_PLACED` positions from `ore-origins.yml` and
+commits the import with the schema version. The source YAML is preserved.
+
+Drop eligibility uses one set lookup. Ore placement and pistons moving ore
+reserve write capacity at `HIGHEST` or cancel if capacity is exhausted.
+`MONITOR` releases the slot for a cancelled event and applies the changes for
+an accepted event. Unchanged membership produces no write. Pistons read all
+source markers first, then enqueue the net movement as one change. SQLite
+applies removals before additions in the same transaction.
+
 `PaperOreRemovalListener` defers tracked player breaks so their origins remain
 available through the captured drop event. On the next server tick, the shared
 `PaperOreBreakCleanup` checks each break's cancellation status and current block
-type, then clears the distinct positions with no supported ore in one synchronous
-update. The initial task uses Paper's zero-delay scheduling to preserve cleanup
+type, then clears the distinct positions with no supported ore in one change.
+The initial task uses Paper's zero-delay scheduling to preserve cleanup
 order ahead of one-tick regeneration tasks queued after the scheduler heartbeat.
 If Paper runs the callback in the break tick, it reschedules with a one-tick delay.
 For accepted destructive block and entity explosions, the listener
-clears tracked ore entries in the final blast list in one write. Ore inspection
-delegates to `OreInspectionService` for biome policy and origin lookup. The Paper
-diagnostic renders that result without rolling a multiplier.
+clears tracked ore entries in the final blast list at `MONITOR`. When the queue
+is full, accepted cleanup updates the live set immediately and accumulates
+distinct removals behind queued changes. Those removals persist ahead of later
+additions, including additions at the same position.
 
-The YAML ore-origin adapter uses a monotonic clock to time each synchronous
-rewrite, including serialization and the atomic file replacement. It counts
-successful and failed attempts in a fixed-size in-memory histogram. Reads and
-updates that skip a rewrite contribute no samples. The measurement window
-begins with repository creation at plugin startup and continues across
-`/db reload`. A full plugin restart starts a new window.
+One worker owns the SQLite connection. The `ore-origin-writer` settings set the
+FIFO capacity, batch size, retry delay, and shutdown timeout. Defaults are
+4,096 slots, 128 changes per batch, a 100 ms retry delay, and a 5,000 ms shutdown
+timeout. The FIFO capacity includes event reservations and in-flight changes.
+Failed batches retain their order.
+Inserts and deletes can be replayed. The histogram measures SQLite batch
+attempts since startup. Shutdown collects confirmed breaks, closes admission,
+and wakes the writer to drain within the configured timeout before reporting
+pending changes.
+A hard crash can lose uncommitted changes.
+
+Ore inspection delegates to `OreInspectionService` for biome policy and origin
+lookup. The diagnostic renders that result without rolling a multiplier.
 
 ### 18.4 Crops
 
@@ -761,8 +793,8 @@ still consumes the food already used.
 
 Local environmental contributors such as wind, measured rainfall, and soil
 change need separate input models. Crop quality remains outside the crop
-performance model. An external plugin API and database adapter need concrete
-integration and persistence requirements before implementation.
+performance model. An external plugin API needs a concrete integration before
+implementation.
 
 ## 19. Preserved Principles
 

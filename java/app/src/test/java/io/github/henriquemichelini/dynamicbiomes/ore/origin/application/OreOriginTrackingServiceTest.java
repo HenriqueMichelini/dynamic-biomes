@@ -12,6 +12,7 @@ import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,7 +37,7 @@ class OreOriginTrackingServiceTest {
             repository
         );
 
-        service.recordPlayerPlacedOre(POSITION);
+        service.reservePlayerPlacement(POSITION).orElseThrow().finish(true);
 
         OreOrigin storedOrigin = repository
             .findByPosition(POSITION)
@@ -105,10 +106,10 @@ class OreOriginTrackingServiceTest {
         OreOriginTrackingService service = new OreOriginTrackingService(
             repository
         );
-        service.recordPlayerPlacedOre(POSITION);
+        service.reservePlayerPlacement(POSITION).orElseThrow().finish(true);
         assertFalse(service.isEligibleForBiomeMultiplier(POSITION));
 
-        service.clearTrackedOrigin(POSITION);
+        service.clearTrackedOrigins(List.of(POSITION));
 
         assertTrue(service.isEligibleForBiomeMultiplier(POSITION));
     }
@@ -119,7 +120,7 @@ class OreOriginTrackingServiceTest {
             new InMemoryOreOriginRepository()
         );
 
-        service.clearTrackedOrigin(POSITION);
+        service.clearTrackedOrigins(List.of(POSITION));
 
         assertTrue(service.isEligibleForBiomeMultiplier(POSITION));
     }
@@ -136,7 +137,7 @@ class OreOriginTrackingServiceTest {
             POSITION.y(),
             POSITION.z()
         );
-        service.moveTrackedOrigin(POSITION, destination);
+        service.reserveMovements(Map.of(POSITION, destination)).orElseThrow().finish(true);
 
         assertAll(
             () -> assertTrue(repository.findByPosition(POSITION).isEmpty()),
@@ -160,7 +161,7 @@ class OreOriginTrackingServiceTest {
             POSITION.y() + 1,
             POSITION.z()
         );
-        service.moveTrackedOrigin(POSITION, destination);
+        service.reserveMovements(Map.of(POSITION, destination)).orElseThrow().finish(true);
 
         assertAll(
             () -> assertTrue(repository.findByPosition(POSITION).isEmpty()),
@@ -183,7 +184,7 @@ class OreOriginTrackingServiceTest {
             POSITION.y(),
             POSITION.z() + 1
         );
-        service.moveTrackedOrigin(POSITION, destination);
+        service.reserveMovements(Map.of(POSITION, destination)).orElseThrow().finish(true);
 
         assertAll(
             () -> assertTrue(repository.findByPosition(POSITION).isEmpty()),
@@ -197,8 +198,7 @@ class OreOriginTrackingServiceTest {
 
         private final Map<BlockPosition, OreOrigin> origins = new HashMap<>();
 
-        @Override
-        public void save(OreOrigin origin) {
+        private void save(OreOrigin origin) {
             origins.put(origin.position(), origin);
         }
 
@@ -207,13 +207,17 @@ class OreOriginTrackingServiceTest {
             return Optional.ofNullable(origins.get(position));
         }
 
-        @Override
-        public void removeByPosition(BlockPosition position) {
+        private void removeByPosition(BlockPosition position) {
             origins.remove(position);
         }
 
         @Override
-        public void applyChanges(
+        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
+            positions.forEach(this::removeByPosition);
+        }
+
+        @Override
+        public void finishReservedWrite(
             Collection<BlockPosition> removedPositions,
             Collection<OreOrigin> savedOrigins
         ) {

@@ -43,20 +43,35 @@ public final class PaperOreBreakCleanup {
     }
 
     private void flush(int breakTick) {
+        List<PendingBreak> batch = pendingByTick.get(breakTick);
+        if (batch == null) return;
         // Paper can run a zero-delay task in the break tick. A one-tick delay advances the callback.
         if (currentTick.getAsInt() == breakTick) {
             schedule.accept(() -> flush(breakTick), 1L);
             return;
         }
 
+        pendingByTick.remove(breakTick);
         Set<BlockPosition> confirmed = new LinkedHashSet<>();
-        for (PendingBreak pending : pendingByTick.remove(breakTick)) {
+        collectConfirmed(batch, confirmed);
+        if (!confirmed.isEmpty()) originTracking.clearTrackedOrigins(confirmed);
+    }
+
+    /** Called after listeners unregister and before the writer stops accepting updates. */
+    public void flushConfirmedBreaks() {
+        Set<BlockPosition> confirmed = new LinkedHashSet<>();
+        pendingByTick.values().forEach(batch -> collectConfirmed(batch, confirmed));
+        pendingByTick.clear();
+        if (!confirmed.isEmpty()) originTracking.clearTrackedOrigins(confirmed);
+    }
+
+    private static void collectConfirmed(List<PendingBreak> batch, Set<BlockPosition> confirmed) {
+        for (PendingBreak pending : batch) {
             BlockBreakEvent event = pending.event();
             if (!event.isCancelled() && !PaperOreMaterialMapper.isSupportedOre(event.getBlock().getType())) {
                 confirmed.add(pending.position());
             }
         }
-        if (!confirmed.isEmpty()) originTracking.clearTrackedOrigins(confirmed);
     }
 
     private record PendingBreak(BlockBreakEvent event, BlockPosition position) {}

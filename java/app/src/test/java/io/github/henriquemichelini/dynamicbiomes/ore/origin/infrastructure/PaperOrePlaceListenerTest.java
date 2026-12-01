@@ -1,7 +1,6 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
@@ -39,7 +38,7 @@ class PaperOrePlaceListenerTest {
         InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
         PaperOrePlaceListener listener = listener(repository);
 
-        listener.onBlockPlace(eventFor(Material.IRON_ORE));
+        dispatch(listener, eventFor(Material.IRON_ORE));
 
         assertEquals(
             new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED),
@@ -52,7 +51,7 @@ class PaperOrePlaceListenerTest {
         InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
         PaperOrePlaceListener listener = listener(repository);
 
-        listener.onBlockPlace(eventFor(Material.DIAMOND_ORE));
+        dispatch(listener, eventFor(Material.DIAMOND_ORE));
 
         assertEquals(
             new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED),
@@ -65,7 +64,7 @@ class PaperOrePlaceListenerTest {
         InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
         PaperOrePlaceListener listener = listener(repository);
 
-        listener.onBlockPlace(eventFor(Material.STONE));
+        dispatch(listener, eventFor(Material.STONE));
 
         assertTrue(repository.findByPosition(POSITION).isEmpty());
     }
@@ -76,21 +75,40 @@ class PaperOrePlaceListenerTest {
         BlockPlaceEvent event = eventFor(Material.IRON_ORE);
         event.setBuild(false);
 
-        listener(repository).onBlockPlace(event);
+        dispatch(listener(repository), event);
 
         assertTrue(repository.findByPosition(POSITION).isEmpty());
     }
 
     @Test
-    void cancelsOrePlacementWhenItsOriginCannotBePersisted() {
+    void cancelsOrePlacementBeforeChangingTheOriginWhenTheQueueIsFull() {
         InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
         repository.failWrites = true;
         BlockPlaceEvent event = eventFor(Material.IRON_ORE);
 
-        assertThrows(IllegalStateException.class, () -> listener(repository).onBlockPlace(event));
+        dispatch(listener(repository), event);
 
         assertTrue(event.isCancelled());
         assertTrue(repository.findByPosition(POSITION).isEmpty());
+    }
+
+    @Test
+    void cancellationAfterReservationLeavesTheOriginUnset() {
+        InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
+        PaperOrePlaceListener listener = listener(repository);
+        BlockPlaceEvent event = eventFor(Material.IRON_ORE);
+
+        listener.onBlockPlace(event);
+        assertTrue(repository.findByPosition(POSITION).isEmpty());
+        event.setCancelled(true);
+        listener.onBlockPlaceFinished(event);
+
+        assertTrue(repository.findByPosition(POSITION).isEmpty());
+    }
+
+    private static void dispatch(PaperOrePlaceListener listener, BlockPlaceEvent event) {
+        listener.onBlockPlace(event);
+        listener.onBlockPlaceFinished(event);
     }
 
     private static PaperOrePlaceListener listener(OreOriginRepository repository) {
@@ -138,8 +156,11 @@ class PaperOrePlaceListenerTest {
         private boolean failWrites;
 
         @Override
-        public void save(OreOrigin origin) {
-            if (failWrites) throw new IllegalStateException("Origin storage unavailable");
+        public boolean reserveWrite() {
+            return !failWrites;
+        }
+
+        private void save(OreOrigin origin) {
             origins.put(origin.position(), origin);
         }
 
@@ -148,13 +169,17 @@ class PaperOrePlaceListenerTest {
             return Optional.ofNullable(origins.get(position));
         }
 
-        @Override
-        public void removeByPosition(BlockPosition position) {
+        private void removeByPosition(BlockPosition position) {
             origins.remove(position);
         }
 
         @Override
-        public void applyChanges(
+        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
+            positions.forEach(this::removeByPosition);
+        }
+
+        @Override
+        public void finishReservedWrite(
             Collection<BlockPosition> removedPositions,
             Collection<OreOrigin> savedOrigins
         ) {

@@ -1,3 +1,6 @@
+import javax.inject.Inject
+import org.gradle.api.file.ArchiveOperations
+
 plugins {
     java
 }
@@ -6,6 +9,9 @@ group = "io.github.henriquemichelini"
 version = "1.0.0"
 
 val pluginTest by sourceSets.creating
+val bundledSqlite by configurations.creating {
+    isTransitive = false
+}
 
 repositories {
     mavenCentral()
@@ -22,6 +28,8 @@ dependencies {
     compileOnly("org.projectlombok:lombok:1.18.46")
     annotationProcessor("org.projectlombok:lombok:1.18.46")
     implementation("org.yaml:snakeyaml:2.4")
+    implementation(libs.sqlite.jdbc)
+    bundledSqlite(libs.sqlite.jdbc)
 
     testImplementation(libs.archunit.junit5)
     testImplementation(libs.junit.jupiter)
@@ -37,6 +45,15 @@ dependencies {
     add(pluginTest.implementationConfigurationName, "io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
     add(pluginTest.runtimeOnlyConfigurationName, "org.junit.platform:junit-platform-launcher")
 }
+
+tasks.jar {
+    val archives = objects.newInstance<ArchiveServices>().archives
+    from(bundledSqlite.elements.map { files -> files.map { archives.zipTree(it.asFile) } }) {
+        exclude("META-INF/MANIFEST.MF", "META-INF/versions/**", "META-INF/native-image/**")
+    }
+}
+
+abstract class ArchiveServices @Inject constructor(val archives: ArchiveOperations)
 
 java {
     toolchain {
@@ -54,6 +71,7 @@ val pluginTestTask = tasks.register<Test>("pluginTest") {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
 
     dependsOn(tasks.jar)
+    inputs.file(tasks.jar.flatMap { it.archiveFile })
     testClassesDirs = pluginTest.output.classesDirs
     classpath = pluginTest.runtimeClasspath
     systemProperty("dynamicBiomes.pluginJar", tasks.jar.get().archiveFile.get().asFile.absolutePath)

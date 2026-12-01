@@ -350,8 +350,7 @@ class PaperOreBreakListenerTest {
     private static final class RecordingOriginRepository implements OreOriginRepository {
         private OreOrigin origin;
 
-        @Override
-        public void save(OreOrigin origin) {
+        private void save(OreOrigin origin) {
             this.origin = origin;
         }
 
@@ -360,13 +359,17 @@ class PaperOreBreakListenerTest {
             return Optional.ofNullable(origin);
         }
 
-        @Override
-        public void removeByPosition(BlockPosition position) {
+        private void removeByPosition(BlockPosition position) {
             origin = null;
         }
 
         @Override
-        public void applyChanges(
+        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
+            positions.forEach(this::removeByPosition);
+        }
+
+        @Override
+        public void finishReservedWrite(
             Collection<BlockPosition> removedPositions,
             Collection<OreOrigin> savedOrigins
         ) {

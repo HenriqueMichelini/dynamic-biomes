@@ -162,7 +162,7 @@ class OreDropServiceTest {
     void preservesQuantityAndSkipsBiomeResolutionForPlayerPlacedOre() {
         InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
         OreOriginTrackingService originTracking = new OreOriginTrackingService(repository);
-        originTracking.recordPlayerPlacedOre(POSITION);
+        originTracking.reservePlayerPlacement(POSITION).orElseThrow().finish(true);
         OreDropService service = new OreDropService(
             originTracking,
             position -> {
@@ -328,8 +328,7 @@ class OreDropServiceTest {
         implements OreOriginRepository {
         private final Map<BlockPosition, OreOrigin> origins = new HashMap<>();
 
-        @Override
-        public void save(OreOrigin origin) {
+        private void save(OreOrigin origin) {
             origins.put(origin.position(), origin);
         }
 
@@ -338,13 +337,17 @@ class OreDropServiceTest {
             return Optional.ofNullable(origins.get(position));
         }
 
-        @Override
-        public void removeByPosition(BlockPosition position) {
+        private void removeByPosition(BlockPosition position) {
             origins.remove(position);
         }
 
         @Override
-        public void applyChanges(
+        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
+            positions.forEach(this::removeByPosition);
+        }
+
+        @Override
+        public void finishReservedWrite(
             Collection<BlockPosition> removedPositions,
             Collection<OreOrigin> savedOrigins
         ) {

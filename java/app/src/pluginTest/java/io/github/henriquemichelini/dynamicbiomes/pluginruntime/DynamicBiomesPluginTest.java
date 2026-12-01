@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.jar.JarFile;
@@ -30,6 +31,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -101,6 +103,7 @@ class DynamicBiomesPluginTest {
 
         try (JarFile pluginJar = new JarFile(System.getProperty("dynamicBiomes.pluginJar"))) {
             assertNotNull(pluginJar.getEntry("plugin.yml"));
+            assertNotNull(pluginJar.getEntry("config.yml"));
             assertNotNull(pluginJar.getEntry("ore-drops.yml"));
             assertNotNull(pluginJar.getEntry("crop-growth.yml"));
             assertNotNull(pluginJar.getEntry("crop-yields.yml"));
@@ -126,6 +129,7 @@ class DynamicBiomesPluginTest {
 
         Path dataFolder = plugin.getDataFolder().toPath();
 
+        assertTrue(Files.exists(dataFolder.resolve("config.yml")));
         assertTrue(Files.exists(dataFolder.resolve("ore-drops.yml")));
         assertTrue(Files.exists(dataFolder.resolve("crop-growth.yml")));
         assertTrue(Files.exists(dataFolder.resolve("crop-yields.yml")));
@@ -229,13 +233,13 @@ class DynamicBiomesPluginTest {
     @Test
     void destructiveExplosionClearsOnlyTheOriginsInItsFinalBlockList() throws IOException {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
-        server.getPluginManager().enablePlugin(plugin);
         UUID worldId = UUID.fromString("fdab89dd-8aac-4be0-9c26-8752ae6ce85e");
         World world = paperEventProxy(World.class, Map.of("getUID", worldId));
         Block explodedOre = paperEventProxy(Block.class, Map.of(
             "getType", Material.IRON_ORE, "getWorld", world, "getX", 10, "getY", 64, "getZ", -20
         ));
         Path origins = plugin.getDataFolder().toPath().resolve("ore-origins.yml");
+        Files.createDirectories(origins.getParent());
         String originalOrigins = """
             origins:
               - world: %1$s
@@ -250,6 +254,8 @@ class DynamicBiomesPluginTest {
                 type: PLAYER_PLACED
             """.formatted(worldId);
         Files.writeString(origins, originalOrigins);
+        server.getPluginManager().enablePlugin(plugin);
+        assertEquals(2, originDiagnostics().tracked());
         Entity entity = paperEventProxy(Entity.class, Map.of());
         Location location = new Location(world, 10, 64, -20);
         var cancelled = new EntityExplodeEvent(
@@ -261,15 +267,29 @@ class DynamicBiomesPluginTest {
         );
         server.getPluginManager().callEvent(cancelled);
         server.getPluginManager().callEvent(triggerOnly);
-        assertEquals(originalOrigins, Files.readString(origins));
+        assertEquals(2, originDiagnostics().tracked());
 
+        Block shelteredOre = oreBlock(11, () -> Material.IRON_ORE);
+        var blast = new EntityExplodeEvent(
+            entity, location, new ArrayList<>(List.of(explodedOre, shelteredOre)), 0.0f, ExplosionResult.DESTROY_WITH_DECAY
+        );
+        Listener protector = new Listener() {};
+        server.getPluginManager().registerEvent(
+            EntityExplodeEvent.class, protector, EventPriority.HIGHEST,
+            (listener, event) -> ((EntityExplodeEvent) event).blockList().remove(1), plugin
+        );
+        server.getPluginManager().callEvent(blast);
+        HandlerList.unregisterAll(protector);
+        assertEquals(1, originDiagnostics().tracked());
+
+        server.getPluginManager().disablePlugin(plugin);
+        server.getPluginManager().enablePlugin(plugin);
+        assertEquals(1, originDiagnostics().tracked());
         server.getPluginManager().callEvent(new EntityExplodeEvent(
-            entity, location, List.of(explodedOre), 0.0f, ExplosionResult.DESTROY_WITH_DECAY
+            entity, location, List.of(explodedOre), 0.0f, ExplosionResult.DESTROY
         ));
-
-        String persistedOrigins = Files.readString(origins);
-        assertFalse(persistedOrigins.contains("x: 10"));
-        assertTrue(persistedOrigins.contains("x: 11"));
+        assertEquals(1, originDiagnostics().tracked());
+        assertEquals(originalOrigins, Files.readString(origins));
     }
 
     private static <T> T paperEventProxy(Class<T> type, Map<String, Object> returnValues) {
@@ -300,7 +320,7 @@ class DynamicBiomesPluginTest {
     }
 
     @Test
-    void diagnosticsAllowConsoleAndDefaultToOperatorsWithoutLoadingOrigins() throws IOException {
+    void diagnosticsAllowConsoleAndReportTheHydratedOriginCount() throws IOException {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         server.getPluginManager().enablePlugin(plugin);
         Path origins = plugin.getDataFolder().toPath().resolve("ore-origins.yml");
@@ -312,9 +332,10 @@ class DynamicBiomesPluginTest {
         assertTrue(console.nextMessage().matches(
             "Ore-origin write measurement window: [0-9]+\\.[0-9]{3} s since plugin startup"
         ));
-        assertEquals("Ore-origin writes: 0 attempts, 0 succeeded, 0 failed", console.nextMessage());
-        assertEquals("Approximate p95 write duration: no data (no write attempts)", console.nextMessage());
-        assertEquals("Tracked ore origins: not loaded", console.nextMessage());
+        assertEquals("Ore-origin batches: 0 attempts, 0 succeeded, 0 failed", console.nextMessage());
+        assertEquals("Approximate p95 batch write duration: no data (no write attempts)", console.nextMessage());
+        assertEquals("Tracked ore origins: 0", console.nextMessage());
+        assertEquals("Pending ore-origin changes: 0 (0 deferred removals)", console.nextMessage());
         assertEquals("invalid ore origin data", Files.readString(origins));
 
         var permission = plugin.getPluginMeta().getPermissions().stream()
@@ -325,35 +346,32 @@ class DynamicBiomesPluginTest {
     }
 
     @Test
-    void diagnosticsKeepObservationsAcrossReloadAndResetOnPluginRestart() {
+    void diagnosticsKeepObservationsAcrossReloadAndRestartRestoresOrigins() throws InterruptedException {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         server.getPluginManager().enablePlugin(plugin);
         callOrePlacement(10);
-        assertDiagnosticsWithWrites(1);
+        assertEquals(new OriginDiagnostics(1, 1, 0), drainedOriginDiagnostics());
 
         assertEquals(
             "DynamicBiomes configuration reloaded.",
             server.executeConsole("db", "reload").getSender().nextMessage()
         );
-        assertDiagnosticsWithWrites(1);
+        assertEquals(new OriginDiagnostics(1, 1, 0), originDiagnostics());
         callOrePlacement(11);
-        assertDiagnosticsWithWrites(2);
+        assertEquals(2, originDiagnostics().tracked());
 
         server.getPluginManager().disablePlugin(plugin);
         server.getPluginManager().enablePlugin(plugin);
-        var console = server.executeConsole("db", "diagnostics").getSender();
-        assertTrue(console.nextMessage().startsWith("Ore-origin write measurement window:"));
-        assertEquals("Ore-origin writes: 0 attempts, 0 succeeded, 0 failed", console.nextMessage());
-        assertEquals("Approximate p95 write duration: no data (no write attempts)", console.nextMessage());
-        assertEquals("Tracked ore origins: not loaded", console.nextMessage());
+        assertEquals(new OriginDiagnostics(0, 2, 0), originDiagnostics());
     }
 
     @Test
-    void breaksOnBothSidesOfReloadShareOneNextTickWrite() throws IOException {
+    void breaksOnBothSidesOfReloadShareOneNextTickChange() throws InterruptedException {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         server.getPluginManager().enablePlugin(plugin);
         callOrePlacement(10);
         callOrePlacement(11);
+        int beforeBreaks = drainedOriginDiagnostics().successes();
 
         callOreBreak(10);
         assertEquals(
@@ -361,15 +379,105 @@ class DynamicBiomesPluginTest {
             server.executeConsole("db", "reload").getSender().nextMessage()
         );
         callOreBreak(11);
-        assertOriginDiagnostics(2, 2);
+        assertEquals(new OriginDiagnostics(beforeBreaks, 2, 0), originDiagnostics());
 
         server.getScheduler().performOneTick();
 
-        assertOriginDiagnostics(3, 0);
+        assertEquals(new OriginDiagnostics(beforeBreaks + 1, 0, 0), drainedOriginDiagnostics());
         server.getPluginManager().disablePlugin(plugin);
         server.getPluginManager().enablePlugin(plugin);
+        assertEquals(new OriginDiagnostics(0, 0, 0), originDiagnostics());
+    }
+
+    @Test
+    void shutdownCollectsAnAcceptedBreakBeforeItsScheduledCleanup() {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        callOrePlacement(10);
+        callOreBreak(10);
+        assertEquals(1, originDiagnostics().tracked());
+
+        server.getPluginManager().disablePlugin(plugin);
+        server.getPluginManager().enablePlugin(plugin);
+
+        assertEquals(new OriginDiagnostics(0, 0, 0), originDiagnostics());
+    }
+
+    @Test
+    void malformedLegacyOriginsDisableThePluginBeforeListenerRegistration() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        MessageRecordingHandler handler = new MessageRecordingHandler();
+        plugin.getLogger().addHandler(handler);
         Path origins = plugin.getDataFolder().toPath().resolve("ore-origins.yml");
-        assertEquals("origins: []", Files.readString(origins).strip());
+        Files.createDirectories(origins.getParent());
+        Files.writeString(origins, "invalid ore origin data");
+
+        server.getPluginManager().enablePlugin(plugin);
+
+        assertFalse(plugin.isEnabled());
+        assertTrue(HandlerList.getRegisteredListeners(plugin).isEmpty());
+        assertTrue(handler.messages.contains("Could not start DynamicBiomes runtime."));
+    }
+
+    @Test
+    void oreWriterReadsExistingConfigAtStartupAndKeepsItsCapacityOnReload() throws Exception {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path config = plugin.getDataFolder().toPath().resolve("config.yml");
+        Files.createDirectories(config.getParent());
+        String configured = "ore-origin-writer:\n  queue-capacity: 1\n";
+        Files.writeString(config, configured);
+        server.getPluginManager().enablePlugin(plugin);
+        assertTrue(plugin.isEnabled());
+        assertEquals(configured, Files.readString(config));
+
+        assertTrue(placeNestedOre(plugin, 10).isCancelled());
+        assertEquals(1, drainedOriginDiagnostics().tracked());
+
+        Files.writeString(config, "ore-origin-writer:\n  queue-capacity: 2\n");
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        assertTrue(placeNestedOre(plugin, 20).isCancelled());
+        assertEquals(2, drainedOriginDiagnostics().tracked());
+
+        server.getPluginManager().disablePlugin(plugin);
+        server.getPluginManager().enablePlugin(plugin);
+        assertFalse(placeNestedOre(plugin, 30).isCancelled());
+        assertEquals(4, drainedOriginDiagnostics().tracked());
+    }
+
+    @Test
+    void invalidWriterConfigDisablesThePluginBeforeListenerRegistration() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path config = plugin.getDataFolder().toPath().resolve("config.yml");
+        Files.createDirectories(config.getParent());
+        Files.writeString(config, "ore-origin-writer:\n  batch-size: 0\n");
+
+        server.getPluginManager().enablePlugin(plugin);
+
+        assertFalse(plugin.isEnabled());
+        assertTrue(HandlerList.getRegisteredListeners(plugin).isEmpty());
+        assertFalse(Files.exists(config.resolveSibling("ore-origins.sqlite")));
+    }
+
+    private BlockPlaceEvent placeNestedOre(Plugin plugin, int x) {
+        var original = orePlacement(x);
+        var nested = orePlacement(x + 1);
+        Listener trigger = new Listener() {};
+        server.getPluginManager().registerEvent(
+            BlockPlaceEvent.class, trigger, EventPriority.HIGHEST,
+            (listener, event) -> {
+                if (event == original) server.getPluginManager().callEvent(nested);
+            }, plugin
+        );
+        try {
+            server.getPluginManager().callEvent(original);
+            assertFalse(original.isCancelled());
+            return nested;
+        } finally {
+            HandlerList.unregisterAll(trigger);
+        }
     }
 
     private void callOreBreak(int x) {
@@ -380,9 +488,13 @@ class DynamicBiomesPluginTest {
     }
 
     private void callOrePlacement(int x) {
-        server.getPluginManager().callEvent(new BlockPlaceEvent(
+        server.getPluginManager().callEvent(orePlacement(x));
+    }
+
+    private static BlockPlaceEvent orePlacement(int x) {
+        return new BlockPlaceEvent(
             oreBlock(x, () -> Material.IRON_ORE), null, null, null, null, true, EquipmentSlot.HAND
-        ));
+        );
     }
 
     private static Block oreBlock(int x, Supplier<Material> material) {
@@ -393,22 +505,30 @@ class DynamicBiomesPluginTest {
         ));
     }
 
-    private void assertDiagnosticsWithWrites(int count) {
-        assertOriginDiagnostics(count, count);
+    private OriginDiagnostics drainedOriginDiagnostics() throws InterruptedException {
+        long start = System.nanoTime();
+        OriginDiagnostics diagnostics = originDiagnostics();
+        while (diagnostics.pending() != 0) {
+            assertTrue(System.nanoTime() - start < TimeUnit.SECONDS.toNanos(5), "Writer did not drain");
+            Thread.sleep(5);
+            diagnostics = originDiagnostics();
+        }
+        return diagnostics;
     }
 
-    private void assertOriginDiagnostics(int count, int trackedOrigins) {
+    private OriginDiagnostics originDiagnostics() {
         var console = server.executeConsole("db", "diagnostics").getSender();
         assertTrue(console.nextMessage().startsWith("Ore-origin write measurement window:"));
-        assertEquals(
-            "Ore-origin writes: %d attempts, %d succeeded, 0 failed".formatted(count, count),
-            console.nextMessage()
-        );
-        assertTrue(console.nextMessage().matches(
-            "Approximate p95 write duration: <= [0-9]+\\.[0-9]{3} ms"
-        ));
-        assertEquals("Tracked ore origins: " + trackedOrigins, console.nextMessage());
+        String batches = console.nextMessage();
+        assertTrue(batches.matches("Ore-origin batches: [0-9]+ attempts, [0-9]+ succeeded, 0 failed"), batches);
+        int successes = Integer.parseInt(batches.split(" ")[4]);
+        assertTrue(console.nextMessage().startsWith("Approximate p95 batch write duration:"));
+        int tracked = Integer.parseInt(console.nextMessage().substring("Tracked ore origins: ".length()));
+        String pending = console.nextMessage().substring("Pending ore-origin changes: ".length());
+        return new OriginDiagnostics(successes, tracked, Integer.parseInt(pending.split(" ")[0]));
     }
+
+    private record OriginDiagnostics(int successes, int tracked, int pending) {}
 
     @Test
     void reloadAppliesNewScheduleWithoutResettingTheCurrentSeason() throws IOException {

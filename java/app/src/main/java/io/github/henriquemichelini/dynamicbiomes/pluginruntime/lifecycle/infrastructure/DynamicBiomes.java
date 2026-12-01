@@ -34,11 +34,12 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure.PaperO
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure.YamlOreDropPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.presentation.OreInspectDiagnostic;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.BufferedOreOriginRepository;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.OreOriginWriterSettings;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOreBreakCleanup;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOreMovementListener;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOrePlaceListener;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOreRemovalListener;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.YamlOreOriginRepository;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.presentation.OreOriginDiagnosticsCommandExecutor;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.application.CachedCurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.application.SeasonAdvancementService;
@@ -71,6 +72,7 @@ import org.bukkit.scheduler.BukkitTask;
 public final class DynamicBiomes extends JavaPlugin {
 
     private static final List<String> CONFIGURATION_FILES = List.of(
+        "config.yml",
         "ore-drops.yml",
         "crop-growth.yml",
         "crop-profiles.yml",
@@ -83,7 +85,7 @@ public final class DynamicBiomes extends JavaPlugin {
     );
 
     private SeasonStateRepository seasonStateRepository;
-    private YamlOreOriginRepository oreOriginRepository;
+    private BufferedOreOriginRepository oreOriginRepository;
     private OreOriginTrackingService originTracking;
     private PaperOreBreakCleanup oreBreakCleanup;
     private CachedCurrentSeasonQuery currentSeasonQuery;
@@ -93,13 +95,29 @@ public final class DynamicBiomes extends JavaPlugin {
     @Override
     public void onEnable() {
         Path dataPath = getDataFolder().toPath();
+        try {
+            startRuntime(dataPath);
+            getLogger().info("Dynamic Biomes enabled.");
+        } catch (RuntimeException failure) {
+            getLogger().log(Level.SEVERE, "Could not start DynamicBiomes runtime.", failure);
+            getServer().getPluginManager().disablePlugin(this);
+        }
+    }
+
+    private void startRuntime(Path dataPath) {
+        if (oreOriginRepository != null && oreOriginRepository.diagnostics().workerAlive()) {
+            throw new IllegalStateException("The previous ore origin writer is still stopping");
+        }
         for (String file : CONFIGURATION_FILES) {
             if (Files.notExists(dataPath.resolve(file))) {
                 saveResource(file, false);
             }
         }
+        OreOriginWriterSettings writerSettings = OreOriginWriterSettings.load(dataPath.resolve("config.yml"));
         seasonStateRepository = new YamlSeasonStateRepository(dataPath.resolve("season-state.yml"));
-        oreOriginRepository = new YamlOreOriginRepository(dataPath.resolve("ore-origins.yml"));
+        oreOriginRepository = new BufferedOreOriginRepository(
+            dataPath.resolve("ore-origins.sqlite"), dataPath.resolve("ore-origins.yml"), writerSettings
+        );
         originTracking = new OreOriginTrackingService(oreOriginRepository);
         oreBreakCleanup = new PaperOreBreakCleanup(
             originTracking,
@@ -107,7 +125,6 @@ public final class DynamicBiomes extends JavaPlugin {
             (task, delay) -> getServer().getScheduler().runTaskLater(this, task, delay)
         );
         install(buildRuntime(dataPath));
-        getLogger().info("Dynamic Biomes enabled.");
     }
 
     private boolean reloadConfiguration() {
@@ -306,6 +323,23 @@ public final class DynamicBiomes extends JavaPlugin {
     @Override
     public void onDisable() {
         unregisterRuntime();
+        if (oreOriginRepository != null) {
+            try {
+                if (oreBreakCleanup != null) oreBreakCleanup.flushConfirmedBreaks();
+            } finally {
+                var result = oreOriginRepository.stop();
+                if (result.pendingChanges() > 0 || result.workerAlive()) {
+                    getLogger().severe(
+                        "Ore origin shutdown left %d pending change groups (%d deferred removals). %s"
+                            .formatted(result.pendingChanges(), result.deferredRemovals(),
+                                result.latestFailure().orElse("SQLite writer reached the shutdown deadline."))
+                    );
+                }
+                if (!result.workerAlive()) oreOriginRepository = null;
+            }
+        }
+        oreBreakCleanup = null;
+        originTracking = null;
         currentSeasonQuery = null;
         getLogger().info("Dynamic Biomes disabled.");
     }

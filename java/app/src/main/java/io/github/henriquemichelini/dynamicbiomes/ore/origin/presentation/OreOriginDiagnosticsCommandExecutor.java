@@ -1,6 +1,6 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.origin.presentation;
 
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.YamlOreOriginRepository.Diagnostics;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.BufferedOreOriginRepository.Diagnostics;
 import java.util.Locale;
 import java.util.function.Supplier;
 import org.bukkit.command.Command;
@@ -24,7 +24,7 @@ public final class OreOriginDiagnosticsCommandExecutor implements CommandExecuto
         ));
         sender.sendMessage(String.format(
             Locale.ROOT,
-            "Ore-origin writes: %d attempts, %d succeeded, %d failed",
+            "Ore-origin batches: %d attempts, %d succeeded, %d failed",
             snapshot.writeAttempts(),
             snapshot.writeSuccesses(),
             snapshot.writeFailures()
@@ -34,10 +34,12 @@ public final class OreOriginDiagnosticsCommandExecutor implements CommandExecuto
                 Locale.ROOT, "<= %.3f ms", Math.ceil(duration.toNanos() / 1_000.0) / 1_000.0
             ))
             .orElse("no data (no write attempts)");
-        sender.sendMessage("Approximate p95 write duration: " + p95);
-        sender.sendMessage("Tracked ore origins: " + (snapshot.trackedOrigins().isPresent()
-            ? Integer.toString(snapshot.trackedOrigins().getAsInt())
-            : "not loaded"));
+        sender.sendMessage("Approximate p95 batch write duration: " + p95);
+        sender.sendMessage("Tracked ore origins: " + snapshot.trackedOrigins());
+        sender.sendMessage("Pending ore-origin changes: %d (%d deferred removals)"
+            .formatted(snapshot.pendingChanges(), snapshot.deferredRemovals()));
+        if (!snapshot.workerAlive()) sender.sendMessage("Ore-origin writer is stopped.");
+        snapshot.latestFailure().ifPresent(failure -> sender.sendMessage("Latest ore-origin failure: " + failure));
         return true;
     }
 }

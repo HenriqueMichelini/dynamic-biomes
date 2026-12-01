@@ -1,0 +1,163 @@
+package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
+import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
+import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.sqlite.SQLiteDataSource;
+
+class BufferedOreOriginRepositoryTest {
+    private static final OreOriginWriterSettings ONE_SLOT = new OreOriginWriterSettings(1, 128, 100, 5000);
+
+    @TempDir
+    Path directory;
+
+    private final WorldReference world = new WorldReference(UUID.randomUUID());
+
+    @Test
+    void retriesTheFailedHeadBeforeDeferredCleanupAndReplacement() throws Exception {
+        Path database = directory.resolve("ore-origins.sqlite");
+        Path legacy = directory.resolve("ore-origins.yml");
+        var repository = new BufferedOreOriginRepository(database, legacy, ONE_SLOT);
+        var tracking = new OreOriginTrackingService(repository);
+        var position = new BlockPosition(world, 1, 64, 0);
+        var otherPosition = new BlockPosition(world, 2, 64, 0);
+
+        try {
+            SQLiteDataSource source = new SQLiteDataSource();
+            source.setUrl("jdbc:sqlite:" + database);
+            try (var lock = source.getConnection(); var statement = lock.createStatement()) {
+                statement.execute("BEGIN IMMEDIATE");
+                tracking.reservePlayerPlacement(position).orElseThrow().finish(true);
+                assertFalse(tracking.isEligibleForBiomeMultiplier(position));
+                assertTrue(tracking.isEligibleForBiomeMultiplier(otherPosition));
+                assertTrue(tracking.reservePlayerPlacement(otherPosition).isEmpty());
+
+                await(() -> repository.diagnostics().writeFailures() > 0);
+                tracking.clearTrackedOrigins(Set.of(position));
+                assertTrue(tracking.isEligibleForBiomeMultiplier(position));
+                assertTrue(tracking.reservePlayerPlacement(position).isEmpty());
+                assertEquals(1, repository.diagnostics().deferredRemovals());
+                statement.execute("ROLLBACK");
+            }
+
+            await(() -> repository.diagnostics().pendingChanges() == 0);
+            try (var disk = new SqliteOreOriginRepository(database, legacy)) {
+                assertEquals(Set.of(), disk.load());
+            }
+            tracking.reservePlayerPlacement(position).orElseThrow().finish(true);
+            await(() -> repository.diagnostics().pendingChanges() == 0);
+            long committedBatches = repository.diagnostics().writeSuccesses();
+            tracking.reservePlayerPlacement(position).orElseThrow().finish(true);
+            assertEquals(0, repository.diagnostics().pendingChanges());
+            assertEquals(committedBatches, repository.diagnostics().writeSuccesses());
+        } finally {
+            assertEquals(0, repository.stop().pendingChanges());
+        }
+
+        try (var disk = new SqliteOreOriginRepository(database, legacy)) {
+            assertEquals(Set.of(position), disk.load());
+        }
+    }
+
+    @Test
+    void reportsPendingChangesWhenShutdownCannotDrain() throws Exception {
+        Path database = directory.resolve("ore-origins.sqlite");
+        Path legacy = directory.resolve("ore-origins.yml");
+        var repository = new BufferedOreOriginRepository(database, legacy, new OreOriginWriterSettings(1, 128, 100, 100));
+        var tracking = new OreOriginTrackingService(repository);
+        SQLiteDataSource source = new SQLiteDataSource();
+        source.setUrl("jdbc:sqlite:" + database);
+
+        try (var lock = source.getConnection(); var statement = lock.createStatement()) {
+            statement.execute("BEGIN IMMEDIATE");
+            tracking.reservePlayerPlacement(new BlockPosition(world, 1, 64, 0)).orElseThrow().finish(true);
+            await(() -> repository.diagnostics().writeFailures() > 0);
+
+            var result = repository.stop();
+
+            assertEquals(1, result.pendingChanges());
+            assertTrue(result.latestFailure().isPresent());
+            await(() -> !repository.diagnostics().workerAlive());
+        } finally {
+            repository.stop();
+        }
+    }
+
+    @Test
+    void queuesAcceptedCleanupAheadOfAnAlreadyReservedReplacement() throws Exception {
+        Path database = directory.resolve("ore-origins.sqlite");
+        Path legacy = directory.resolve("ore-origins.yml");
+        var repository = new BufferedOreOriginRepository(database, legacy, ONE_SLOT);
+        var tracking = new OreOriginTrackingService(repository);
+        var original = new BlockPosition(world, 1, 64, 0);
+        var replacement = new BlockPosition(world, 2, 64, 0);
+
+        try {
+            tracking.reservePlayerPlacement(original).orElseThrow().finish(true);
+            await(() -> repository.diagnostics().pendingChanges() == 0);
+            tracking.reservePlayerPlacement(replacement).orElseThrow().finish(true);
+            await(() -> repository.diagnostics().pendingChanges() == 0);
+            var reservation = tracking.reserveMovements(Map.of(original, replacement)).orElseThrow();
+            tracking.clearTrackedOrigins(Set.of(replacement));
+            assertEquals(1, repository.diagnostics().deferredRemovals());
+            reservation.finish(true);
+        } finally {
+            assertEquals(0, repository.stop().pendingChanges());
+        }
+
+        try (var disk = new SqliteOreOriginRepository(database, legacy)) {
+            assertEquals(Set.of(replacement), disk.load());
+        }
+    }
+
+    @Test
+    void shutdownWakesTheRetryAndDrainsUsingTheConfiguredBatchSize() throws Exception {
+        Path database = directory.resolve("ore-origins.sqlite");
+        Path legacy = directory.resolve("ore-origins.yml");
+        var settings = new OreOriginWriterSettings(8, 2, 30000, 3000);
+        var repository = new BufferedOreOriginRepository(database, legacy, settings);
+        var tracking = new OreOriginTrackingService(repository);
+        SQLiteDataSource source = new SQLiteDataSource();
+        source.setUrl("jdbc:sqlite:" + database);
+
+        try {
+            try (var lock = source.getConnection(); var statement = lock.createStatement()) {
+                statement.execute("BEGIN IMMEDIATE");
+                tracking.reservePlayerPlacement(new BlockPosition(world, 0, 64, 0)).orElseThrow().finish(true);
+                await(() -> repository.diagnostics().writeFailures() > 0);
+                for (int x = 1; x <= 4; x++) {
+                    tracking.reservePlayerPlacement(new BlockPosition(world, x, 64, 0)).orElseThrow().finish(true);
+                }
+                assertEquals(1, repository.diagnostics().writeFailures());
+                statement.execute("ROLLBACK");
+            }
+
+            var result = repository.stop();
+
+            assertEquals(0, result.pendingChanges());
+            assertEquals(3, result.writeSuccesses());
+        } finally {
+            repository.stop();
+        }
+    }
+
+    private static void await(BooleanSupplier condition) throws InterruptedException {
+        long started = System.nanoTime();
+        while (!condition.getAsBoolean()) {
+            assertTrue(System.nanoTime() - started < TimeUnit.SECONDS.toNanos(5), "Writer did not catch up");
+            Thread.sleep(5);
+        }
+    }
+}

@@ -29,7 +29,7 @@ Use `/dynamicbiomes` or its shorter alias `/db`.
 | `/db season` | Shows the current season. Works from the console. |
 | `/db biome` | Shows configured biome temperature, humidity, and soil fertility, along with available regional sky observation at the player's position. |
 | `/db inspect` | Shows the targeted crop's growth and yield factors or ore's drop policy and recorded origin. |
-| `/db diagnostics` | Shows ore-origin write counts, failures, approximate p95 duration, and the in-memory origin count when loaded. Works from the console. Requires `dynamicbiomes.admin.diagnostics`. |
+| `/db diagnostics` | Shows tracked origins, pending changes, deferred removals, SQLite batch counts, and the latest write failure. Works from the console. Requires `dynamicbiomes.admin.diagnostics`. |
 | `/db season set minecraft:winter` | Sets and persists a configured season. Requires `dynamicbiomes.admin.season`. |
 | `/db reload` | Applies edited configuration. Requires `dynamicbiomes.admin.reload`. A failed reload keeps the current configuration active. |
 
@@ -37,19 +37,18 @@ Administrative permissions default to server operators. Biome and inspect
 commands require a player. Inspect also requires looking at a supported block.
 
 Diagnostics cover the time since plugin startup. The approximate p95 is an
-upper bound from a fixed histogram of synchronous YAML rewrites, including
-failed attempts. It shows no data until the first write attempt. Reading
-diagnostics uses the repository's in-memory state and leaves unloaded origins
-unloaded. Metrics survive `/db reload` and reset on a full plugin restart.
+upper bound from a fixed histogram of SQLite batch write attempts, including
+failures. Metrics survive `/db reload` and reset on a full plugin restart.
 
 ## Configuration
 
 DynamicBiomes copies missing defaults to `plugins/dynamic-biomes/` on startup. Existing
-files keep their settings. Edit the feature's YAML and run `/db reload`.
+files keep their settings. Edit the gameplay feature's YAML and run `/db reload`.
 Unrecognized settings in `crop-growth.yml` or `crop-yields.yml` fail validation.
 
 | File | Settings |
 | --- | --- |
+| `config.yml` | Ore-origin write queue, batch size, retry delay, and shutdown timeout. Applies at plugin startup. |
 | `biome-profiles.yml` | Temperature, humidity, and soil fertility for all 54 Minecraft 1.21.4 Overworld biomes, including oceans and caves. Forest has 0.50 for all three values. |
 | `season-cycle.yml` | Ordered calendar and optional automatic season advancement. Advancement is disabled by default. |
 | `season-profiles.yml` | Climate adjustments for each season in the calendar. |
@@ -58,6 +57,12 @@ Unrecognized settings in `crop-growth.yml` or `crop-yields.yml` fail validation.
 | `crop-growth.yml`, `crop-yields.yml` | Crop-wide tuning and optional season factors. Existing rules for a specific biome and crop take precedence. |
 | `tree-growth.yml` | Chances of eligible tree generation by biome and season. The bundled forest rule leaves spring at its vanilla rate. |
 | `animal-breeding.yml` | Optional chances for player-fed cows, sheep, pigs, and chickens by season. The bundled file leaves breeding vanilla. |
+
+The `ore-origin-writer` section of `config.yml` accepts positive integers for
+`queue-capacity` (4,096 slots), `batch-size` (128 changes), `retry-delay-ms`
+(100 ms), and `shutdown-timeout-ms` (5,000 ms). Omitted settings use these
+defaults. Restart the plugin to apply edits. `/db reload` keeps the existing
+writer and its pending changes.
 
 To adopt the expanded profiles on an existing server, back up `biome-profiles.yml`.
 Merge the desired entries and run `/db reload`, or move the file aside and restart
@@ -80,8 +85,16 @@ already computed with Fortune.
 
 A successful reload preserves the current season and restarts the configured
 advancement countdown. To remove the current season from the calendar, select a
-season that will remain in it before reloading. The plugin manages its persisted
-season and ore origins in `season-state.yml` and `ore-origins.yml`.
+season that will remain in it before reloading. The plugin persists seasons in
+`season-state.yml` and player-placed ore origins in `ore-origins.sqlite`. The
+first SQLite startup imports player-placed entries from `ore-origins.yml` and
+preserves the original YAML for recovery.
+
+Ore placements and pistons moving ore can be cancelled while the write queue is
+full. Accepted breaks and explosions retain their cleanup for retry. A normal
+shutdown gives the writer the configured timeout to drain and logs pending
+changes if the deadline expires. A hard crash can lose uncommitted origin
+changes.
 
 Paper 1.21.4 can report dispenser bone meal as natural tree growth. A crop
 growth event can also look the same when bone meal advances just one stage.

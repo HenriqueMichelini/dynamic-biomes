@@ -336,8 +336,7 @@ class OreInspectDiagnosticTest {
         private final List<OreOrigin> savedOrigins = new ArrayList<>();
         private final List<BlockPosition> removedPositions = new ArrayList<>();
 
-        @Override
-        public void save(OreOrigin origin) {
+        private void save(OreOrigin origin) {
             savedOrigins.add(origin);
             origins.put(origin.position(), origin);
         }
@@ -347,14 +346,18 @@ class OreInspectDiagnosticTest {
             return Optional.ofNullable(origins.get(position));
         }
 
-        @Override
-        public void removeByPosition(BlockPosition position) {
+        private void removeByPosition(BlockPosition position) {
             removedPositions.add(position);
             origins.remove(position);
         }
 
         @Override
-        public void applyChanges(
+        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
+            positions.forEach(this::removeByPosition);
+        }
+
+        @Override
+        public void finishReservedWrite(
             Collection<BlockPosition> removedPositions,
             Collection<OreOrigin> savedOrigins
         ) {

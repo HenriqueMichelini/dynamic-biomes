@@ -79,6 +79,7 @@ Operational reminders not restated in `ARCHITECTURE.md`:
 - Do not add `ModuleComposer` or runtime wiring unless the task explicitly requires it.
 - Listener registration is not added unless the task explicitly requires runtime wiring.
 - Runtime ore drop modification must not be shipped unless anti-exploit origin tracking is present in the runtime path.
+- Keep the live ore-origin set on the Paper thread. SQLite reads during startup and all SQLite writes belong to the ore-origin worker.
 - Do not implement the Minecraft Fortune algorithm unless a task explicitly asks for it. Current drop quantity logic treats vanilla/Fortune quantity as already computed.
 - Lombok compile-time annotations are allowed in domain for boilerplate reduction and invariant enforcement; runtime framework annotations are forbidden there. See `ARCHITECTURE.md` Section 5.1.
 
@@ -104,6 +105,7 @@ See `ARCHITECTURE.md` Section 11 for persistence and configuration architecture.
 Resource ownership:
 
 ```text
+config.yml (ore-origin-writer) -> ore/origin
 ore-drops.yml        -> ore/drops
 crop-growth.yml      -> crops/growth
 crop-yields.yml      -> crops/yield
@@ -119,6 +121,10 @@ The bundled biome profiles cover Minecraft 1.21.4's 54 Overworld-tagged biomes.
 Their IDs and environmental values are checked in `YamlBiomeProfileProviderTest`.
 `YamlOreDropPolicyProviderTest` checks that the bundled ore rules cover the same
 IDs, preserve the original forest ranges, and use neutral ranges elsewhere.
+
+`ore/origin` owns runtime state in `ore-origins.sqlite`. The legacy
+`ore-origins.yml` is a one-time migration source retained for recovery. See
+`ARCHITECTURE.md` Section 18.3 for event admission, cleanup, and shutdown.
 
 Additional rules:
 
@@ -184,7 +190,7 @@ JAR/resource check:
 
 ```bash
 cd java && ./gradlew build --no-daemon
-jar tf app/build/libs/*.jar | sort | grep -E "plugin.yml|ore-drops.yml|crop-(growth|yields|profiles).yml|biome-profiles.yml|season-(profiles|cycle).yml|tree-growth.yml|animal-breeding.yml|DynamicBiomes"
+jar tf app/build/libs/*.jar | sort | grep -E "plugin.yml|config.yml|ore-drops.yml|crop-(growth|yields|profiles).yml|biome-profiles.yml|season-(profiles|cycle).yml|tree-growth.yml|animal-breeding.yml|DynamicBiomes"
 ```
 
 ## Agent Task Format

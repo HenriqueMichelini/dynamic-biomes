@@ -1,0 +1,7 @@
+# Ore-origin writer settings apply on plugin startup.
+# Restart the plugin to apply edits. Use positive whole numbers.
+ore-origin-writer:
+  queue-capacity: 4096
+  batch-size: 128
+  retry-delay-ms: 100
+  shutdown-timeout-ms: 5000
