@@ -160,7 +160,8 @@ public final class DynamicBiomes extends JavaPlugin {
         BiomeProfileProvider biomeProfileProvider = new YamlBiomeProfileProvider(
             dataPath.resolve("biome-profiles.yml")
         ).load(biome -> {
-            if (biomeRegistry != null && biomeRegistry.get(NamespacedKey.fromString(biome.value())) == null) {
+            NamespacedKey key = NamespacedKey.fromString(biome.value());
+            if (biomeRegistry != null && (key == null || biomeRegistry.get(key) == null)) {
                 warnings.add("biome-profiles.yml defines " + biome.value()
                     + ", which is absent from the server biome registry.");
             }
