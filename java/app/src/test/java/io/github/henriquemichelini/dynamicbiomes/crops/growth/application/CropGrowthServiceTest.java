@@ -22,9 +22,15 @@ import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthD
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthSeasonalFactor;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropEnvironmentalStateComposer;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceQuery;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceService;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceCalculator;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceProfile;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceResult;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.NormalizedEnvironmentalValue;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.UnsupportedCropPerformanceProfileException;
@@ -33,7 +39,7 @@ import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.OptionalDouble;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.BiFunction;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class CropGrowthServiceTest {
@@ -225,7 +231,8 @@ class CropGrowthServiceTest {
             CropGrowthDecision.CANCEL_GROWTH,
             service.decideNaturalGrowth(POSITION, CropKind.WHEAT)
         );
-        assertEquals(POSITION, performanceQuery.requestedPosition);
+        assertEquals(FOREST_CONTEXT.profile(), performanceQuery.requestedBiome);
+        assertEquals(SPRING, performanceQuery.requestedSeason);
         assertEquals(CropKind.WHEAT, performanceQuery.requestedCropKind);
     }
 
@@ -234,11 +241,44 @@ class CropGrowthServiceTest {
         CropGrowthService service = serviceWith(
             policy(1.0, () -> { throw new AssertionError("Neither gate needs a roll"); }),
             SPRING,
-            (position, cropKind) -> new CropPerformanceResult(OptionalDouble.empty(), 0.0, 1.0, 1.0)
+            (biome, season, cropKind) -> new CropPerformanceResult(OptionalDouble.empty(), 0.0, 1.0, 1.0)
         );
 
         assertEquals(CropGrowthDecision.CANCEL_GROWTH, service.decideNaturalGrowth(POSITION, CropKind.WHEAT));
         assertEquals(0, service.naturalGrowthStages(POSITION, CropKind.WHEAT, 2));
+    }
+
+    @Test
+    void configuredCropPerformanceAdvancesAtMostOneStageAndUsesOneEnvironmentalRead() {
+        AtomicInteger biomeReads = new AtomicInteger();
+        BiomeResolver resolver = position -> {
+            biomeReads.incrementAndGet();
+            return FOREST_CONTEXT;
+        };
+        RecordingCurrentSeasonQuery seasons = new RecordingCurrentSeasonQuery(SPRING);
+        NormalizedEnvironmentalValue neutral = new NormalizedEnvironmentalValue(0.5);
+        CropPerformanceService performanceService = new CropPerformanceService(
+            season -> new SeasonProfile(
+                season,
+                new SeasonClimateAdjustment(new SeasonalAdjustment(0.0), new SeasonalAdjustment(0.0))
+            ),
+            new CropEnvironmentalStateComposer(),
+            kind -> new CropPerformanceProfile(
+                kind, neutral, neutral, new NormalizedEnvironmentalValue(0.4),
+                new NormalizedEnvironmentalValue(0.8), neutral, new NormalizedEnvironmentalValue(0.7)
+            ),
+            new CropPerformanceCalculator()
+        );
+        CropGrowthService service = new CropGrowthService(
+            resolver,
+            (biomeId, crop) -> policy(1.0, () -> { throw new AssertionError("Perfect match needs no roll"); }),
+            seasons,
+            performanceService::performanceFor
+        );
+
+        assertEquals(1, service.naturalGrowthStages(POSITION, CropKind.WHEAT, 7));
+        assertEquals(1, biomeReads.get());
+        assertEquals(1, seasons.queryCount);
     }
 
     @Test
@@ -410,7 +450,7 @@ class CropGrowthServiceTest {
     private static CropGrowthService serviceWith(
         CropGrowthPolicy policy,
         SeasonId currentSeason,
-        BiFunction<BlockPosition, CropKind, CropPerformanceResult> cropPerformanceQuery
+        CropPerformanceQuery cropPerformanceQuery
     ) {
         return new CropGrowthService(
             position -> FOREST_CONTEXT,
@@ -420,13 +460,17 @@ class CropGrowthServiceTest {
         );
     }
 
-    private static BiFunction<BlockPosition, CropKind, CropPerformanceResult> neutralPerformanceQuery() {
-        return (position, cropKind) -> performanceResult(1.0);
+    private static CropPerformanceQuery neutralPerformanceQuery() {
+        return (biome, season, cropKind) -> performanceResult(1.0);
     }
 
-    private static BiFunction<BlockPosition, CropKind, CropPerformanceResult> missingPerformanceProfileQuery() {
+    private static CropPerformanceQuery missingPerformanceProfileQuery() {
         CropPerformanceService service = new CropPerformanceService(
-            position -> neutralEnvironmentalState(),
+            season -> new SeasonProfile(
+                season,
+                new SeasonClimateAdjustment(new SeasonalAdjustment(0.0), new SeasonalAdjustment(0.0))
+            ),
+            (biome, climate) -> neutralEnvironmentalState(),
             cropKind -> {
                 throw new UnsupportedCropPerformanceProfileException(
                     "Missing crop performance profile for crop: " +
@@ -533,10 +577,11 @@ class CropGrowthServiceTest {
     }
 
     private static final class RecordingPerformanceQuery
-        implements BiFunction<BlockPosition, CropKind, CropPerformanceResult> {
+        implements CropPerformanceQuery {
 
         private final double growthChanceFactor;
-        private BlockPosition requestedPosition;
+        private BiomeProfile requestedBiome;
+        private SeasonId requestedSeason;
         private CropKind requestedCropKind;
         private int queryCount;
 
@@ -545,11 +590,9 @@ class CropGrowthServiceTest {
         }
 
         @Override
-        public CropPerformanceResult apply(
-            BlockPosition position,
-            CropKind cropKind
-        ) {
-            requestedPosition = position;
+        public CropPerformanceResult performanceFor(BiomeProfile biome, SeasonId season, CropKind cropKind) {
+            requestedBiome = biome;
+            requestedSeason = season;
             requestedCropKind = cropKind;
             queryCount++;
             return performanceResult(growthChanceFactor);

@@ -55,6 +55,14 @@ public final class CropGrowthPolicy {
         return configuredChance().multipliedBy(factor);
     }
 
+    public CropGrowthChance performanceAdjustedChanceFor(SeasonId seasonId, double chanceFactor) {
+        return effectiveChanceFor(seasonId).multipliedBy(chanceFactor);
+    }
+
+    public CropGrowthChance chanceToAdvance(CropGrowthChance performanceAdjustedChance, double speedFactor) {
+        return performanceAdjustedChance.multipliedBy(stageChance(speedFactor).value());
+    }
+
     public Optional<CropGrowthSeasonalFactor> seasonalFactorFor(
         @NonNull SeasonId seasonId
     ) {
@@ -75,10 +83,14 @@ public final class CropGrowthPolicy {
 
         double expectedStages = Math.min(remainingStages, speedFactor);
         int wholeStages = (int) expectedStages;
-        CropGrowthChance extraStageChance = new CropGrowthChance(expectedStages - wholeStages);
+        CropGrowthChance extraStageChance = stageChance(expectedStages - wholeStages);
         return decide(extraStageChance) == CropGrowthDecision.ALLOW_GROWTH
             ? wholeStages + 1
             : wholeStages;
+    }
+
+    private static CropGrowthChance stageChance(double effectiveSpeed) {
+        return new CropGrowthChance(Math.min(1.0, effectiveSpeed));
     }
 
     public CropGrowthDecision decide(@NonNull CropGrowthChance chance) {

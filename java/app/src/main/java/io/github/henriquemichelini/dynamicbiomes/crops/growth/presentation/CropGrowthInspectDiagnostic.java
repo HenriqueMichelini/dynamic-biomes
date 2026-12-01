@@ -12,14 +12,11 @@ import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthS
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.UnsupportedCropGrowthPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.infrastructure.PaperCropMaterialMapper;
-import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.EnvironmentalStateComposer;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceService;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
-import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceCalculator;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceProfile;
-import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceResult;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.NormalizedEnvironmentalValue;
-import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.UnsupportedCropPerformanceProfileException;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldCropRule;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldMultiplierRange;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldPolicyProvider;
@@ -27,13 +24,10 @@ import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.UnsupportedC
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
-import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
-import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import lombok.NonNull;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -41,35 +35,23 @@ import org.bukkit.command.CommandSender;
 
 public final class CropGrowthInspectDiagnostic {
 
-    private static final CropPerformanceResult NEUTRAL_PERFORMANCE =
-        new CropPerformanceResult(OptionalDouble.empty(), 1.0, 1.0, 1.0);
-
     private final BiomeResolver biomeResolver;
     private final CropGrowthPolicyProvider policyProvider;
     private final CurrentSeasonQuery currentSeasonQuery;
-    private final SeasonProfileProvider seasonProfileProvider;
-    private final EnvironmentalStateComposer environmentalStateComposer;
-    private final CropPerformanceProfileProvider cropPerformanceProfileProvider;
-    private final CropPerformanceCalculator cropPerformanceCalculator;
+    private final CropPerformanceService cropPerformanceService;
     private final CropYieldPolicyProvider cropYieldPolicyProvider;
 
     public CropGrowthInspectDiagnostic(
         @NonNull BiomeResolver biomeResolver,
         @NonNull CropGrowthPolicyProvider policyProvider,
         @NonNull CurrentSeasonQuery currentSeasonQuery,
-        @NonNull SeasonProfileProvider seasonProfileProvider,
-        @NonNull EnvironmentalStateComposer environmentalStateComposer,
-        @NonNull CropPerformanceProfileProvider cropPerformanceProfileProvider,
-        @NonNull CropPerformanceCalculator cropPerformanceCalculator,
+        @NonNull CropPerformanceService cropPerformanceService,
         @NonNull CropYieldPolicyProvider cropYieldPolicyProvider
     ) {
         this.biomeResolver = biomeResolver;
         this.policyProvider = policyProvider;
         this.currentSeasonQuery = currentSeasonQuery;
-        this.seasonProfileProvider = seasonProfileProvider;
-        this.environmentalStateComposer = environmentalStateComposer;
-        this.cropPerformanceProfileProvider = cropPerformanceProfileProvider;
-        this.cropPerformanceCalculator = cropPerformanceCalculator;
+        this.cropPerformanceService = cropPerformanceService;
         this.cropYieldPolicyProvider = cropYieldPolicyProvider;
     }
 
@@ -119,11 +101,6 @@ public final class CropGrowthInspectDiagnostic {
             CropGrowthChance effectiveChance = policy.effectiveChanceFor(
                 currentSeason
             );
-            SeasonProfile seasonProfile = seasonProfileProvider.profileFor(
-                currentSeason
-            );
-            SeasonClimateAdjustment seasonClimate =
-                seasonProfile.climateAdjustment();
             String displayName = displayName(cropKind);
             String lowerDisplayName = lowerDisplayName(cropKind);
             sender.sendMessage(displayName + " growth policy: supported");
@@ -143,19 +120,14 @@ public final class CropGrowthInspectDiagnostic {
                         .orElse(1.0) +
                     (seasonalFactor.isPresent() ? "" : " (default)")
             );
-            reportBiomeVariables(sender, biomeContext.profile());
-            reportSeasonVariables(sender, seasonClimate);
             CropPerformanceResult cropPerformance = reportPerformanceVariables(
-                sender,
-                position,
-                cropKind,
-                true
+                sender, biomeContext.profile(), currentSeason, cropKind, true
             );
-            CropGrowthChance performanceAdjustedChance = effectiveChance.multipliedBy(
-                cropPerformance.growthChanceFactor()
+            CropGrowthChance performanceAdjustedChance = policy.performanceAdjustedChanceFor(
+                currentSeason, cropPerformance.growthChanceFactor()
             );
-            CropGrowthChance advanceChance = performanceAdjustedChance.multipliedBy(
-                Math.min(1.0, cropPerformance.growthSpeedFactor())
+            CropGrowthChance advanceChance = policy.chanceToAdvance(
+                performanceAdjustedChance, cropPerformance.growthSpeedFactor()
             );
             sender.sendMessage(
                 "Effective " +
@@ -198,18 +170,17 @@ public final class CropGrowthInspectDiagnostic {
             sender.sendMessage(
                 "May cancel natural growth: no (vanilla fallback)"
             );
-            reportYieldWithoutGrowth(sender, position, biomeContext.biomeId(), cropKind);
+            reportYieldWithoutGrowth(sender, biomeContext, cropKind);
         }
         return true;
     }
 
     private void reportYieldWithoutGrowth(
         CommandSender sender,
-        BlockPosition position,
-        BiomeId biomeId,
+        BiomeContext biome,
         CropKind cropKind
     ) {
-        Optional<CropYieldCropRule> yieldRule = yieldRuleFor(biomeId, cropKind);
+        Optional<CropYieldCropRule> yieldRule = yieldRuleFor(biome.biomeId(), cropKind);
         if (yieldRule.isEmpty()) {
             reportYieldFallback(sender, cropKind);
             return;
@@ -217,10 +188,7 @@ public final class CropGrowthInspectDiagnostic {
         SeasonId currentSeason = currentSeasonQuery.currentSeason();
         sender.sendMessage("Current season: " + currentSeason.value());
         CropPerformanceResult cropPerformance = reportPerformanceVariables(
-            sender,
-            position,
-            cropKind,
-            false
+            sender, biome.profile(), currentSeason, cropKind, false
         );
         reportYieldVariables(
             sender,
@@ -283,16 +251,17 @@ public final class CropGrowthInspectDiagnostic {
 
     private CropPerformanceResult reportPerformanceVariables(
         CommandSender sender,
-        BlockPosition position,
+        BiomeProfile biome,
+        SeasonId season,
         CropKind cropKind,
         boolean includeGrowthFactors
     ) {
-        CropEnvironmentalState environmentalState =
-            environmentalStateComposer.compose(position);
-
-        try {
-            CropPerformanceProfile performanceProfile =
-                cropPerformanceProfileProvider.profileFor(cropKind);
+        CropPerformanceService.Assessment assessment = cropPerformanceService.assess(biome, season, cropKind);
+        reportBiomeVariables(sender, biome);
+        reportSeasonVariables(sender, assessment.seasonClimate());
+        if (assessment.preferences().isPresent()) {
+            CropPerformanceProfile performanceProfile = assessment.preferences().get();
+            CropEnvironmentalState environmentalState = assessment.environment();
             reportEnvironmentalPreference(
                 sender,
                 "wind speed",
@@ -329,20 +298,11 @@ public final class CropGrowthInspectDiagnostic {
                 environmentalState.soilFertility(),
                 performanceProfile.preferredSoilFertility()
             );
-            CropPerformanceResult performance =
-                cropPerformanceCalculator.calculate(
-                    performanceProfile,
-                    environmentalState
-                );
-            reportPerformanceResult(sender, performance, includeGrowthFactors);
-            return performance;
-        } catch (UnsupportedCropPerformanceProfileException exception) {
-            sender.sendMessage(
-                "Crop performance profile: unsupported (neutral fallback)"
-            );
-            reportPerformanceResult(sender, NEUTRAL_PERFORMANCE, includeGrowthFactors);
-            return NEUTRAL_PERFORMANCE;
+        } else {
+            sender.sendMessage("Crop performance profile: unsupported (neutral fallback)");
         }
+        reportPerformanceResult(sender, assessment.performance(), includeGrowthFactors);
+        return assessment.performance();
     }
 
     private static void reportYieldVariables(
@@ -356,14 +316,8 @@ public final class CropGrowthInspectDiagnostic {
         String lowerDisplayName = lowerDisplayName(cropKind);
         CropYieldMultiplierRange multiplierRange = yieldRule.multiplierRange();
         double seasonalFactor = yieldRule.seasonalFactorFor(currentSeason);
-        double effectiveMinimum =
-            multiplierRange.minimum() *
-            seasonalFactor *
-            harvestQuantityFactor;
-        double effectiveMaximum =
-            multiplierRange.maximum() *
-            seasonalFactor *
-            harvestQuantityFactor;
+        double effectiveMinimum = yieldRule.effectiveMultiplier(multiplierRange.minimum(), currentSeason, harvestQuantityFactor);
+        double effectiveMaximum = yieldRule.effectiveMultiplier(multiplierRange.maximum(), currentSeason, harvestQuantityFactor);
 
         sender.sendMessage(displayName + " yield policy: supported");
         sender.sendMessage(

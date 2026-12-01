@@ -20,6 +20,7 @@ import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthP
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthSeasonalFactor;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.UnsupportedCropGrowthPolicyException;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceService;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.EnvironmentalStateComposer;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceCalculator;
@@ -323,7 +324,7 @@ class CropGrowthInspectDiagnosticTest {
                     new SeasonalAdjustment(0.5)
                 )
             ),
-            position -> environmentalState(0.5, 0.5, 0.6, 0.45, 0.5, 0.8),
+            (biome, climate) -> environmentalState(0.5, 0.5, 0.6, 0.45, 0.5, 0.8),
             cropKind -> performanceProfileFor(cropKind, 0.25, 0.75),
             biomeId -> yieldPolicyFor(
                 CropKind.WHEAT,
@@ -436,7 +437,7 @@ class CropGrowthInspectDiagnosticTest {
             seasonId -> {
                 throw new AssertionError("No season profile is needed without crop rules");
             },
-            position -> {
+            (biome, climate) -> {
                 throw new AssertionError("No environmental state is needed without crop rules");
             },
             cropKind -> {
@@ -479,7 +480,7 @@ class CropGrowthInspectDiagnosticTest {
                 seasonId,
                 new SeasonClimateAdjustment(new SeasonalAdjustment(0.0), new SeasonalAdjustment(0.0))
             ),
-            position -> environmentalState(0.25, 0.25, 0.25, 0.25, 0.25, 0.25),
+            (biome, climate) -> environmentalState(0.25, 0.25, 0.25, 0.25, 0.25, 0.25),
             cropKind -> performanceProfileFor(cropKind, 0.5),
             biomeId -> yieldPolicyFor(
                 CropKind.WHEAT,
@@ -500,6 +501,11 @@ class CropGrowthInspectDiagnosticTest {
             sender.messages.subList(0, 4)
         );
         assertTrue(sender.messages.contains("Current season: minecraft:spring"));
+        assertTrue(sender.messages.contains("Biome humidity: 0.5"));
+        assertTrue(sender.messages.contains("Biome temperature: 0.5"));
+        assertTrue(sender.messages.contains("Biome soil fertility: 0.5"));
+        assertTrue(sender.messages.contains("Season humidity adjustment: 0.0"));
+        assertTrue(sender.messages.contains("Season temperature adjustment: 0.0"));
         assertTrue(sender.messages.contains("Wheat yield policy: supported"));
         assertTrue(sender.messages.contains("Configured wheat yield multiplier range: 1.0—2.0"));
         assertTrue(sender.messages.contains("Seasonal wheat yield factor: 0.5"));
@@ -572,7 +578,7 @@ class CropGrowthInspectDiagnosticTest {
                     new SeasonalAdjustment(0.0)
                 )
             ),
-            position -> environmentalState(0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
+            (biome, climate) -> environmentalState(0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
             cropKind -> performanceProfileFor(cropKind, 0.5),
             biomeId -> defaultYieldPolicy()
         );
@@ -591,10 +597,12 @@ class CropGrowthInspectDiagnosticTest {
             biomeResolver,
             policyProvider,
             currentSeasonQuery,
-            seasonProfileProvider,
-            environmentalStateComposer,
-            cropPerformanceProfileProvider,
-            new CropPerformanceCalculator(),
+            new CropPerformanceService(
+                seasonProfileProvider,
+                environmentalStateComposer,
+                cropPerformanceProfileProvider,
+                new CropPerformanceCalculator()
+            ),
             cropYieldPolicyProvider
         );
     }

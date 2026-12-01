@@ -332,7 +332,7 @@ class PaperCropGrowthListenerTest {
                 biomeResolver,
                 policyProvider,
                 () -> SPRING,
-                (position, cropKind) -> new CropPerformanceResult(
+                (biome, season, cropKind) -> new CropPerformanceResult(
                     OptionalDouble.empty(),
                     speedFactor,
                     1.0,

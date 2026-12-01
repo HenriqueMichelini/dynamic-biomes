@@ -4,6 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
@@ -13,19 +19,23 @@ import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPe
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceResult;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.NormalizedEnvironmentalValue;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.UnsupportedCropPerformanceProfileException;
-import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
-import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import java.util.OptionalDouble;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class CropPerformanceServiceTest {
 
-    private static final BlockPosition POSITION = new BlockPosition(
-        new WorldReference(UUID.fromString("35e4a921-a622-4e10-a336-095d5a857f20")),
-        12,
-        64,
-        -8
+    private static final BiomeProfile BIOME = new BiomeProfile(
+        new BiomeId("minecraft:forest"),
+        new ClimateProfile(new Humidity(0.4), new Temperature(0.7)),
+        new Fertility(0.5)
+    );
+    private static final SeasonId SPRING = new SeasonId("minecraft:spring");
+    private static final SeasonClimateAdjustment CLIMATE = new SeasonClimateAdjustment(
+        new SeasonalAdjustment(0.1), new SeasonalAdjustment(-0.2)
     );
 
     @Test
@@ -36,14 +46,15 @@ class CropPerformanceServiceTest {
         RecordingProfileProvider profileProvider = new RecordingProfileProvider(profile);
 
         CropPerformanceResult result = serviceWith(composer, profileProvider)
-            .performanceFor(POSITION, CropKind.WHEAT);
+            .performanceFor(BIOME, SPRING, CropKind.WHEAT);
 
         assertAll(
             () -> assertEquals(1.0, result.overallScore().orElseThrow()),
             () -> assertEquals(1.0, result.growthSpeedFactor()),
             () -> assertEquals(1.0, result.growthChanceFactor()),
             () -> assertEquals(1.0, result.harvestQuantityFactor()),
-            () -> assertEquals(POSITION, composer.requestedPosition),
+            () -> assertEquals(BIOME, composer.requestedBiome),
+            () -> assertEquals(CLIMATE, composer.requestedClimate),
             () -> assertEquals(CropKind.WHEAT, profileProvider.requestedCropKind)
         );
     }
@@ -57,7 +68,7 @@ class CropPerformanceServiceTest {
             }
         );
 
-        CropPerformanceResult result = service.performanceFor(POSITION, CropKind.CARROTS);
+        CropPerformanceResult result = service.performanceFor(BIOME, SPRING, CropKind.CARROTS);
 
         assertAll(
             () -> assertEquals(OptionalDouble.empty(), result.overallScore()),
@@ -70,7 +81,7 @@ class CropPerformanceServiceTest {
     @Test
     void propagatesUnsupportedBiomeFromEnvironmentalComposition() {
         CropPerformanceService service = serviceWith(
-            position -> {
+            (biome, climate) -> {
                 throw new UnsupportedBiomeException("unsupported biome");
             },
             cropKind -> {
@@ -80,14 +91,14 @@ class CropPerformanceServiceTest {
 
         assertThrows(
             UnsupportedBiomeException.class,
-            () -> service.performanceFor(POSITION, CropKind.WHEAT)
+            () -> service.performanceFor(BIOME, SPRING, CropKind.WHEAT)
         );
     }
 
     @Test
     void propagatesRealFailuresFromEnvironmentalComposition() {
         CropPerformanceService service = serviceWith(
-            position -> {
+            (biome, climate) -> {
                 throw new IllegalStateException("composition failed");
             },
             cropKind -> {
@@ -97,7 +108,7 @@ class CropPerformanceServiceTest {
 
         assertThrows(
             IllegalStateException.class,
-            () -> service.performanceFor(POSITION, CropKind.WHEAT)
+            () -> service.performanceFor(BIOME, SPRING, CropKind.WHEAT)
         );
     }
 
@@ -112,8 +123,20 @@ class CropPerformanceServiceTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> service.performanceFor(POSITION, CropKind.WHEAT)
+            () -> service.performanceFor(BIOME, SPRING, CropKind.WHEAT)
         );
+    }
+
+    @Test
+    void propagatesSeasonProfileProviderFailureBeforeComposing() {
+        CropPerformanceService service = new CropPerformanceService(
+            season -> { throw new IllegalStateException("season profile lookup failed"); },
+            (biome, climate) -> { throw new AssertionError("composition should be skipped"); },
+            crop -> { throw new AssertionError("profile lookup should be skipped"); },
+            new CropPerformanceCalculator()
+        );
+
+        assertThrows(IllegalStateException.class, () -> service.performanceFor(BIOME, SPRING, CropKind.WHEAT));
     }
 
     private static CropPerformanceService serviceWith(
@@ -121,6 +144,7 @@ class CropPerformanceServiceTest {
         CropPerformanceProfileProvider profileProvider
     ) {
         return new CropPerformanceService(
+            season -> new SeasonProfile(season, CLIMATE),
             composer,
             profileProvider,
             new CropPerformanceCalculator()
@@ -170,15 +194,17 @@ class CropPerformanceServiceTest {
 
     private static final class RecordingComposer implements EnvironmentalStateComposer {
         private final CropEnvironmentalState state;
-        private BlockPosition requestedPosition;
+        private BiomeProfile requestedBiome;
+        private SeasonClimateAdjustment requestedClimate;
 
         private RecordingComposer(CropEnvironmentalState state) {
             this.state = state;
         }
 
         @Override
-        public CropEnvironmentalState compose(BlockPosition position) {
-            requestedPosition = position;
+        public CropEnvironmentalState compose(BiomeProfile biome, SeasonClimateAdjustment climate) {
+            requestedBiome = biome;
+            requestedClimate = climate;
             return state;
         }
     }

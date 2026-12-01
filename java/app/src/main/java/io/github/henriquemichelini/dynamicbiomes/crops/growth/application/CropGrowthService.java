@@ -9,23 +9,24 @@ import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthP
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.UnsupportedCropGrowthPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceQuery;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceResult;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
+import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
-import java.util.function.BiFunction;
 import lombok.NonNull;
 
 public final class CropGrowthService {
     private final BiomeResolver biomeResolver;
     private final CropGrowthPolicyProvider policyProvider;
     private final CurrentSeasonQuery currentSeasonQuery;
-    private final BiFunction<BlockPosition, CropKind, CropPerformanceResult> cropPerformanceQuery;
+    private final CropPerformanceQuery cropPerformanceQuery;
 
     public CropGrowthService(
         @NonNull BiomeResolver biomeResolver,
         @NonNull CropGrowthPolicyProvider policyProvider,
         @NonNull CurrentSeasonQuery currentSeasonQuery,
-        @NonNull BiFunction<BlockPosition, CropKind, CropPerformanceResult> cropPerformanceQuery
+        @NonNull CropPerformanceQuery cropPerformanceQuery
     ) {
         this.biomeResolver = biomeResolver;
         this.policyProvider = policyProvider;
@@ -53,15 +54,12 @@ public final class CropGrowthService {
                 biomeContext.biomeId(),
                 cropKind
             );
-            CropGrowthChance effectiveChance = policy.effectiveChanceFor(
-                currentSeasonQuery.currentSeason()
-            );
-            CropPerformanceResult cropPerformance = cropPerformanceQuery.apply(
-                position,
-                cropKind
+            SeasonId currentSeason = currentSeasonQuery.currentSeason();
+            CropPerformanceResult cropPerformance = cropPerformanceQuery.performanceFor(
+                biomeContext.profile(), currentSeason, cropKind
             );
             CropGrowthChance performanceAdjustedChance =
-                effectiveChance.multipliedBy(cropPerformance.growthChanceFactor());
+                policy.performanceAdjustedChanceFor(currentSeason, cropPerformance.growthChanceFactor());
 
             if (policy.decide(performanceAdjustedChance) == CropGrowthDecision.CANCEL_GROWTH) {
                 return 0;

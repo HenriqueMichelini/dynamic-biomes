@@ -1,15 +1,10 @@
 package io.github.henriquemichelini.dynamicbiomes.crops.performance.application;
 
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.NormalizedEnvironmentalValue;
-import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
-import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
-import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
-import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import lombok.NonNull;
 
 public final class CropEnvironmentalStateComposer implements EnvironmentalStateComposer {
@@ -17,25 +12,11 @@ public final class CropEnvironmentalStateComposer implements EnvironmentalStateC
     private static final NormalizedEnvironmentalValue NEUTRAL_ENVIRONMENTAL_VALUE =
         new NormalizedEnvironmentalValue(0.50);
 
-    private final BiomeResolver biomeResolver;
-    private final CurrentSeasonQuery currentSeasonQuery;
-    private final SeasonProfileProvider seasonProfileProvider;
-
-    public CropEnvironmentalStateComposer(
-        @NonNull BiomeResolver biomeResolver,
-        @NonNull CurrentSeasonQuery currentSeasonQuery,
-        @NonNull SeasonProfileProvider seasonProfileProvider
-    ) {
-        this.biomeResolver = biomeResolver;
-        this.currentSeasonQuery = currentSeasonQuery;
-        this.seasonProfileProvider = seasonProfileProvider;
-    }
-
     @Override
-    public CropEnvironmentalState compose(BlockPosition position) {
-        BiomeProfile biomeProfile = biomeResolver.resolve(position).profile();
-        SeasonClimateAdjustment seasonClimate = currentSeasonClimate();
-
+    public CropEnvironmentalState compose(
+        @NonNull BiomeProfile biomeProfile,
+        @NonNull SeasonClimateAdjustment seasonClimate
+    ) {
         NormalizedEnvironmentalValue windSpeed = NEUTRAL_ENVIRONMENTAL_VALUE;
         NormalizedEnvironmentalValue rainStrength = NEUTRAL_ENVIRONMENTAL_VALUE;
 
@@ -66,14 +47,6 @@ public final class CropEnvironmentalStateComposer implements EnvironmentalStateC
             solarIncidence,
             soilFertility
         );
-    }
-
-    private SeasonClimateAdjustment currentSeasonClimate() {
-        SeasonProfile seasonProfile = seasonProfileProvider.profileFor(
-            currentSeasonQuery.currentSeason()
-        );
-
-        return seasonProfile.climateAdjustment();
     }
 
     private static NormalizedEnvironmentalValue seasonAdjustedEnvironmentalValue(

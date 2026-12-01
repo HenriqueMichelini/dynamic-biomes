@@ -189,10 +189,6 @@ public final class DynamicBiomes extends JavaPlugin {
             seasonStateRepository,
             seasonQuery
         );
-        CropEnvironmentalStateComposer cropEnvironmentalStateComposer =
-            new CropEnvironmentalStateComposer(biomeResolver, seasonQuery, seasonProfileProvider);
-        CropPerformanceCalculator cropPerformanceCalculator = new CropPerformanceCalculator();
-
         OreDropService oreDropService = new OreDropService(
             originTracking,
             biomeResolver,
@@ -203,23 +199,24 @@ public final class DynamicBiomes extends JavaPlugin {
         );
 
         CropPerformanceService cropPerformanceService = new CropPerformanceService(
-            cropEnvironmentalStateComposer,
+            seasonProfileProvider,
+            new CropEnvironmentalStateComposer(),
             cropPerformanceProfileProvider,
-            cropPerformanceCalculator
+            new CropPerformanceCalculator()
         );
 
         CropGrowthService cropGrowthService = new CropGrowthService(
             biomeResolver,
             cropGrowthPolicyProvider,
             seasonQuery,
-            cropPerformanceService::performanceFor
+            cropPerformanceService
         );
 
         CropYieldService cropYieldService = new CropYieldService(
             biomeResolver,
             cropYieldPolicyProvider,
             seasonQuery,
-            cropPerformanceService::performanceFor,
+            cropPerformanceService,
             new CropYieldMultiplierCalculator(Math::random),
             new CropYieldQuantityCalculator(Math::random)
         );
@@ -233,10 +230,7 @@ public final class DynamicBiomes extends JavaPlugin {
                         biomeResolver,
                         cropGrowthPolicyProvider,
                         seasonQuery,
-                        seasonProfileProvider,
-                        cropEnvironmentalStateComposer,
-                        cropPerformanceProfileProvider,
-                        cropPerformanceCalculator,
+                        cropPerformanceService,
                         cropYieldPolicyProvider
                     )::inspect,
                     new OreInspectDiagnostic(

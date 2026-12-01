@@ -381,7 +381,7 @@ class PaperCropHarvestListenerTest {
             },
             policyProvider,
             () -> SUMMER,
-            (position, cropKind) -> new CropPerformanceResult(
+            (biome, season, cropKind) -> new CropPerformanceResult(
                 OptionalDouble.empty(),
                 1.0,
                 1.0,

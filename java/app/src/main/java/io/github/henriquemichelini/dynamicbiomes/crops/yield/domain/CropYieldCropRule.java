@@ -26,6 +26,13 @@ public final class CropYieldCropRule {
         return multiplierRange;
     }
 
+    public double effectiveMultiplier(double selectedMultiplier, SeasonId season, double harvestQuantityFactor) {
+        if (harvestQuantityFactor == 0.0) {
+            return 0.0;
+        }
+        return selectedMultiplier * seasonalFactorFor(season) * harvestQuantityFactor;
+    }
+
     public double seasonalFactorFor(SeasonId seasonId) {
         CropYieldSeasonalFactor seasonalFactor = seasonalFactors.get(seasonId);
         return seasonalFactor == null ? 1.0 : seasonalFactor.factor();

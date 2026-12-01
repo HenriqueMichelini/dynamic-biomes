@@ -335,6 +335,7 @@ io.github.henriquemichelini.dynamicbiomes/
 │   ├── performance/
 │   │   ├── application/
 │   │   │   ├── CropEnvironmentalStateComposer.java
+│   │   │   ├── CropPerformanceQuery.java
 │   │   │   ├── EnvironmentalStateComposer.java
 │   │   │   └── CropPerformanceService.java
 │   │   ├── domain/
@@ -771,29 +772,33 @@ policy is unsupported.
 against a crop environmental state. Humidity and temperature are the biome
 profile fields multiplied by one plus the respective season adjustment and
 clamped to 0–1. Soil fertility comes from the biome profile. Wind speed, rain
-strength, and solar incidence take neutral values. Missing crop preference
-profiles use neutral performance factors.
+strength, and solar incidence take neutral values. The performance score is an
+average of six normalized preference matches. The current calculator uses that
+0–1 score for each factor. Missing crop preference profiles use neutral factors
+of 1.0. Growth and yield each resolve the biome and season once and pass the
+resolved profile and season to crop performance.
 
 For same-crop, single-stage proposals, growth applies the configured chance
 and crop season factor, caps that result at one, and applies the performance
 growth chance factor with a final cap at one. A surviving proposal then uses
 the performance growth speed factor to determine how many ages to advance.
 Probabilistic rounding allows fractional factors, and the crop's remaining ages
-bound the result. Paper's crop growth event does not identify the cause, so
+bound the result. The current crop performance calculator advances at most one
+stage because it produces speed factors up to 1.0. Paper's crop growth event
+does not identify the cause, so
 bone meal that proposes one stage can also pass through the chance and speed
 rules. Multistage bone-meal proposals use vanilla behavior.
 
 Harvest yield applies to player breaks of mature crops. It multiplies captured
 vanilla produce by the selected policy multiplier, optional crop yield season
-factor, and performance harvest
-quantity factor. The quantity calculator rounds probabilistically. The
+factor, and performance harvest quantity factor. The quantity calculator rounds probabilistically. The
 harvest listener keeps captured seeds and other non-produce drops in the
 event. It can fill existing produce stacks and create up to 16 additional
 stacks per event. A result above that capacity preserves the captured drops.
 Feedback reports the adjustment when the produce total at `MONITOR` matches
 the adjusted total. Paper attempts to spawn the captured items after the event.
-Crop inspection reports the inputs and deterministic factors without
-rolling growth or yield. It reports the vanilla fallback separately for each
+Crop inspection uses the same performance assessment and policy calculations as
+gameplay to report inputs and deterministic factors. It reports the vanilla fallback separately for each
 unsupported growth or yield policy.
 
 ### 18.5 Trees and Animals

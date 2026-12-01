@@ -4,24 +4,23 @@ import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeCo
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceQuery;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceResult;
+import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldCropRule;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldMultiplierCalculator;
-import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldPolicy;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldQuantityCalculator;
-import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldSeasonalFactor;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.UnsupportedCropYieldPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
-import java.util.function.BiFunction;
 import lombok.NonNull;
 
 public final class CropYieldService {
     private final BiomeResolver biomeResolver;
     private final CropYieldPolicyProvider policyProvider;
     private final CurrentSeasonQuery currentSeasonQuery;
-    private final BiFunction<BlockPosition, CropKind, CropPerformanceResult> cropPerformanceQuery;
+    private final CropPerformanceQuery cropPerformanceQuery;
     private final CropYieldMultiplierCalculator multiplierCalculator;
     private final CropYieldQuantityCalculator quantityCalculator;
 
@@ -29,7 +28,7 @@ public final class CropYieldService {
         @NonNull BiomeResolver biomeResolver,
         @NonNull CropYieldPolicyProvider policyProvider,
         @NonNull CurrentSeasonQuery currentSeasonQuery,
-        @NonNull BiFunction<BlockPosition, CropKind, CropPerformanceResult> cropPerformanceQuery,
+        @NonNull CropPerformanceQuery cropPerformanceQuery,
         @NonNull CropYieldMultiplierCalculator multiplierCalculator,
         @NonNull CropYieldQuantityCalculator quantityCalculator
     ) {
@@ -57,22 +56,14 @@ public final class CropYieldService {
     ) {
         try {
             BiomeContext biomeContext = biomeResolver.resolve(position);
-            CropYieldPolicy policy = policyProvider.policyFor(biomeContext.biomeId());
-            double selectedMultiplier = multiplierCalculator.calculate(
-                policy.multiplierRangeFor(cropKind)
-            );
+            CropYieldCropRule rule = policyProvider.policyFor(biomeContext.biomeId()).ruleFor(cropKind);
+            double selectedMultiplier = multiplierCalculator.calculate(rule.multiplierRange());
             SeasonId currentSeason = currentSeasonQuery.currentSeason();
-            CropYieldSeasonalFactor seasonalFactor = new CropYieldSeasonalFactor(
-                policy.seasonalFactorFor(cropKind, currentSeason)
+            CropPerformanceResult cropPerformance = cropPerformanceQuery.performanceFor(
+                biomeContext.profile(), currentSeason, cropKind
             );
-            CropPerformanceResult cropPerformance = cropPerformanceQuery.apply(
-                position,
-                cropKind
-            );
-            double effectiveMultiplier = calculateEffectiveMultiplier(
-                selectedMultiplier,
-                seasonalFactor,
-                cropPerformance
+            double effectiveMultiplier = rule.effectiveMultiplier(
+                selectedMultiplier, currentSeason, cropPerformance.harvestQuantityFactor()
             );
 
             return quantityCalculator.calculateWithinLimit(
@@ -87,17 +78,4 @@ public final class CropYieldService {
             return vanillaProduceQuantity;
         }
     }
-
-    private double calculateEffectiveMultiplier(
-        double selectedMultiplier,
-        CropYieldSeasonalFactor seasonalFactor,
-        CropPerformanceResult cropPerformance
-    ) {
-        double harvestQuantityFactor = cropPerformance.harvestQuantityFactor();
-        if (harvestQuantityFactor == 0.0) {
-            return 0.0;
-        }
-        return selectedMultiplier * seasonalFactor.factor() * harvestQuantityFactor;
-    }
-
 }

@@ -13,9 +13,12 @@ import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeCo
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropEnvironmentalStateComposer;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceQuery;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceService;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceCalculator;
+import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceProfile;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceResult;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.NormalizedEnvironmentalValue;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.UnsupportedCropPerformanceProfileException;
@@ -29,12 +32,15 @@ import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldSea
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.UnsupportedCropYieldPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.UUID;
-import java.util.function.BiFunction;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class CropYieldServiceTest {
@@ -152,9 +158,51 @@ class CropYieldServiceTest {
     }
 
     @Test
+    void appliesSeasonalClimateThroughCropPerformanceOnceAndUsesOneEnvironmentalRead() {
+        AtomicInteger biomeReads = new AtomicInteger();
+        AtomicInteger seasonReads = new AtomicInteger();
+        BiomeResolver resolver = position -> {
+            biomeReads.incrementAndGet();
+            return FOREST_CONTEXT;
+        };
+        CurrentSeasonQuery seasons = () -> {
+            seasonReads.incrementAndGet();
+            return SPRING;
+        };
+        NormalizedEnvironmentalValue neutral = new NormalizedEnvironmentalValue(0.5);
+        CropPerformanceService performanceService = new CropPerformanceService(
+            season -> new SeasonProfile(
+                season,
+                new SeasonClimateAdjustment(new SeasonalAdjustment(-1.0), new SeasonalAdjustment(0.0))
+            ),
+            new CropEnvironmentalStateComposer(),
+            kind -> new CropPerformanceProfile(
+                kind, neutral, neutral, new NormalizedEnvironmentalValue(0.4),
+                new NormalizedEnvironmentalValue(1.0), neutral, neutral
+            ),
+            new CropPerformanceCalculator()
+        );
+        CropYieldService service = serviceWith(
+            resolver,
+            policyWith(new CropYieldMultiplierRange(2.0, 2.0), Map.of(SPRING, new CropYieldSeasonalFactor(1.5))),
+            seasons,
+            performanceService::performanceFor
+        );
+
+        // The season makes temperature a complete mismatch. The other five variables match.
+        assertEquals(30, service.calculateProduceQuantity(POSITION, CropKind.WHEAT, 12));
+        assertEquals(1, biomeReads.get());
+        assertEquals(1, seasonReads.get());
+    }
+
+    @Test
     void treatsMissingCropPerformanceProfileAsNeutral() {
         CropPerformanceService performanceService = new CropPerformanceService(
-            position -> neutralEnvironmentalState(),
+            season -> new SeasonProfile(
+                season,
+                new SeasonClimateAdjustment(new SeasonalAdjustment(0.0), new SeasonalAdjustment(0.0))
+            ),
+            (biome, climate) -> neutralEnvironmentalState(),
             cropKind -> {
                 throw new UnsupportedCropPerformanceProfileException("missing");
             },
@@ -198,7 +246,7 @@ class CropYieldServiceTest {
             () -> {
                 throw new AssertionError("Season query should be skipped");
             },
-            (position, cropKind) -> {
+            (biome, season, cropKind) -> {
                 throw new AssertionError("Crop performance should be skipped");
             },
             new CropYieldMultiplierCalculator(() -> 0.0),
@@ -218,7 +266,7 @@ class CropYieldServiceTest {
             () -> {
                 throw new AssertionError("Season query should be skipped");
             },
-            (position, cropKind) -> {
+            (biome, season, cropKind) -> {
                 throw new AssertionError("Crop performance should be skipped");
             },
             new CropYieldMultiplierCalculator(() -> 0.0),
@@ -257,7 +305,7 @@ class CropYieldServiceTest {
             position -> FOREST_CONTEXT,
             policyWith(new CropYieldMultiplierRange(1.0, 1.0), Map.of()),
             () -> SPRING,
-            (position, cropKind) -> {
+            (biome, season, cropKind) -> {
                 throw new IllegalStateException("performance failed");
             }
         );
@@ -272,7 +320,7 @@ class CropYieldServiceTest {
         BiomeResolver biomeResolver,
         CropYieldPolicy policy,
         CurrentSeasonQuery currentSeasonQuery,
-        BiFunction<BlockPosition, CropKind, CropPerformanceResult> cropPerformanceQuery
+        CropPerformanceQuery cropPerformanceQuery
     ) {
         return new CropYieldService(
             biomeResolver,
@@ -288,7 +336,7 @@ class CropYieldServiceTest {
         BiomeResolver biomeResolver,
         CropYieldPolicyProvider policyProvider,
         CurrentSeasonQuery currentSeasonQuery,
-        BiFunction<BlockPosition, CropKind, CropPerformanceResult> cropPerformanceQuery
+        CropPerformanceQuery cropPerformanceQuery
     ) {
         return new CropYieldService(
             biomeResolver,
@@ -329,11 +377,11 @@ class CropYieldServiceTest {
         );
     }
 
-    private static BiFunction<BlockPosition, CropKind, CropPerformanceResult> neutralPerformance() {
+    private static CropPerformanceQuery neutralPerformance() {
         return performance(1.0);
     }
 
-    private static BiFunction<BlockPosition, CropKind, CropPerformanceResult> performance(
+    private static CropPerformanceQuery performance(
         double harvestQuantityFactor
     ) {
         CropPerformanceResult result = new CropPerformanceResult(
@@ -342,7 +390,7 @@ class CropYieldServiceTest {
             1.0,
             harvestQuantityFactor
         );
-        return (position, cropKind) -> result;
+        return (biome, season, cropKind) -> result;
     }
 
     private static CropEnvironmentalState neutralEnvironmentalState() {
