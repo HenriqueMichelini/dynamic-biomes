@@ -706,9 +706,9 @@ fail configuration validation.
 
 Ore modification uses configured biome and ore rules and optional seasonal
 factors. The listener adjusts the matching ore product in Paper's captured
-drop event, respects item stack limits, and reports a delta when the event is
-accepted. Unsupported biome and policy cases, player-placed ore, and Silk
-Touch drops preserve the vanilla result.
+drop event, respects item stack limits, and reports a delta for that product
+when the event is accepted. Unsupported biome and policy cases, player-placed
+ore, and Silk Touch drops preserve the vanilla result.
 An adjustment can fill captured stacks and add up to 16 stacks. A configured
 quantity that overflows or exceeds this capacity preserves the captured drops.
 

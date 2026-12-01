@@ -20,12 +20,12 @@ class PaperOreDropDeltaNotifierTest {
             actionBarNotifier
         );
 
-        notifier.notifyDelta(null, Material.IRON_ORE, 3);
+        notifier.notifyDelta(null, Material.RAW_IRON, 3);
 
         assertEquals(
             List.of(
                 new ActionBarNotification(
-                    "+3 iron ore extra!",
+                    "+3 raw iron extra!",
                     TextColor.color(0x90EE90),
                     OreDropDeltaTone.POSITIVE
                 )
@@ -42,12 +42,12 @@ class PaperOreDropDeltaNotifierTest {
             actionBarNotifier
         );
 
-        notifier.notifyDelta(null, Material.DIAMOND_ORE, -1);
+        notifier.notifyDelta(null, Material.DIAMOND, -1);
 
         assertEquals(
             List.of(
                 new ActionBarNotification(
-                    "-1 diamond ore",
+                    "-1 diamond",
                     NamedTextColor.RED,
                     OreDropDeltaTone.NEGATIVE
                 )
@@ -64,7 +64,7 @@ class PaperOreDropDeltaNotifierTest {
             actionBarNotifier
         );
 
-        notifier.notifyDelta(null, Material.IRON_ORE, 0);
+        notifier.notifyDelta(null, Material.RAW_IRON, 0);
 
         assertEquals(List.of(), actionBarNotifier.notifications);
     }

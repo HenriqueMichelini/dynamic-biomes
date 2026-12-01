@@ -58,6 +58,7 @@ class PaperOreBreakListenerTest {
     private static final BlockPosition POSITION = new BlockPosition(new WorldReference(WORLD_ID), 10, 64, -20);
     private static final BiomeId FOREST = new BiomeId("minecraft:forest");
     private static final OreKind IRON_ORE = new OreKind("minecraft:iron_ore");
+    private static final OreKind DEEPSLATE_IRON_ORE = new OreKind("minecraft:deepslate_iron_ore");
     private static final OreKind DIAMOND_ORE = new OreKind("minecraft:diamond_ore");
 
     private final RecordingOriginRepository repository = new RecordingOriginRepository();
@@ -69,7 +70,7 @@ class PaperOreBreakListenerTest {
         PaperOreBreakListener listener = listener(2.0);
         Item attachment = item(Material.TORCH, 1);
         Item oreDrop = item(Material.RAW_IRON, 3);
-        BlockDropItemEvent event = dropEvent(Material.IRON_ORE, attachment, oreDrop);
+        BlockDropItemEvent event = dropEvent(Material.DEEPSLATE_IRON_ORE, attachment, oreDrop);
 
         listener.onBlockDropItems(event);
         assertTrue(notifications.isEmpty());
@@ -80,7 +81,7 @@ class PaperOreBreakListenerTest {
         assertEquals(1, attachment.getItemStack().getAmount());
         assertEquals(6, oreDrop.getItemStack().getAmount());
         assertEquals(
-            List.of(new Notification("+3 iron ore extra!", TextColor.color(0x90EE90), OreDropDeltaTone.POSITIVE)),
+            List.of(new Notification("+3 raw iron extra!", TextColor.color(0x90EE90), OreDropDeltaTone.POSITIVE)),
             notifications
         );
     }
@@ -159,7 +160,7 @@ class PaperOreBreakListenerTest {
         assertEquals(1, oreDrop.getItemStack().getAmount());
         assertSame(attachment, event.getItems().getLast());
         assertEquals(
-            List.of(new Notification("-1 iron ore", NamedTextColor.RED, OreDropDeltaTone.NEGATIVE)),
+            List.of(new Notification("-1 raw iron", NamedTextColor.RED, OreDropDeltaTone.NEGATIVE)),
             notifications
         );
     }
@@ -306,7 +307,7 @@ class PaperOreBreakListenerTest {
 
     private static OreDropPolicyProvider fixedPolicy(double multiplier) {
         OreDropOreRule rule = new OreDropOreRule(new OreDropMultiplierRange(multiplier, multiplier), Map.of());
-        return biomeId -> new OreDropPolicy(biomeId, Map.of(IRON_ORE, rule, DIAMOND_ORE, rule));
+        return biomeId -> new OreDropPolicy(biomeId, Map.of(IRON_ORE, rule, DEEPSLATE_IRON_ORE, rule, DIAMOND_ORE, rule));
     }
 
     private BlockDropItemEvent dropEvent(Material originalMaterial, Item... drops) {

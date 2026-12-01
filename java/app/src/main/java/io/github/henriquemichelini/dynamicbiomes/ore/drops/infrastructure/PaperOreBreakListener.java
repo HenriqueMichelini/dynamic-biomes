@@ -23,7 +23,7 @@ public final class PaperOreBreakListener implements Listener {
     private final OreDropService dropService;
     private final PaperVanillaDropScanner vanillaDropScanner;
     private final OreDropDeltaNotifier deltaNotifier;
-    private final Map<BlockDropItemEvent, Integer> pendingDeltas = new IdentityHashMap<>();
+    private final Map<BlockDropItemEvent, DropDelta> pendingDeltas = new IdentityHashMap<>();
 
     public PaperOreBreakListener(OreDropService dropService) {
         this(
@@ -66,14 +66,14 @@ public final class PaperOreBreakListener implements Listener {
         if (delta == 0) return;
 
         scan.adjustQuantity(drops, block.getWorld(), delta);
-        pendingDeltas.put(event, delta);
+        pendingDeltas.put(event, new DropDelta(scan.product(), delta));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBlockDropItemsFinished(BlockDropItemEvent event) {
-        Integer delta = pendingDeltas.remove(event);
+        DropDelta delta = pendingDeltas.remove(event);
         if (delta != null && !event.isCancelled()) {
-            deltaNotifier.notifyDelta(event.getPlayer(), event.getBlockState().getType(), delta);
+            deltaNotifier.notifyDelta(event.getPlayer(), delta.product(), delta.quantity());
         }
     }
 
@@ -85,4 +85,6 @@ public final class PaperOreBreakListener implements Listener {
             block.getZ()
         );
     }
+
+    private record DropDelta(Material product, int quantity) {}
 }

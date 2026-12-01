@@ -1,5 +1,6 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure;
 
+import java.util.Locale;
 import lombok.NonNull;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -33,7 +34,7 @@ final class PaperOreDropDeltaNotifier implements OreDropDeltaNotifier {
     @Override
     public void notifyDelta(
         Player player,
-        Material material,
+        Material product,
         int delta
     ) {
         if (delta == 0) {
@@ -42,18 +43,18 @@ final class PaperOreDropDeltaNotifier implements OreDropDeltaNotifier {
 
         actionBarNotifier.send(
             player,
-            formatDeltaMessage(delta, material),
+            formatDeltaMessage(delta, product),
             deltaColor(delta),
             deltaTone(delta)
         );
     }
 
-    private static String formatDeltaMessage(int delta, Material material) {
-        String oreName = material.name().toLowerCase().replace('_', ' ');
+    private static String formatDeltaMessage(int delta, Material product) {
+        String productName = product.name().toLowerCase(Locale.ROOT).replace('_', ' ');
         if (delta > 0) {
-            return "+" + delta + " " + oreName + " extra!";
+            return "+" + delta + " " + productName + " extra!";
         }
-        return delta + " " + oreName;
+        return delta + " " + productName;
     }
 
     private static TextColor deltaColor(int delta) {
@@ -75,7 +76,7 @@ final class PaperOreDropDeltaNotifier implements OreDropDeltaNotifier {
 }
 
 interface OreDropDeltaNotifier {
-    void notifyDelta(Player player, Material material, int delta);
+    void notifyDelta(Player player, Material product, int delta);
 }
 
 @FunctionalInterface
