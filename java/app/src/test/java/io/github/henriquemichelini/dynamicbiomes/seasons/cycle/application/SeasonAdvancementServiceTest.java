@@ -1,6 +1,7 @@
 package io.github.henriquemichelini.dynamicbiomes.seasons.cycle.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonCalendar;
@@ -42,6 +43,19 @@ class SeasonAdvancementServiceTest {
         assertEquals(SUMMER, nextSeason);
         assertEquals(SUMMER, repository.savedSeason);
         assertEquals(SUMMER, currentSeasonQuery.currentSeason());
+    }
+
+    @Test
+    void advancingASingleSeasonCalendarSkipsPersistence() {
+        RecordingSeasonStateRepository repository = new RecordingSeasonStateRepository(SPRING);
+        CachedCurrentSeasonQuery currentSeasonQuery = new CachedCurrentSeasonQuery(SPRING);
+        SeasonAdvancementService service = new SeasonAdvancementService(
+            new SeasonCalendar(List.of(SPRING)), repository, currentSeasonQuery
+        );
+
+        assertEquals(SPRING, service.advance());
+        assertEquals(SPRING, currentSeasonQuery.currentSeason());
+        assertNull(repository.savedSeason);
     }
 
     @Test

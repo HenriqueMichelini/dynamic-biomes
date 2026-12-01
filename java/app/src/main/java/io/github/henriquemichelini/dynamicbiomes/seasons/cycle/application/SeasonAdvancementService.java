@@ -20,7 +20,9 @@ public final class SeasonAdvancementService {
     }
 
     public synchronized SeasonId advance() {
-        return persist(calendar.nextAfter(currentSeasonQuery.currentSeason()));
+        SeasonId current = currentSeasonQuery.currentSeason();
+        SeasonId next = calendar.nextAfter(current);
+        return current.equals(next) ? current : persist(next);
     }
 
     public synchronized SeasonId setCurrentSeason(SeasonId season) {
