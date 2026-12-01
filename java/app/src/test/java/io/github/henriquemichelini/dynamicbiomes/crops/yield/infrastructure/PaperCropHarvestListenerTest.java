@@ -18,13 +18,18 @@ import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldCro
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldMultiplierCalculator;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldMultiplierRange;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldPolicy;
+import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldQuantityCalculator;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
@@ -46,6 +51,9 @@ import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class PaperCropHarvestListenerTest {
     private static final UUID WORLD_ID = UUID.fromString(
@@ -270,7 +278,94 @@ class PaperCropHarvestListenerTest {
         assertEquals(List.of(), notifier.notifications);
     }
 
+    @ParameterizedTest
+    @CsvSource({"1.0e308, 2", "65537, 65537", "1089, 1"})
+    void keepsCapturedDropsForAnExcessiveConfiguredYield(
+        double multiplier,
+        double seasonalFactor,
+        @TempDir Path dataDirectory
+    ) throws IOException {
+        Path config = writeYieldRules(dataDirectory, multiplier, seasonalFactor);
+        PaperCropHarvestListener listener = listener(new YamlCropYieldPolicyProvider(config));
+        BlockDropItemEvent event = eventFor(
+            Material.WHEAT,
+            true,
+            List.of(
+                new FakeItemStack(Material.WHEAT, 1),
+                new FakeItemStack(Material.WHEAT_SEEDS, 2)
+            )
+        );
+        Item originalProduce = event.getItems().getFirst();
+        Item originalSeeds = event.getItems().getLast();
+
+        listener.onBlockDrop(event);
+        listener.reportYieldDelta(event);
+
+        assertEquals(List.of(1, 2), droppedAmounts(event));
+        assertSame(originalProduce, event.getItems().getFirst());
+        assertSame(originalSeeds, event.getItems().getLast());
+        assertEquals(List.of(), notifier.notifications);
+    }
+
+    @Test
+    void fillsExistingStacksAndAddsAtMostSixteenNewStacks() {
+        PaperCropHarvestListener listener = listener(576.0);
+        BlockDropItemEvent event = eventFor(
+            Material.WHEAT,
+            true,
+            List.of(new FakeItemStack(Material.WHEAT, 1), new FakeItemStack(Material.WHEAT, 1))
+        );
+
+        listener.onBlockDrop(event);
+
+        assertEquals(Collections.nCopies(18, 64), droppedAmounts(event));
+    }
+
+    @Test
+    void suppressesFeedbackWhenALaterHandlerChangesTheProduceTotal() {
+        PaperCropHarvestListener listener = listener(3.0);
+        BlockDropItemEvent event = eventFor(
+            Material.WHEAT,
+            true,
+            List.of(new FakeItemStack(Material.WHEAT, 32))
+        );
+
+        listener.onBlockDrop(event);
+        event.getItems().removeLast();
+        listener.reportYieldDelta(event);
+
+        assertEquals(List.of(64), droppedAmounts(event));
+        assertEquals(List.of(), notifier.notifications);
+    }
+
+    private static Path writeYieldRules(Path directory, double multiplier, double seasonalFactor)
+        throws IOException {
+        Path config = directory.resolve("crop-yields.yml");
+        Files.writeString(config, """
+            crops:
+              wheat:
+                multiplier:
+                  min: %s
+                  max: %s
+                seasonal-factors:
+                  minecraft:summer: %s
+            """.formatted(multiplier, multiplier, seasonalFactor));
+        return config;
+    }
+
     private PaperCropHarvestListener listener(double multiplier) {
+        return listener(biomeId -> new CropYieldPolicy(
+            biomeId,
+            Map.of(
+                CropKind.WHEAT,
+                new CropYieldCropRule(new CropYieldMultiplierRange(multiplier, multiplier), Map.of()),
+                CropKind.BEETROOT,
+                new CropYieldCropRule(new CropYieldMultiplierRange(multiplier, multiplier), Map.of())
+            )
+        ));
+    }
+
+    private PaperCropHarvestListener listener(CropYieldPolicyProvider policyProvider) {
         BiomeContext forestContext = new BiomeContext(
             FOREST,
             new BiomeProfile(
@@ -284,21 +379,7 @@ class PaperCropHarvestListenerTest {
                 resolvedPosition = position;
                 return forestContext;
             },
-            biomeId -> new CropYieldPolicy(
-                biomeId,
-                Map.of(
-                    CropKind.WHEAT,
-                    new CropYieldCropRule(
-                        new CropYieldMultiplierRange(multiplier, multiplier),
-                        Map.of()
-                    ),
-                    CropKind.BEETROOT,
-                    new CropYieldCropRule(
-                        new CropYieldMultiplierRange(multiplier, multiplier),
-                        Map.of()
-                    )
-                )
-            ),
+            policyProvider,
             () -> SUMMER,
             (position, cropKind) -> new CropPerformanceResult(
                 OptionalDouble.empty(),

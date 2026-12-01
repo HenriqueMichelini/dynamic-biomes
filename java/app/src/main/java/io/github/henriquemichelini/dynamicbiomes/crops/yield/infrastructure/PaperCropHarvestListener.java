@@ -28,6 +28,7 @@ import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.inventory.ItemStack;
 
 public final class PaperCropHarvestListener implements Listener {
+    private static final int MAX_ADDITIONAL_STACKS = 16;
     private static final TextColor POSITIVE_DELTA_COLOR = TextColor.color(
         0x90EE90
     );
@@ -83,13 +84,21 @@ public final class PaperCropHarvestListener implements Listener {
         List<Item> produceDrops = capturedDrops.stream()
             .filter(drop -> drop.getItemStack().getType() == produceMaterial)
             .toList();
-        int vanillaProduceQuantity = produceDrops.stream()
-            .mapToInt(drop -> drop.getItemStack().getAmount())
-            .sum();
-        if (vanillaProduceQuantity == 0) {
+        if (produceDrops.isEmpty()) {
+            return;
+        }
+        long vanillaQuantity = 0;
+        long capacity = (long) MAX_ADDITIONAL_STACKS * produceDrops.getFirst().getItemStack().getMaxStackSize();
+        for (Item drop : produceDrops) {
+            ItemStack stack = drop.getItemStack();
+            vanillaQuantity += stack.getAmount();
+            capacity += Math.max(stack.getAmount(), stack.getMaxStackSize());
+        }
+        if (vanillaQuantity <= 0 || vanillaQuantity > Integer.MAX_VALUE) {
             return;
         }
 
+        int vanillaProduceQuantity = (int) vanillaQuantity;
         Block block = event.getBlock();
         int adjustedProduceQuantity = cropYieldService.calculateProduceQuantity(
             new BlockPosition(
@@ -99,7 +108,8 @@ public final class PaperCropHarvestListener implements Listener {
                 block.getZ()
             ),
             cropKind,
-            vanillaProduceQuantity
+            vanillaProduceQuantity,
+            (int) Math.min(capacity, Integer.MAX_VALUE)
         );
         int delta = adjustedProduceQuantity - vanillaProduceQuantity;
         if (delta == 0) {
@@ -111,13 +121,21 @@ public final class PaperCropHarvestListener implements Listener {
         } else {
             removeProduce(capturedDrops, produceMaterial, -delta);
         }
-        pendingFeedback.put(event, new YieldDelta(delta, produceMaterial));
+        pendingFeedback.put(event, new YieldDelta(delta, produceMaterial, adjustedProduceQuantity));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void reportYieldDelta(BlockDropItemEvent event) {
         YieldDelta change = pendingFeedback.remove(event);
         if (change == null || event.isCancelled()) {
+            return;
+        }
+        long capturedProduceQuantity = event.getItems().stream()
+            .map(Item::getItemStack)
+            .filter(stack -> stack.getType() == change.material())
+            .mapToLong(ItemStack::getAmount)
+            .sum();
+        if (capturedProduceQuantity != change.expectedQuantity()) {
             return;
         }
         int delta = change.amount();
@@ -183,7 +201,7 @@ public final class PaperCropHarvestListener implements Listener {
         }
     }
 
-    private record YieldDelta(int amount, Material material) {}
+    private record YieldDelta(int amount, Material material, int expectedQuantity) {}
 
     private static String formatDeltaMessage(int delta, Material material) {
         String produceName = material.name().toLowerCase().replace('_', ' ');

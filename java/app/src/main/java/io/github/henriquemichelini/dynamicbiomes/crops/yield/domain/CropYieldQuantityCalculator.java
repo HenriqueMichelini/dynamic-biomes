@@ -24,6 +24,21 @@ public final class CropYieldQuantityCalculator {
             throw new IllegalArgumentException("Multiplied crop produce quantity exceeds supported quantity");
         }
 
+        return roundQuantity(multipliedQuantity);
+    }
+
+    public int calculateWithinLimit(int vanillaProduceQuantity, double multiplier, int maximumQuantity) {
+        if (vanillaProduceQuantity < 0 || maximumQuantity < vanillaProduceQuantity) {
+            throw new IllegalArgumentException("Crop yield limit must accommodate the vanilla produce quantity");
+        }
+        double multipliedQuantity = vanillaProduceQuantity * multiplier;
+        if (!Double.isFinite(multipliedQuantity) || multipliedQuantity < 0.0 || multipliedQuantity > maximumQuantity) {
+            return vanillaProduceQuantity;
+        }
+        return roundQuantity(multipliedQuantity);
+    }
+
+    private int roundQuantity(double multipliedQuantity) {
         int guaranteedQuantity = (int) Math.floor(multipliedQuantity);
         double fractionalRemainder = multipliedQuantity - guaranteedQuantity;
         if (fractionalRemainder == 0.0) {

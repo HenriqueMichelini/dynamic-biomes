@@ -779,7 +779,11 @@ Harvest yield multiplies captured vanilla produce by the selected policy
 multiplier, optional crop yield season factor, and performance harvest
 quantity factor. The quantity calculator rounds probabilistically. The
 harvest listener keeps captured seeds and other non-produce drops in the
-event. Crop inspection reports the inputs and deterministic factors without
+event. It can fill existing produce stacks and create up to 16 additional
+stacks per event. A result above that capacity preserves the captured drops.
+Feedback reports the adjustment when the produce total at `MONITOR` matches
+the adjusted total. Paper attempts to spawn the captured items after the event.
+Crop inspection reports the inputs and deterministic factors without
 rolling growth or yield. It reports the vanilla fallback separately for each
 unsupported growth or yield policy.
 

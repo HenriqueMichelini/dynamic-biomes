@@ -46,6 +46,15 @@ public final class CropYieldService {
         @NonNull CropKind cropKind,
         int vanillaProduceQuantity
     ) {
+        return calculateProduceQuantity(position, cropKind, vanillaProduceQuantity, Integer.MAX_VALUE);
+    }
+
+    public int calculateProduceQuantity(
+        @NonNull BlockPosition position,
+        @NonNull CropKind cropKind,
+        int vanillaProduceQuantity,
+        int maximumQuantity
+    ) {
         try {
             BiomeContext biomeContext = biomeResolver.resolve(position);
             CropYieldPolicy policy = policyProvider.policyFor(biomeContext.biomeId());
@@ -66,9 +75,10 @@ public final class CropYieldService {
                 cropPerformance
             );
 
-            return quantityCalculator.calculate(
+            return quantityCalculator.calculateWithinLimit(
                 vanillaProduceQuantity,
-                effectiveMultiplier
+                effectiveMultiplier,
+                maximumQuantity
             );
         } catch (
             UnsupportedBiomeException
@@ -83,9 +93,11 @@ public final class CropYieldService {
         CropYieldSeasonalFactor seasonalFactor,
         CropPerformanceResult cropPerformance
     ) {
-        return selectedMultiplier
-            * seasonalFactor.factor()
-            * cropPerformance.harvestQuantityFactor();
+        double harvestQuantityFactor = cropPerformance.harvestQuantityFactor();
+        if (harvestQuantityFactor == 0.0) {
+            return 0.0;
+        }
+        return selectedMultiplier * seasonalFactor.factor() * harvestQuantityFactor;
     }
 
 }
