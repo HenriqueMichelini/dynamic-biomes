@@ -94,10 +94,13 @@ public final class YamlCropGrowthPolicyProvider
             BiomeId biomeId = new BiomeId(requiredKey(entry.getKey(), "biome policy key"));
             configuredBiome.accept(biomeId);
             String path = "policy '" + biomeId.value() + "'";
-            policies.put(
-                biomeId,
-                parseCropPolicies(requiredMapValue(entry.getValue(), path), path, variationSource, configuredSeason)
-            );
+            Map<?, ?> crops = requiredMapValue(entry.getValue(), path);
+            if (crops.containsKey(CROPS_KEY)) {
+                rejectUnknownKeys(crops, Set.of(CROPS_KEY), path);
+                path += ".crops";
+                crops = requiredMap(crops, CROPS_KEY, path);
+            }
+            policies.put(biomeId, parseCropPolicies(crops, path, variationSource, configuredSeason));
         }
         return Map.copyOf(policies);
     }

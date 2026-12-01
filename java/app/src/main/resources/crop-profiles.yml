@@ -1,3 +1,5 @@
+# Crop environmental preferences use a 0.0–1.0 scale.
+# An unlisted crop uses neutral performance factors of 1.0.
 profiles:
   wheat:
     preferences:

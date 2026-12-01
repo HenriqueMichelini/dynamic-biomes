@@ -25,6 +25,7 @@ import org.yaml.snakeyaml.error.YAMLException;
 public final class YamlCropYieldPolicyProvider
     implements CropYieldPolicyProvider {
 
+    private static final String BIOMES_KEY = "biomes";
     private static final String CROPS_KEY = "crops";
     private static final String MULTIPLIER_KEY = "multiplier";
     private static final String MIN_KEY = "min";
@@ -75,18 +76,26 @@ public final class YamlCropYieldPolicyProvider
         Consumer<SeasonId> configuredSeason
     ) {
         Map<BiomeId, CropYieldPolicy> policies = new LinkedHashMap<>();
+        boolean wrappedBiomes = root.containsKey(BIOMES_KEY);
+        String biomesPath = "crop yield policy root";
+        Map<?, ?> biomes = root;
+        if (wrappedBiomes) {
+            rejectUnknownKeys(root, Set.of(CROPS_KEY, BIOMES_KEY), biomesPath);
+            biomesPath += ".biomes";
+            biomes = requiredMap(root, BIOMES_KEY, biomesPath);
+        }
 
-        for (Map.Entry<?, ?> biomeEntry : root.entrySet()) {
-            if (CROPS_KEY.equals(biomeEntry.getKey())) {
+        for (Map.Entry<?, ?> biomeEntry : biomes.entrySet()) {
+            if (!wrappedBiomes && CROPS_KEY.equals(biomeEntry.getKey())) {
                 continue;
             }
             String biomeKey = requiredKey(
                 biomeEntry.getKey(),
-                "crop yield policy root biome key"
+                biomesPath + " biome key"
             );
             BiomeId biomeId = new BiomeId(biomeKey);
             configuredBiome.accept(biomeId);
-            String biomePath = "crop yield policy root." + biomeId.value();
+            String biomePath = biomesPath + "." + biomeId.value();
             Map<?, ?> biomePolicy = requiredMapValue(
                 biomeEntry.getValue(),
                 biomePath

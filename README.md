@@ -48,9 +48,10 @@ failures. Metrics survive `/db reload` and reset on a full plugin restart.
 
 ## Configuration
 
-DynamicBiomes copies missing defaults to `plugins/dynamic-biomes/` on startup. Existing
-files keep their settings. Edit the gameplay feature's YAML and run `/db reload`.
-Unrecognized settings in `crop-growth.yml`, `crop-yields.yml`, or `crop-profiles.yml` fail validation.
+DynamicBiomes copies missing defaults to `plugins/dynamic-biomes/` on startup.
+Existing YAML files stay byte-for-byte intact on startup and reload. Edit the
+gameplay feature's YAML and run `/db reload`. The plugin validates all gameplay
+files before applying a reload and keeps the active configuration if validation fails.
 
 | File | Settings |
 | --- | --- |
@@ -58,11 +59,11 @@ Unrecognized settings in `crop-growth.yml`, `crop-yields.yml`, or `crop-profiles
 | `biome-profiles.yml` | Temperature, humidity, and soil fertility for all 54 Minecraft 1.21.4 Overworld biomes, including oceans and caves. Forest has 0.50 for all three values. |
 | `season-cycle.yml` | Ordered calendar and optional automatic season advancement. Advancement is disabled by default. |
 | `season-profiles.yml` | Climate adjustments for each season in the calendar. |
-| `ore-drops.yml` | Ore multipliers for all 54 Minecraft 1.21.4 Overworld biomes. Forest keeps its original ranges, and the other biomes use a neutral `1.0` multiplier for all 16 ores. |
+| `ore-drops.yml` | Ore multipliers for 54 listed Minecraft 1.21.4 Overworld biomes and 16 ores. Forest keeps its original ranges. The other listed biomes inherit a shared `1.0` multiplier. |
 | `crop-profiles.yml` | Environmental preferences for wheat, carrots, potatoes, and beetroot. |
-| `crop-growth.yml`, `crop-yields.yml` | Crop-wide tuning and optional season factors. Existing rules for a specific biome and crop take precedence. |
+| `crop-growth.yml`, `crop-yields.yml` | Global rules under `crops` and optional replacements under `biomes → <biome> → crops → <crop>`. |
 | `tree-growth.yml` | Chances of eligible tree generation by biome and season. The bundled forest rule leaves spring at its vanilla rate. |
-| `animal-breeding.yml` | Optional base chances for player-fed cows, sheep, pigs, and chickens by season. The bundled file uses a base chance of 1.0 before applying local climate. |
+| `animal-breeding.yml` | Optional base probabilities from 0.0 to 1.0 under `animals → <animal> → seasonal-chances → <season>`. Omitted animals and seasons use a base chance of 1.0 before applying local climate. |
 
 The `ore-origin-writer` section of `config.yml` accepts positive integers for
 `queue-capacity` (4,096 slots), `batch-size` (128 changes), `retry-delay-ms`
@@ -74,14 +75,30 @@ To adopt the expanded profiles on an existing server, back up `biome-profiles.ym
 Merge the desired entries and run `/db reload`, or move the file aside and restart
 to install all 54 defaults. Some entries share values through YAML aliases.
 When copying a `*name` alias, include the entry that defines `&name` above it,
-or copy the values into a full mapping to tune that biome independently.
+or copy the values into a full mapping to tune that biome independently. A
+profile accepts either `soil-fertility` or the legacy `fertility` key.
 
-To adopt the expanded ore rules, back up `plugins/dynamic-biomes/ore-drops.yml`.
-In a separate directory, extract the defaults with
-`jar xf /path/to/dynamic-biomes-1.0.0.jar ore-drops.yml` using the new JAR.
-Copy missing biome blocks into the server file. For biomes already configured,
-add missing ore entries under `ores` and keep your existing rules. Run
-`/db reload` after saving the changes.
+Both crop files include a commented override example. A biome override
+replaces the entire rule for that crop. Other crops use their global rules.
+The replacement rule uses a factor of 1.0 for any season it omits. Growth
+also accepts the legacy direct crop map within each biome. Yield also
+accepts legacy root-level biome entries alongside global `crops`. Use one
+override form per growth biome and one biome layout per yield file.
+
+Ore rules go under `biomes → <biome> → ores → <ore>`, with `multiplier → min/max`
+and optional numeric `seasonal-factors` keyed by season ID. The optional
+`defaults → multiplier → min/max` applies to each supported ore in listed
+biomes. Use `<biome>: {}` to inherit all defaults. An explicit ore rule
+replaces its default, and an omitted season uses 1.0. Without defaults,
+each listed biome needs at least one ore rule. Unlisted biomes keep vanilla
+drops and report an unsupported ore policy in `/db inspect` when a biome
+profile is available.
+
+Existing ore files can use the legacy root-level biome map, flat or nested
+bounds, and `seasonal-adjustments` with `multiplier-factor` entries. A blank
+legacy `seasonal-adjustments` uses neutral factors. Existing breeding files can
+use a root-level animal map with direct season chances. Use one root layout
+per file.
 
 Ore and tree rules apply in biomes with a matching `biome-profiles.yml` entry.
 Startup and successful reload log a warning for explicit biome or seasonal rules

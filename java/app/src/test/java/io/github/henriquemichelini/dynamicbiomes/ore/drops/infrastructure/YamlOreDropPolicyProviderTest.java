@@ -17,12 +17,14 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.yaml.snakeyaml.Yaml;
 
 class YamlOreDropPolicyProviderTest {
@@ -40,7 +42,10 @@ class YamlOreDropPolicyProviderTest {
         Path policyPath = bundledResourcePath("ore-drops.yml");
         OreDropPolicyProvider policies = new YamlOreDropPolicyProvider(policyPath).load();
         Yaml yaml = new Yaml();
-        Map<?, ?> bundledPolicies = yaml.load(Files.readString(policyPath));
+        Map<?, ?> oreRoot = yaml.load(Files.readString(policyPath));
+        assertEquals(Set.of("defaults", "biomes"), oreRoot.keySet());
+        assertEquals(Map.of("multiplier", Map.of("min", 1.0, "max", 1.0)), oreRoot.get("defaults"));
+        Map<?, ?> bundledPolicies = (Map<?, ?>) oreRoot.get("biomes");
         Map<?, ?> profileRoot = yaml.load(Files.readString(bundledResourcePath("biome-profiles.yml")));
         Map<?, ?> biomeProfiles = (Map<?, ?>) profileRoot.get("profiles");
 
@@ -70,8 +75,14 @@ class YamlOreDropPolicyProviderTest {
             BiomeId biomeId = new BiomeId((String) biomeEntry.getKey());
             OreDropPolicy policy = policies.policyFor(biomeId);
             Map<?, ?> biomePolicy = (Map<?, ?>) biomeEntry.getValue();
-            Map<?, ?> oreRules = (Map<?, ?>) biomePolicy.get("ores");
-            assertEquals(forestMaximums.keySet(), oreRules.keySet(), biomeId.value());
+            if (biomeId.equals(FOREST)) {
+                Map<?, ?> oreRules = (Map<?, ?>) biomePolicy.get("ores");
+                assertEquals(forestMaximums.keySet(), oreRules.keySet());
+                forestMaximums.forEach((ore, max) ->
+                    assertEquals(Map.of("multiplier", Map.of("min", 1.0, "max", max)), oreRules.get(ore), ore));
+            } else {
+                assertTrue(biomePolicy.isEmpty(), biomeId.value());
+            }
 
             for (var oreEntry : forestMaximums.entrySet()) {
                 String oreKey = oreEntry.getKey();
@@ -82,10 +93,124 @@ class YamlOreDropPolicyProviderTest {
                     policy.multiplierRangeFor(new OreKind(oreKey)),
                     rulePath
                 );
-                Map<?, ?> oreRule = (Map<?, ?>) oreRules.get(oreKey);
-                assertEquals(Set.of("min", "max"), oreRule.keySet(), rulePath);
+                for (String season : Set.of("spring", "summer", "autumn", "winter")) {
+                    assertEquals(1.0, policy.seasonalMultiplierFactorFor(new OreKind(oreKey),
+                        new SeasonId("minecraft:" + season)), rulePath);
+                }
             }
         }
+    }
+
+    @Test
+    void loadsDefaultsOnlyForListedBiomesAndReplacesThemWithExplicitRules() throws IOException {
+        Path policyFile = writePolicy("""
+            defaults:
+              multiplier:
+                min: 0.8
+                max: 1.0
+            biomes:
+              minecraft:forest:
+                ores:
+                  minecraft:iron_ore:
+                    multiplier:
+                      min: 1.25
+                      max: 1.5
+                    seasonal-factors:
+                      minecraft:winter: 0.5
+              minecraft:desert: {}
+              minecraft:plains:
+                ores: {}
+            """);
+        Set<BiomeId> configuredBiomes = new HashSet<>();
+        Set<SeasonId> configuredSeasons = new HashSet<>();
+        OreDropPolicyProvider provider = new YamlOreDropPolicyProvider(policyFile)
+            .load(configuredBiomes::add, configuredSeasons::add);
+        var desert = new BiomeId("minecraft:desert");
+        var plains = new BiomeId("minecraft:plains");
+        var inherited = new OreDropMultiplierRange(0.8, 1.0);
+
+        assertEquals(Set.of(FOREST, desert, plains), configuredBiomes);
+        assertEquals(Set.of(WINTER), configuredSeasons);
+        assertEquals(new OreDropMultiplierRange(1.25, 1.5), provider.policyFor(FOREST).multiplierRangeFor(IRON_ORE));
+        assertEquals(0.5, provider.policyFor(FOREST).seasonalMultiplierFactorFor(IRON_ORE, WINTER));
+        assertEquals(1.0, provider.policyFor(FOREST).seasonalMultiplierFactorFor(IRON_ORE, SUMMER));
+        var coal = new OreKind("minecraft:coal_ore");
+        assertEquals(inherited, provider.policyFor(FOREST).multiplierRangeFor(coal));
+        assertEquals(1.0, provider.policyFor(FOREST).seasonalMultiplierFactorFor(coal, WINTER));
+        assertEquals(inherited, provider.policyFor(desert).multiplierRangeFor(IRON_ORE));
+        assertEquals(1.0, provider.policyFor(desert).seasonalMultiplierFactorFor(IRON_ORE, WINTER));
+        assertEquals(inherited, provider.policyFor(plains).multiplierRangeFor(IRON_ORE));
+        assertThrows(UnsupportedOreDropConfigurationException.class,
+            () -> provider.policyFor(new BiomeId("minecraft:swamp")));
+    }
+
+    @Test
+    void emptyBiomeMapKeepsDefaultsFromApplyingAnywhere() throws IOException {
+        var provider = new YamlOreDropPolicyProvider(writePolicy("""
+            defaults:
+              multiplier:
+                min: 1.0
+                max: 1.0
+            biomes: {}
+            """)).load();
+
+        assertThrows(UnsupportedOreDropConfigurationException.class, () -> provider.policyFor(FOREST));
+    }
+
+    @Test
+    void canonicalLayoutWithoutDefaultsOnlySupportsExplicitOres() throws IOException {
+        var provider = new YamlOreDropPolicyProvider(writePolicy("""
+            biomes:
+              minecraft:forest:
+                ores:
+                  minecraft:iron_ore:
+                    multiplier:
+                      min: 1.1
+                      max: 1.2
+            """)).load();
+
+        assertEquals(new OreDropMultiplierRange(1.1, 1.2), provider.policyFor(FOREST).multiplierRangeFor(IRON_ORE));
+        assertThrows(UnsupportedOreDropConfigurationException.class,
+            () -> provider.policyFor(FOREST).multiplierRangeFor(new OreKind("minecraft:coal_ore")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "biomes: {}\nminecraft:forest: {ores: {minecraft:iron_ore: {min: 1, max: 1}}}",
+        "defaults: {multiplier: {min: 1, max: 1}}\nminecraft:forest: {ores: {}}",
+        "biomes: {}\nextra: {}",
+        "biomes: []",
+        "biomes: {minecraft:forest: {}}",
+        "biomes: {minecraft:forest: {ores: {}}}",
+        "biomes: {minecraft:forest: {ores: null}}",
+        "biomes: {}\ndefaults: {min: 1, max: 1}",
+        "biomes: {}\ndefaults: {multiplier: {min: 1, max: 1}, seasonal-factors: {}}",
+        "biomes: {}\ndefaults: {multiplier: {min: 1, max: 0.5}}",
+        "biomes: {}\ndefaults: {multiplier: {min: '1', max: 1}}",
+        "biomes: {}\ndefaults: {multiplier: {min: 1, min: 2, max: 2}}"
+    })
+    void rejectsInvalidCanonicalLayouts(String yaml) throws IOException {
+        var provider = new YamlOreDropPolicyProvider(writePolicy(yaml));
+        assertThrows(IllegalArgumentException.class, provider::load);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "seasonal-factors: {minecraft:winter: {multiplier-factor: 1}}",
+        "seasonal-factors: {minecraft:winter: 1, minecraft:winter: 2}",
+        "seasonal-factors: {minecraft:winter: 0}",
+        "seasonal-factors: {minecraft:winter: .nan}",
+        "seasonal-factors: null",
+        "seasonal-factors: {}, seasonal-adjustments: {}"
+    })
+    void rejectsInvalidCanonicalSeasonalFactors(String seasonalFields) throws IOException {
+        var provider = new YamlOreDropPolicyProvider(writePolicy("""
+            biomes:
+              minecraft:forest:
+                ores:
+                  minecraft:iron_ore: {multiplier: {min: 1, max: 1}, %s}
+            """.formatted(seasonalFields)));
+        assertThrows(IllegalArgumentException.class, provider::load);
     }
 
     private static Path bundledResourcePath(String name) throws URISyntaxException {
@@ -242,8 +367,9 @@ class YamlOreDropPolicyProviderTest {
         assertEquals(0.85, policy.seasonalMultiplierFactorFor(IRON_ORE, WINTER));
     }
 
-    @Test
-    void seasonalAdjustmentsAreOptional() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"", "seasonal-adjustments:"})
+    void seasonalAdjustmentsAreOptional(String seasonalSettings) throws IOException {
         Path policyFile = writePolicy(
             """
             minecraft:forest:
@@ -251,7 +377,8 @@ class YamlOreDropPolicyProviderTest {
                 minecraft:iron_ore:
                   min: 1.0
                   max: 1.2
-            """
+                  %s
+            """.formatted(seasonalSettings)
         );
 
         OreDropPolicy policy = new YamlOreDropPolicyProvider(policyFile)

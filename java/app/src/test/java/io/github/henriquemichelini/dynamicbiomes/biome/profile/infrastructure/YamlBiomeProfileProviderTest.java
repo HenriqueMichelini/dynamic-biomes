@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.yaml.snakeyaml.Yaml;
 
 class YamlBiomeProfileProviderTest {
@@ -91,6 +92,34 @@ class YamlBiomeProfileProviderTest {
             ),
             profile
         );
+    }
+
+    @Test
+    void acceptsSoilFertilityAndKeepsTheIdentityOfAliasedProfiles() throws IOException {
+        var profiles = new YamlBiomeProfileProvider(writeProfiles("""
+            profiles:
+              minecraft:plains: &plains
+                climate:
+                  humidity: 0.4
+                  temperature: 0.8
+                soil-fertility: 0.7
+              minecraft:sunflower_plains: *plains
+            """)).load();
+
+        assertProfiles(profiles, 0.8, 0.4, 0.7, "plains", "sunflower_plains");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "soil-fertility: 0.7, fertility: 0.7",
+        "soil-fertility: 0.7, soil-fertility: 0.8",
+        "soil-fertility: '0.7'",
+        "soil-fertility: 0.7, soil-fertilty: 0.8"
+    })
+    void rejectsInvalidFertilityFields(String fields) throws IOException {
+        Path profile = writeProfiles("profiles:\n  minecraft:plains: {climate: {humidity: 0.4, temperature: 0.8}, "
+            + fields + "}");
+        assertThrows(IllegalArgumentException.class, () -> new YamlBiomeProfileProvider(profile).load());
     }
 
     @Test

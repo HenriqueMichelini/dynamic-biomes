@@ -3,6 +3,7 @@ package io.github.henriquemichelini.dynamicbiomes.ore.identity.infrastructure;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.bukkit.Material;
 
 public final class PaperOreMaterialMapper {
@@ -50,6 +51,8 @@ public final class PaperOreMaterialMapper {
         )
     );
 
+    private static final Set<OreKind> SUPPORTED_ORE_KINDS = Set.copyOf(ORE_KINDS.values());
+
     private PaperOreMaterialMapper() {}
 
     public static Optional<OreKind> oreKindFor(Material material) {
@@ -61,6 +64,10 @@ public final class PaperOreMaterialMapper {
     }
 
     public static boolean supportsOreKind(OreKind oreKind) {
-        return ORE_KINDS.containsValue(oreKind);
+        return SUPPORTED_ORE_KINDS.contains(oreKind);
+    }
+
+    public static Set<OreKind> supportedOreKinds() {
+        return SUPPORTED_ORE_KINDS;
     }
 }

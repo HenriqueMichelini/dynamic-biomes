@@ -67,7 +67,11 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
     private static BiomeProfile readProfile(BiomeId biomeId, Object value) {
         String profilePath = "profiles." + biomeId.value();
         Map<?, ?> profile = requiredMapValue(value, profilePath);
-        rejectUnknownKeys(profile, Set.of("climate", "fertility"), profilePath + ".");
+        rejectUnknownKeys(profile, Set.of("climate", "soil-fertility", "fertility"), profilePath + ".");
+        if (profile.containsKey("soil-fertility") && profile.containsKey("fertility")) {
+            throw new IllegalArgumentException("Use only one of soil-fertility and fertility in " + profilePath);
+        }
+        String fertilityKey = profile.containsKey("fertility") ? "fertility" : "soil-fertility";
         Map<?, ?> climate = requiredMap(profile, "climate", profilePath + ".climate");
         rejectUnknownKeys(climate, Set.of("humidity", "temperature"), profilePath + ".climate.");
 
@@ -77,7 +81,7 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
                 new Humidity(requiredNumber(climate, "humidity", biomeId)),
                 new Temperature(requiredNumber(climate, "temperature", biomeId))
             ),
-            new Fertility(requiredNumber(profile, "fertility", biomeId))
+            new Fertility(requiredNumber(profile, fertilityKey, biomeId))
         );
     }
 

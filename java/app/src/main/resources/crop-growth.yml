@@ -1,4 +1,7 @@
-# Crop rules apply to all supported biome profiles. Optional biomes entries override individual crops.
+# Growth chances allow a fraction of eligible attempts from 0.0 to 1.0.
+# Seasonal factors are non-negative, with 1.0 for an omitted season. Chances are capped at 1.0.
+# A biome override replaces the entire crop rule. Other crops use their global rules.
+# A crop with no applicable rule uses vanilla growth.
 crops:
   wheat:
     growth-chance: 0.75
@@ -28,3 +31,12 @@ crops:
       minecraft:summer: 1.00
       minecraft:autumn: 0.85
       minecraft:winter: 0.65
+
+# Uncomment this example to customize wheat in forest.
+# biomes:
+#   minecraft:forest:
+#     crops:
+#       wheat:
+#         growth-chance: 0.70
+#         seasonal-factors:
+#           minecraft:winter: 0.60

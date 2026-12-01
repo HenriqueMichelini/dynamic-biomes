@@ -1,3 +1,6 @@
+# Temperature and humidity adjustments range from -1.0 to 1.0.
+# Each adjustment scales the biome value by 1 plus the adjustment.
+# Every season in the calendar needs a profile.
 profiles:
   minecraft:spring:
     climate-adjustment:

@@ -1,102 +1,138 @@
-# Each alias shares a named profile. Replace the alias with a mapping to tune a single biome.
+# Temperature, humidity, and soil fertility use a 0.0–1.0 scale.
+# A biome without a profile uses vanilla gameplay where a profile is needed.
+# Aliases share values. Replace an alias with a full mapping to tune one biome.
 profiles:
   minecraft:forest:
     climate:
       humidity: 0.50
       temperature: 0.50
-    fertility: 0.50
+    soil-fertility: 0.50
 
   minecraft:birch_forest: &birch_forest
-    climate: {temperature: 0.51, humidity: 0.48}
-    fertility: 0.57
+    climate:
+      humidity: 0.48
+      temperature: 0.51
+    soil-fertility: 0.57
   minecraft:old_growth_birch_forest: *birch_forest
   minecraft:flower_forest: *birch_forest
 
   minecraft:dark_forest: &dark_forest
-    climate: {temperature: 0.48, humidity: 0.55}
-    fertility: 0.56
+    climate:
+      humidity: 0.55
+      temperature: 0.48
+    soil-fertility: 0.56
   minecraft:pale_garden: *dark_forest
 
   minecraft:plains: &plains
-    climate: {temperature: 0.64, humidity: 0.51}
-    fertility: 0.86
+    climate:
+      humidity: 0.51
+      temperature: 0.64
+    soil-fertility: 0.86
   minecraft:sunflower_plains: *plains
 
   minecraft:meadow: &meadow
-    climate: {temperature: 0.53, humidity: 0.45}
-    fertility: 0.69
+    climate:
+      humidity: 0.45
+      temperature: 0.53
+    soil-fertility: 0.69
   minecraft:cherry_grove: *meadow
 
   minecraft:taiga: &taiga
-    climate: {temperature: 0.42, humidity: 0.57}
-    fertility: 0.80
+    climate:
+      humidity: 0.57
+      temperature: 0.42
+    soil-fertility: 0.80
   minecraft:old_growth_pine_taiga: *taiga
   minecraft:old_growth_spruce_taiga: *taiga
 
   minecraft:snowy_plains: &snowy_plains
-    climate: {temperature: 0.34, humidity: 0.51}
-    fertility: 0.69
+    climate:
+      humidity: 0.51
+      temperature: 0.34
+    soil-fertility: 0.69
   minecraft:snowy_taiga: *snowy_plains
   minecraft:grove: *snowy_plains
 
   minecraft:snowy_slopes: &snowy_slopes
-    climate: {temperature: 0.29, humidity: 0.47}
-    fertility: 0.62
+    climate:
+      humidity: 0.47
+      temperature: 0.29
+    soil-fertility: 0.62
   minecraft:jagged_peaks: *snowy_slopes
   minecraft:frozen_peaks: *snowy_slopes
   minecraft:ice_spikes: *snowy_slopes
 
   minecraft:windswept_hills: &windswept_hills
-    climate: {temperature: 0.43, humidity: 0.49}
-    fertility: 0.63
+    climate:
+      humidity: 0.49
+      temperature: 0.43
+    soil-fertility: 0.63
   minecraft:windswept_gravelly_hills: *windswept_hills
   minecraft:windswept_forest: *windswept_hills
   minecraft:stony_shore: *windswept_hills
 
   minecraft:stony_peaks:
-    climate: {temperature: 0.55, humidity: 0.43}
-    fertility: 0.60
+    climate:
+      humidity: 0.43
+      temperature: 0.55
+    soil-fertility: 0.60
 
   minecraft:savanna: &savanna
-    climate: {temperature: 0.75, humidity: 0.40}
-    fertility: 0.63
+    climate:
+      humidity: 0.40
+      temperature: 0.75
+    soil-fertility: 0.63
   minecraft:savanna_plateau: *savanna
   minecraft:windswept_savanna: *savanna
 
   minecraft:desert:
-    climate: {temperature: 0.79, humidity: 0.35}
-    fertility: 0.66
+    climate:
+      humidity: 0.35
+      temperature: 0.79
+    soil-fertility: 0.66
 
   minecraft:badlands: &badlands
-    climate: {temperature: 0.77, humidity: 0.37}
-    fertility: 0.65
+    climate:
+      humidity: 0.37
+      temperature: 0.77
+    soil-fertility: 0.65
   minecraft:wooded_badlands: *badlands
   minecraft:eroded_badlands: *badlands
 
   minecraft:jungle: &jungle
-    climate: {temperature: 0.69, humidity: 0.68}
-    fertility: 0.76
+    climate:
+      humidity: 0.68
+      temperature: 0.69
+    soil-fertility: 0.76
   minecraft:sparse_jungle: *jungle
   minecraft:bamboo_jungle: *jungle
 
   minecraft:swamp: &swamp
-    climate: {temperature: 0.57, humidity: 0.68}
-    fertility: 0.78
+    climate:
+      humidity: 0.68
+      temperature: 0.57
+    soil-fertility: 0.78
   minecraft:mangrove_swamp: *swamp
 
   minecraft:river:
-    climate: {temperature: 0.54, humidity: 0.57}
-    fertility: 0.71
+    climate:
+      humidity: 0.57
+      temperature: 0.54
+    soil-fertility: 0.71
 
   minecraft:beach: &beach
-    climate: {temperature: 0.54, humidity: 0.51}
-    fertility: 0.55
+    climate:
+      humidity: 0.51
+      temperature: 0.54
+    soil-fertility: 0.55
   minecraft:ocean: *beach
   minecraft:deep_ocean: *beach
 
   minecraft:snowy_beach: &snowy_beach
-    climate: {temperature: 0.37, humidity: 0.53}
-    fertility: 0.59
+    climate:
+      humidity: 0.53
+      temperature: 0.37
+    soil-fertility: 0.59
   minecraft:frozen_river: *snowy_beach
   minecraft:cold_ocean: *snowy_beach
   minecraft:deep_cold_ocean: *snowy_beach
@@ -104,20 +140,28 @@ profiles:
   minecraft:deep_frozen_ocean: *snowy_beach
 
   minecraft:lukewarm_ocean: &lukewarm_ocean
-    climate: {temperature: 0.67, humidity: 0.48}
-    fertility: 0.55
+    climate:
+      humidity: 0.48
+      temperature: 0.67
+    soil-fertility: 0.55
   minecraft:deep_lukewarm_ocean: *lukewarm_ocean
   minecraft:warm_ocean: *lukewarm_ocean
 
   minecraft:mushroom_fields:
-    climate: {temperature: 0.52, humidity: 0.55}
-    fertility: 0.69
+    climate:
+      humidity: 0.55
+      temperature: 0.52
+    soil-fertility: 0.69
 
   minecraft:lush_caves:
-    climate: {temperature: 0.50, humidity: 0.63}
-    fertility: 0.73
+    climate:
+      humidity: 0.63
+      temperature: 0.50
+    soil-fertility: 0.73
 
   minecraft:dripstone_caves: &dripstone_caves
-    climate: {temperature: 0.45, humidity: 0.52}
-    fertility: 0.60
+    climate:
+      humidity: 0.52
+      temperature: 0.45
+    soil-fertility: 0.60
   minecraft:deep_dark: *dripstone_caves

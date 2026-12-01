@@ -118,9 +118,20 @@ animal-breeding.yml  -> animals/breeding
 ```
 
 The bundled biome profiles cover Minecraft 1.21.4's 54 Overworld-tagged biomes.
-Their IDs and environmental values are checked in `YamlBiomeProfileProviderTest`.
-`YamlOreDropPolicyProviderTest` checks that the bundled ore rules cover the same
-IDs, preserve the original forest ranges, and use neutral ranges elsewhere.
+`YamlBiomeProfileProviderTest` checks their IDs, aliases, and environmental
+values. Biome profiles use `soil-fertility` and accept the legacy `fertility` key.
+`YamlOreDropPolicyProviderTest` checks the effective rules for all 54 listed
+biomes and 16 supported ores. Forest has explicit ranges under
+`biomes → <biome> → ores → <ore>`. The other listed biomes inherit the shared
+`defaults → multiplier → min/max` range of `1.0–1.0`. Unlisted biomes use vanilla
+ore drops.
+
+Crop policies use global `crops` and complete per-crop replacements under
+`biomes → <biome> → crops → <crop>`. Breeding probabilities use
+`animals → <animal> → seasonal-chances → <season>`. Keep compatibility handling
+for legacy forms in the owning loaders and validate the entire candidate before
+installing it. Preserve existing server YAML bytes during startup and reload.
+See the runtime configuration rules in `ARCHITECTURE.md` for supported forms.
 
 `ore/origin` owns runtime state in `ore-origins.sqlite`. The legacy
 `ore-origins.yml` is a one-time migration source retained for recovery. See

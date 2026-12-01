@@ -2,15 +2,18 @@ package io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructur
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.InvalidAnimalBreedingPolicyException;
+import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,6 +51,54 @@ class YamlAnimalBreedingPolicyProviderTest {
         for (AnimalKind animal : AnimalKind.values()) {
             assertTrue(provider.policyFor(animal).isEmpty());
         }
+    }
+
+    @Test
+    void loadsCanonicalChancesAndReportsConfiguredSeasons() throws IOException {
+        Path policyFile = Files.writeString(tempDirectory.resolve("animal-breeding.yml"), """
+            animals:
+              cow:
+                seasonal-chances:
+                  minecraft:winter: 0.4
+              sheep:
+                seasonal-chances: {}
+            """);
+        var configuredSeasons = new ArrayList<SeasonId>();
+        var provider = new YamlAnimalBreedingPolicyProvider(policyFile, configuredSeasons::add);
+        SeasonId winter = new SeasonId("minecraft:winter");
+        SeasonId spring = new SeasonId("minecraft:spring");
+
+        assertEquals(List.of(winter), configuredSeasons);
+        assertEquals(0.4, provider.policyFor(AnimalKind.COW).orElseThrow().seasonalChances().get(winter));
+        assertEquals(1, provider.policyFor(AnimalKind.COW).orElseThrow().offspringCount(spring, 1.0, () -> 0.5));
+        assertEquals(1, provider.policyFor(AnimalKind.SHEEP).orElseThrow().offspringCount(winter, 1.0, () -> 0.5));
+        assertTrue(provider.policyFor(AnimalKind.PIG).isEmpty());
+    }
+
+    @Test
+    void bundledPolicyLeavesEveryAnimalAtItsNeutralBase() throws Exception {
+        var resource = getClass().getClassLoader().getResource("animal-breeding.yml");
+        assertNotNull(resource);
+        var provider = new YamlAnimalBreedingPolicyProvider(Path.of(resource.toURI()));
+
+        for (AnimalKind animal : AnimalKind.values()) {
+            assertTrue(provider.policyFor(animal).isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "animals: {}\ncow: {}",
+        "animals: []",
+        "animals: {cow: {minecraft:winter: 0.5}}",
+        "animals: {cow: {seasonal-chances: {}, minecraft:winter: 0.5}}",
+        "animals: {cow: {seasonal-chances: null}}",
+        "animals: {cow: {seasonal-chances: {minecraft:winter: '0.5'}}}",
+        "animals: {cow: {seasonal-chances: {minecraft:winter: 0.5, minecraft:winter: 0.7}}}",
+        "animals: {villager: {seasonal-chances: {}}}"
+    })
+    void rejectsInvalidCanonicalPolicies(String yaml) throws IOException {
+        assertThrows(IllegalArgumentException.class, () -> load(yaml));
     }
 
     @ParameterizedTest

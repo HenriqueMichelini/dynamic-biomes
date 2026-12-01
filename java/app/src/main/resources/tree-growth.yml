@@ -1,5 +1,5 @@
-# Growth chance is the fraction of eligible vanilla tree generation attempts to allow.
-# Seasonal factors multiply the chance, capped at 1.0. An unlisted season uses 1.0.
+# Growth chances allow a fraction of eligible tree generation attempts from 0.0 to 1.0.
+# Non-negative seasonal factors multiply the chance, capped at 1.0. An unlisted season uses 1.0.
 # Unlisted biomes use vanilla growth. Set biomes to {} to disable all policies.
 # Paper 1.21.4 reports dispenser bone meal as natural growth, so it can use these policies.
 biomes:

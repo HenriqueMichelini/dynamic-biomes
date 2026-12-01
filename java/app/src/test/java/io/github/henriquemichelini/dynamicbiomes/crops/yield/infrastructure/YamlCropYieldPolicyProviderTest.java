@@ -13,6 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class YamlCropYieldPolicyProviderTest {
     private static final BiomeId FOREST = new BiomeId("minecraft:forest");
@@ -135,6 +137,54 @@ class YamlCropYieldPolicyProviderTest {
         assertEquals(1.0, provider.policyFor(FOREST).seasonalFactorFor(CropKind.WHEAT, SPRING));
         assertEquals(0.6, provider.policyFor(FOREST).multiplierRangeFor(CropKind.CARROTS).minimum());
         assertEquals(0.9, provider.policyFor(DESERT).multiplierRangeFor(CropKind.WHEAT).minimum());
+    }
+
+    @Test
+    void loadsCanonicalOverridesAndEmptyCropMaps() throws Exception {
+        var provider = providerFor("""
+            crops:
+              wheat:
+                multiplier:
+                  min: 0.9
+                  max: 1.1
+                seasonal-factors:
+                  minecraft:spring: 1.2
+              carrots:
+                multiplier:
+                  min: 0.6
+                  max: 0.8
+            biomes:
+              minecraft:forest:
+                crops:
+                  wheat:
+                    multiplier:
+                      min: 0.5
+                      max: 0.7
+              minecraft:desert:
+                crops: {}
+            """);
+
+        assertEquals(0.5, provider.policyFor(FOREST).multiplierRangeFor(CropKind.WHEAT).minimum());
+        assertEquals(1.0, provider.policyFor(FOREST).seasonalFactorFor(CropKind.WHEAT, SPRING));
+        assertEquals(0.6, provider.policyFor(FOREST).multiplierRangeFor(CropKind.CARROTS).minimum());
+        assertEquals(1.2, provider.policyFor(DESERT).seasonalFactorFor(CropKind.WHEAT, SPRING));
+
+        var empty = providerFor("crops: {}\nbiomes: {}");
+        assertThrows(UnsupportedCropYieldPolicyException.class, () -> empty.policyFor(FOREST));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "biomes: {}\nminecraft:forest: {crops: {}}",
+        "biomes: {}\nextra: {}",
+        "biomes: []",
+        "biomes: {minecraft:forest: {wheat: {multiplier: {min: 1, max: 1}}}}",
+        "biomes: {minecraft:forest: {crops: {}, ores: {}}}",
+        "biomes: {minecraft:forest: {crops: null}}",
+        "biomes: {minecraft:forest: {crops: {wheat: {multiplier: {min: 1, min: 2, max: 3}}}}}"
+    })
+    void rejectsInvalidCanonicalLayouts(String yaml) {
+        assertThrows(IllegalArgumentException.class, () -> providerFor(yaml));
     }
 
     @Test

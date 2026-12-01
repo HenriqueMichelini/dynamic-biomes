@@ -1,10 +1,13 @@
-# Seasons in advancement order. Each ID needs a profile in season-profiles.yml.
+# Seasons advance in this order. Each ID needs a profile in season-profiles.yml.
+# Omitting the calendar uses spring, summer, autumn, then winter.
 calendar:
   - minecraft:spring
   - minecraft:summer
   - minecraft:autumn
   - minecraft:winter
 
+# Delays are whole server ticks. Use a non-negative initial delay and a positive interval.
+# Set enabled to false to advance only by command.
 advancement:
   enabled: false
   initial-delay-ticks: 24000

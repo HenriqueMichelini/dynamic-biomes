@@ -25,6 +25,10 @@ import org.yaml.snakeyaml.error.YAMLException;
 
 public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
 
+    private static final String BIOMES_KEY = "biomes";
+    private static final String DEFAULTS_KEY = "defaults";
+    private static final String ORES_KEY = "ores";
+    private static final String SEASONAL_FACTORS_KEY = "seasonal-factors";
     private static final String MULTIPLIER_KEY = "multiplier";
     private static final String MIN_KEY = "min";
     private static final String MAX_KEY = "max";
@@ -48,15 +52,22 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
 
     public OreDropPolicyProvider load(Consumer<BiomeId> configuredBiome, Consumer<SeasonId> configuredSeason) {
         Map<?, ?> root = loadRoot();
-        Map<BiomeId, OreDropPolicy> policies = new LinkedHashMap<>();
+        Map<?, ?> biomes = root;
+        Map<OreKind, OreDropOreRule> defaultRules = Map.of();
+        if (root.containsKey(BIOMES_KEY) || root.containsKey(DEFAULTS_KEY)) {
+            rejectUnknownKeys(root, "ore drop policy root", BIOMES_KEY, DEFAULTS_KEY);
+            biomes = requiredMap(root, BIOMES_KEY, "ore drop policy root.biomes");
+            defaultRules = parseDefaultRules(root);
+        }
 
-        for (Map.Entry<?, ?> policyEntry : root.entrySet()) {
+        Map<BiomeId, OreDropPolicy> policies = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> policyEntry : biomes.entrySet()) {
             BiomeId configuredBiomeId = new BiomeId(
                 requiredKey(policyEntry.getKey(), "biome policy key")
             );
             OreDropPolicy previous = policies.put(
                 configuredBiomeId,
-                parsePolicy(configuredBiomeId, policyEntry.getValue(), configuredSeason)
+                parsePolicy(configuredBiomeId, policyEntry.getValue(), defaultRules, configuredSeason)
             );
             configuredBiome.accept(configuredBiomeId);
             if (previous != null) {
@@ -84,19 +95,32 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
         return policy;
     }
 
+    private static Map<OreKind, OreDropOreRule> parseDefaultRules(Map<?, ?> root) {
+        if (!root.containsKey(DEFAULTS_KEY)) {
+            return Map.of();
+        }
+
+        String path = "ore drop policy root.defaults";
+        Map<?, ?> defaults = requiredMap(root, DEFAULTS_KEY, path);
+        rejectUnknownKeys(defaults, path, MULTIPLIER_KEY);
+        OreDropOreRule rule = new OreDropOreRule(parseMultiplierRange(defaults, path), Map.of());
+        Map<OreKind, OreDropOreRule> rules = new LinkedHashMap<>();
+        PaperOreMaterialMapper.supportedOreKinds().forEach(oreKind -> rules.put(oreKind, rule));
+        return rules;
+    }
+
     private static OreDropPolicy parsePolicy(
         BiomeId biomeId,
         Object policyValue,
+        Map<OreKind, OreDropOreRule> defaultRules,
         Consumer<SeasonId> configuredSeason
     ) {
         String policyDescription = "policy '" + biomeId.value() + "'";
         Map<?, ?> policy = requiredMapValue(policyValue, policyDescription);
-        rejectUnknownKeys(policy, policyDescription, "ores");
-        Map<?, ?> ores = requiredMap(
-            policy,
-            "ores",
-            policyDescription + ".ores"
-        );
+        rejectUnknownKeys(policy, policyDescription, ORES_KEY);
+        Map<?, ?> ores = policy.isEmpty() && !defaultRules.isEmpty()
+            ? Map.of()
+            : requiredMap(policy, ORES_KEY, policyDescription + ".ores");
         Map<OreKind, OreDropOreRule> rules = new LinkedHashMap<>();
 
         for (Map.Entry<?, ?> oreEntry : ores.entrySet()) {
@@ -111,14 +135,11 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
                 oreEntry.getValue(),
                 rulePath
             );
-            rejectUnknownKeys(oreRule, rulePath, MULTIPLIER_KEY, MIN_KEY, MAX_KEY, SEASONAL_ADJUSTMENTS_KEY);
-            OreDropMultiplierRange multiplierRange = parseMultiplierRange(
-                oreRule,
-                biomeId,
-                oreKind
-            );
+            rejectUnknownKeys(oreRule, rulePath,
+                MULTIPLIER_KEY, MIN_KEY, MAX_KEY, SEASONAL_FACTORS_KEY, SEASONAL_ADJUSTMENTS_KEY);
+            OreDropMultiplierRange multiplierRange = parseMultiplierRange(oreRule, rulePath);
             Map<SeasonId, OreDropSeasonalAdjustment> seasonalAdjustments =
-                parseSeasonalAdjustments(oreRule, biomeId, oreKind, configuredSeason);
+                parseSeasonalAdjustments(oreRule, rulePath, configuredSeason);
             OreDropOreRule previous = rules.put(
                 oreKind,
                 new OreDropOreRule(multiplierRange, seasonalAdjustments)
@@ -130,44 +151,42 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
             }
         }
 
+        defaultRules.forEach(rules::putIfAbsent);
         return new OreDropPolicy(biomeId, rules);
     }
 
-    private static OreDropMultiplierRange parseMultiplierRange(
-        Map<?, ?> oreRule,
-        BiomeId biomeId,
-        OreKind oreKind
-    ) {
-        String rulePath = "policy '" + biomeId.value() + "'.ores." + oreKind.value();
+    private static OreDropMultiplierRange parseMultiplierRange(Map<?, ?> oreRule, String rulePath) {
         Map<?, ?> rangeMap = oreRule;
         if (oreRule.containsKey(MULTIPLIER_KEY)) {
             if (oreRule.containsKey(MIN_KEY) || oreRule.containsKey(MAX_KEY)) {
                 throw new IllegalArgumentException("Use either flat bounds or multiplier bounds at " + rulePath);
             }
-            String multiplierPath = rulePath + ".multiplier";
-            rangeMap = requiredMapValue(oreRule.get(MULTIPLIER_KEY), multiplierPath);
-            rejectUnknownKeys(rangeMap, multiplierPath, MIN_KEY, MAX_KEY);
+            rulePath += ".multiplier";
+            rangeMap = requiredMapValue(oreRule.get(MULTIPLIER_KEY), rulePath);
+            rejectUnknownKeys(rangeMap, rulePath, MIN_KEY, MAX_KEY);
         }
 
-        double minimum = requiredNumber(rangeMap, MIN_KEY, biomeId, oreKind);
-        double maximum = requiredNumber(rangeMap, MAX_KEY, biomeId, oreKind);
+        double minimum = requiredNumber(rangeMap.get(MIN_KEY), rulePath + ".min");
+        double maximum = requiredNumber(rangeMap.get(MAX_KEY), rulePath + ".max");
         return new OreDropMultiplierRange(minimum, maximum);
     }
 
     private static Map<SeasonId, OreDropSeasonalAdjustment> parseSeasonalAdjustments(
         Map<?, ?> oreRule,
-        BiomeId biomeId,
-        OreKind oreKind,
+        String rulePath,
         Consumer<SeasonId> configuredSeason
     ) {
-        Object adjustmentsValue = oreRule.get(SEASONAL_ADJUSTMENTS_KEY);
-        if (adjustmentsValue == null) {
+        boolean numericFactors = oreRule.containsKey(SEASONAL_FACTORS_KEY);
+        if (numericFactors && oreRule.containsKey(SEASONAL_ADJUSTMENTS_KEY)) {
+            throw new IllegalArgumentException("Use only one of seasonal-factors and seasonal-adjustments at " + rulePath);
+        }
+        if (!numericFactors && oreRule.get(SEASONAL_ADJUSTMENTS_KEY) == null) {
             return Map.of();
         }
 
-        String adjustmentsPath = "policy '" + biomeId.value() + "'.ores." +
-            oreKind.value() + "." + SEASONAL_ADJUSTMENTS_KEY;
-        Map<?, ?> adjustments = requiredMapValue(adjustmentsValue, adjustmentsPath);
+        String seasonalKey = numericFactors ? SEASONAL_FACTORS_KEY : SEASONAL_ADJUSTMENTS_KEY;
+        String adjustmentsPath = rulePath + "." + seasonalKey;
+        Map<?, ?> adjustments = requiredMap(oreRule, seasonalKey, adjustmentsPath);
         Map<SeasonId, OreDropSeasonalAdjustment> result = new LinkedHashMap<>();
 
         for (Map.Entry<?, ?> adjustmentEntry : adjustments.entrySet()) {
@@ -175,17 +194,16 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
                 requiredKey(adjustmentEntry.getKey(), adjustmentsPath + " key")
             );
             configuredSeason.accept(seasonId);
-            Map<?, ?> adjustment = requiredMapValue(
-                adjustmentEntry.getValue(),
-                adjustmentsPath + "." + seasonId.value()
-            );
-            rejectUnknownKeys(adjustment, adjustmentsPath + "." + seasonId.value(), MULTIPLIER_FACTOR_KEY);
-            double factor = requiredMultiplierFactor(
-                adjustment,
-                biomeId,
-                oreKind,
-                seasonId
-            );
+            String seasonPath = adjustmentsPath + "." + seasonId.value();
+            Object value = adjustmentEntry.getValue();
+            double factor;
+            if (numericFactors) {
+                factor = requiredNumber(value, seasonPath);
+            } else {
+                Map<?, ?> adjustment = requiredMapValue(value, seasonPath);
+                rejectUnknownKeys(adjustment, seasonPath, MULTIPLIER_FACTOR_KEY);
+                factor = requiredNumber(adjustment.get(MULTIPLIER_FACTOR_KEY), seasonPath + ".multiplier-factor");
+            }
             OreDropSeasonalAdjustment previous = result.put(
                 seasonId,
                 new OreDropSeasonalAdjustment(factor)
@@ -198,26 +216,6 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
         }
 
         return result;
-    }
-
-    private static double requiredMultiplierFactor(
-        Map<?, ?> adjustment,
-        BiomeId biomeId,
-        OreKind oreKind,
-        SeasonId seasonId
-    ) {
-        Object value = adjustment.get(MULTIPLIER_FACTOR_KEY);
-        if (!(value instanceof Number number)) {
-            throw new IllegalArgumentException(
-                "Missing required multiplier-factor for policy '" +
-                    biomeId.value() +
-                    "'.ores." +
-                    oreKind.value() +
-                    ".seasonal-adjustments." +
-                    seasonId.value()
-            );
-        }
-        return number.doubleValue();
     }
 
     private Map<?, ?> loadRoot() {
@@ -283,22 +281,9 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
         return stringKey;
     }
 
-    private static double requiredNumber(
-        Map<?, ?> range,
-        String bound,
-        BiomeId biomeId,
-        OreKind oreKind
-    ) {
-        Object value = range.get(bound);
+    private static double requiredNumber(Object value, String path) {
         if (!(value instanceof Number number)) {
-            throw new IllegalArgumentException(
-                "Missing required " +
-                    bound +
-                    " for policy '" +
-                    biomeId.value() +
-                    "'.ores." +
-                    oreKind.value()
-            );
+            throw new IllegalArgumentException("Expected a number at " + path);
         }
         return number.doubleValue();
     }

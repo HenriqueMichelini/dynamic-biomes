@@ -657,7 +657,8 @@ Add `presentation/` only when needed. Do not create empty layer packages preempt
 
 ### 18.1 Configuration and Administration
 
-`DynamicBiomes` copies missing bundled configuration files on startup. Providers
+`DynamicBiomes` copies missing bundled configuration files on startup. Existing
+gameplay YAML files stay byte-for-byte intact on startup and reload. Providers
 validate configuration into typed views before Paper registers runtime listeners
 and commands. Successful startup and reload warn about feature rules whose
 biome or season profile is missing and about biome profiles absent from the
@@ -691,7 +692,9 @@ requires a plugin restart to apply edits.
 
 The bundled `biome-profiles.yml` contains one profile per biome in Minecraft
 1.21.4's `#minecraft:is_overworld` tag. Each biome retains its own `BiomeId`
-when YAML aliases share climate and fertility values. Biome resolution uses
+when YAML aliases share climate and soil fertility values. Profiles use
+`soil-fertility` and accept the legacy `fertility` key. A profile with both
+keys fails validation. Biome resolution uses
 Paper's stored noise biome for the target block. The computed biome used by
 the client and displayed in F3 can differ at boundaries.
 
@@ -719,12 +722,21 @@ when the calendar contains only the current season.
 ### 18.3 Ores
 
 The bundled `ore-drops.yml` covers the same 54 Minecraft 1.21.4 Overworld biome
-IDs as `biome-profiles.yml`. Each biome has rules for 16 Overworld ore blocks.
-Forest keeps its original ranges. The other biomes default to a fixed `1.0`
-multiplier with no seasonal adjustments.
-Ore policy files accept flat `min` and `max` bounds or a `multiplier` mapping.
-Unknown fields, mixed bounds, and ore materials the listener cannot process
-fail configuration validation.
+IDs as `biome-profiles.yml`, with effective rules for 16 Overworld ore blocks
+per listed biome. Forest keeps its original ranges under
+`biomes → <biome> → ores → <ore>`. The other listed biomes inherit the shared
+`defaults → multiplier → min/max` range of `1.0–1.0` through empty mappings.
+The YAML provider expands the default to the ore kinds supported by the
+Paper material mapper. An explicit ore rule replaces that default and may
+define numeric `seasonal-factors` keyed by season ID. Omitted seasons use
+`1.0`. A listed biome needs at least one rule if the default is absent.
+Unlisted biomes have no ore policy, so eligible drops use the vanilla result
+and inspection reports an unsupported policy when it can resolve the biome profile.
+
+The loader accepts the legacy root-level biome map, flat bounds, and
+`seasonal-adjustments` with `multiplier-factor` entries. Mixed root layouts,
+mixed bounds or season formats in a rule, unknown fields, and unsupported
+ore materials fail configuration validation.
 
 Ore modification uses configured biome and ore rules and optional seasonal
 factors. The listener adjusts the matching ore product in Paper's captured
@@ -783,9 +795,13 @@ a multiplier.
 ### 18.4 Crops
 
 The Paper adapters support wheat, carrots, potatoes, and beetroot. The growth
-and yield files can supply crop-wide rules under `crops`. Legacy biome-specific
-rules remain valid and a configured rule for a biome and crop takes precedence
-over the crop-wide rule. The providers reject unknown configuration fields.
+and yield files can supply crop-wide rules under `crops` and optional
+replacements under `biomes → <biome> → crops → <crop>`. A replacement supplies the
+complete rule for a single crop, with a neutral factor of `1.0` for an omitted
+season. Other crops use their global rules. Growth accepts a direct crop map
+within a biome and rejects mixing it with the nested form in that biome. Yield
+accepts root-level biome entries and rejects mixing them with a `biomes`
+section. The providers reject unknown configuration fields.
 Growth and yield each preserve the vanilla result when the biome or applicable
 policy is unsupported.
 
@@ -846,7 +862,10 @@ outside 0.35–0.65 reduces the result. The final factor ranges from 0.15 to 1.5
 A missing biome or season profile gives a neutral factor of 1.0.
 
 `animal-breeding.yml` defines optional seasonal base chances for player-fed
-animals. Omitted entries use a base of 1.0. The breeding service multiplies
+animals under `animals → <animal> → seasonal-chances → <season>`. The bundled
+`animals: {}` uses a base of 1.0 for all animals and seasons. The loader also
+accepts the legacy root-level animal map with direct season chances. Mixed
+root layouts fail validation. The breeding service multiplies
 the base by climate suitability at the mother's location and caps the chance
 at 1.0. A successful attempt has a separate chance of producing one extra
 baby, equal to the amount by which suitability exceeds 1.0. Paper spawns the

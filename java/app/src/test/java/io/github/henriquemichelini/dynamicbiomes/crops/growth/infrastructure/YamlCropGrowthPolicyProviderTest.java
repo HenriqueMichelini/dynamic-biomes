@@ -19,6 +19,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class YamlCropGrowthPolicyProviderTest {
     private static final BiomeId FOREST = new BiomeId("minecraft:forest");
@@ -147,6 +149,52 @@ class YamlCropGrowthPolicyProviderTest {
         assertEquals(0.7, provider.policyFor(FOREST, CropKind.WHEAT).effectiveChanceFor(WINTER).value());
         assertEquals(0.6, provider.policyFor(FOREST, CropKind.CARROTS).configuredChance().value());
         assertEquals(0.4, provider.policyFor(DESERT, CropKind.WHEAT).effectiveChanceFor(WINTER).value());
+    }
+
+    @Test
+    void loadsCanonicalOverridesAlongsideLegacyBiomes() throws IOException {
+        Path policyFile = writePolicy("""
+            crops:
+              wheat:
+                growth-chance: 0.8
+                seasonal-factors:
+                  minecraft:winter: 0.5
+              carrots:
+                growth-chance: 0.6
+            biomes:
+              minecraft:forest:
+                crops:
+                  wheat:
+                    growth-chance: 0.7
+              minecraft:desert:
+                carrots:
+                  growth-chance: 0.3
+              minecraft:plains:
+                crops: {}
+            """);
+        var provider = new YamlCropGrowthPolicyProvider(policyFile, () -> 0.0);
+
+        assertEquals(0.7, provider.policyFor(FOREST, CropKind.WHEAT).effectiveChanceFor(WINTER).value());
+        assertEquals(0.6, provider.policyFor(FOREST, CropKind.CARROTS).configuredChance().value());
+        assertEquals(0.3, provider.policyFor(DESERT, CropKind.CARROTS).configuredChance().value());
+        assertEquals(0.4, provider.policyFor(new BiomeId("minecraft:plains"), CropKind.WHEAT)
+            .effectiveChanceFor(WINTER).value());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{crops: {}, wheat: {growth-chance: 0.5}}",
+        "{crops: {}, extra: {}}",
+        "{crops: []}",
+        "{crops: {nether_wart: {growth-chance: 0.5}}}",
+        "{crops: {wheat: {growth-chance: 0.5, growth-chance: 0.7}}}",
+        "{crops: {wheat: {growth-chance: '0.5'}}}",
+        "{crops: {wheat: {growth-chance: 0.5, seasonal-factors: null}}}"
+    })
+    void rejectsInvalidCanonicalBiomeOverrides(String biome) throws IOException {
+        Path policyFile = writePolicy("biomes:\n  minecraft:forest: " + biome);
+        assertThrows(IllegalArgumentException.class,
+            () -> new YamlCropGrowthPolicyProvider(policyFile, () -> 0.0));
     }
 
     @Test

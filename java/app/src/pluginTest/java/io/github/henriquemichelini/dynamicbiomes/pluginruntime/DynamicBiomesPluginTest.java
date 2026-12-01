@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,10 +26,8 @@ import java.util.jar.JarFile;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import org.bukkit.ExplosionResult;
-import org.bukkit.Keyed;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
@@ -47,6 +46,7 @@ import org.bukkit.plugin.Plugin;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.CommandResult;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginManagerMock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,7 +58,7 @@ class DynamicBiomesPluginTest {
 
     @BeforeEach
     void setUp() {
-        server = MockBukkit.mock(new BiomeRegistryUnavailableServer());
+        server = MockBukkit.mock();
     }
 
     @AfterEach
@@ -195,6 +195,140 @@ class DynamicBiomesPluginTest {
             assertNotNull(bundled);
             assertArrayEquals(bundled.readAllBytes(), Files.readAllBytes(oreDrops));
         }
+    }
+
+    @Test
+    void startupAndReloadPreserveExistingGameplayYamlBytes() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path dataFolder = plugin.getDataFolder().toPath();
+        Files.createDirectories(dataFolder);
+        Map<String, String> configs = new LinkedHashMap<>(Map.of(
+            "biome-profiles.yml", """
+                profiles:
+                  minecraft:forest:
+                    climate: {humidity: 0.46, temperature: 0.54}
+                    fertility: 0.63
+                """,
+            "ore-drops.yml", """
+                minecraft:forest:
+                  ores:
+                    minecraft:iron_ore:
+                      min: 1.25
+                      max: 1.5
+                      seasonal-adjustments:
+                        minecraft:winter: {multiplier-factor: 0.5}
+                """,
+            "crop-growth.yml", """
+                biomes:
+                  minecraft:forest:
+                    wheat: {growth-chance: 0.4}
+                """,
+            "crop-yields.yml", """
+                minecraft:forest:
+                  crops:
+                    wheat: {multiplier: {min: 0.5, max: 0.75}}
+                """,
+            "animal-breeding.yml", "cow: {minecraft:winter: 0.5}\n"
+        ));
+        for (String file : List.of("crop-profiles.yml", "season-profiles.yml", "season-cycle.yml", "tree-growth.yml")) {
+            try (var resource = plugin.getResource(file)) {
+                assertNotNull(resource, file);
+                configs.put(file, new String(resource.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        }
+        Map<String, byte[]> expectedBytes = new LinkedHashMap<>();
+        for (var entry : configs.entrySet()) {
+            byte[] bytes = ("# Server settings – preserve this comment\n" + entry.getValue())
+                .replace("\n", "\r\n").getBytes(StandardCharsets.UTF_8);
+            expectedBytes.put(entry.getKey(), bytes);
+            Files.write(dataFolder.resolve(entry.getKey()), bytes);
+        }
+
+        server.getPluginManager().enablePlugin(plugin);
+        assertTrue(plugin.isEnabled());
+        assertConfigBytes(dataFolder, expectedBytes);
+
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        assertConfigBytes(dataFolder, expectedBytes);
+    }
+
+    @Test
+    void inspectReportsInheritedOreRulesAfterReloadAndKeepsThemAfterFailure() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path dataFolder = plugin.getDataFolder().toPath();
+        Files.createDirectories(dataFolder);
+        Path oreDrops = dataFolder.resolve("ore-drops.yml");
+        Files.writeString(oreDrops, """
+            minecraft:forest:
+              ores:
+                minecraft:iron_ore: {min: 1.25, max: 1.5}
+            """);
+        server.getPluginManager().enablePlugin(plugin);
+        assertTrue(plugin.isEnabled());
+
+        var world = server.addSimpleWorld("inspect-world");
+        Block target = world.getBlockAt(0, 64, 0);
+        target.setType(Material.IRON_ORE);
+        world.setBiome(0, 64, 0, Biome.PLAINS);
+        var inspector = new PlayerMock(server, "Inspector") {
+            @Override
+            public Block getTargetBlockExact(int maxDistance) {
+                return target;
+            }
+        };
+
+        assertOreInspection(inspector, "unsupported");
+        String canonical = """
+            # Shared server policy
+            defaults:
+              multiplier:
+                min: 1.0
+                max: 1.0
+            biomes:
+              minecraft:plains: {}
+            """;
+        byte[] valid = canonical.getBytes(StandardCharsets.UTF_8);
+        Files.write(oreDrops, valid);
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        assertArrayEquals(valid, Files.readAllBytes(oreDrops));
+        assertOreInspection(inspector, "supported");
+        List<Listener> activeListeners = listenersFor(plugin);
+
+        byte[] mixed = (canonical + """
+            minecraft:forest:
+              ores:
+                minecraft:iron_ore: {min: 1.25, max: 1.5}
+            """).getBytes(StandardCharsets.UTF_8);
+        Files.write(oreDrops, mixed);
+        assertEquals(
+            "DynamicBiomes reload failed. See the server log for details.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+        assertArrayEquals(mixed, Files.readAllBytes(oreDrops));
+        assertEquals(activeListeners, listenersFor(plugin));
+        assertOreInspection(inspector, "supported");
+    }
+
+    private static void assertConfigBytes(Path dataFolder, Map<String, byte[]> expected) throws IOException {
+        for (var entry : expected.entrySet()) {
+            assertArrayEquals(entry.getValue(), Files.readAllBytes(dataFolder.resolve(entry.getKey())), entry.getKey());
+        }
+    }
+
+    private void assertOreInspection(PlayerMock inspector, String support) {
+        assertTrue(server.execute("db", inspector, "inspect").hasSucceeded());
+        assertEquals("Target block: IRON_ORE", inspector.nextMessage());
+        assertEquals("Current biome: minecraft:plains", inspector.nextMessage());
+        assertEquals("DynamicBiomes profile: supported", inspector.nextMessage());
+        assertEquals("Ore drop policy: " + support, inspector.nextMessage());
+        assertEquals("Ore origin: natural/untracked", inspector.nextMessage());
+        assertEquals("Eligible for multiplier: " + (support.equals("supported") ? "yes" : "no"), inspector.nextMessage());
     }
 
     @Test
@@ -770,13 +904,15 @@ class DynamicBiomesPluginTest {
                   example:monsoon: 0.5
             """);
         Files.writeString(dataFolder.resolve("ore-drops.yml"), """
-            minecraft:nether_wastes:
-              ores:
-                minecraft:gold_ore:
-                  min: 1
-                  max: 1
-                  seasonal-adjustments:
-                    minecraft:wintr: {multiplier-factor: 1}
+            biomes:
+              minecraft:nether_wastes:
+                ores:
+                  minecraft:gold_ore:
+                    multiplier:
+                      min: 1
+                      max: 1
+                    seasonal-factors:
+                      minecraft:wintr: 1
             """);
         Files.writeString(dataFolder.resolve("crop-growth.yml"), """
             crops:
@@ -785,19 +921,26 @@ class DynamicBiomesPluginTest {
                 seasonal-factors: {minecraft:wintr: 1.0}
             biomes:
               minecraft:nether_wastes:
-                wheat:
-                  growth-chance: 0.5
+                crops:
+                  wheat:
+                    growth-chance: 0.5
             """);
         Files.writeString(dataFolder.resolve("crop-yields.yml"), """
-            minecraft:nether_wastes:
-              crops:
-                wheat:
-                  multiplier: {min: 1.0, max: 1.0}
-                  seasonal-factors: {minecraft:wintr: 1.0}
+            biomes:
+              minecraft:nether_wastes:
+                crops:
+                  wheat:
+                    multiplier:
+                      min: 1.0
+                      max: 1.0
+                    seasonal-factors:
+                      minecraft:wintr: 1.0
             """);
         Files.writeString(dataFolder.resolve("animal-breeding.yml"), """
-            cow:
-              minecraft:wintr: 0.5
+            animals:
+              cow:
+                seasonal-chances:
+                  minecraft:wintr: 0.5
             """);
         Files.writeString(dataFolder.resolve("season-profiles.yml"), """
               example:monsoon:
@@ -1011,15 +1154,7 @@ class DynamicBiomesPluginTest {
             .toList();
     }
 
-    private static class BiomeRegistryUnavailableServer extends ServerMock {
-        @Override
-        public <T extends Keyed> Registry<T> getRegistry(Class<T> type) {
-            // MockBukkit 4.0.0 cannot initialize its registry service against Paper 1.21.4.
-            return type == Biome.class ? null : super.getRegistry(type);
-        }
-    }
-
-    private static final class RegistrationFailingServer extends BiomeRegistryUnavailableServer {
+    private static final class RegistrationFailingServer extends ServerMock {
         private int registrationsBeforeFailure;
 
         private final PluginManagerMock pluginManager = new PluginManagerMock(this) {
