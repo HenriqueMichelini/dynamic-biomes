@@ -17,7 +17,8 @@ Patch `ARCHITECTURE.md` to state these rules explicitly:
 - `crop-growth.yml` and `crop-yields.yml` remain transitional. `crop-profiles.yml` becomes the crop-owned preference/profile source.
 - Biome-scoped crop yield multipliers are transitional once crop performance exists.
 - Yield must not double-apply season climate. Once yield consumes `CropPerformanceResult`, remove the old yield-owned season-climate factor from the active formula.
-- Deferred: weather context, variable interactions, dynamic biome-region variation, active season/weather generated variation, destructive crop events, local soil persistence, fertilizer, irrigation, farmland degradation, block-level fertility, and runtime growth-speed wiring.
+- The Paper growth listener applies the growth-speed factor to eligible single-stage proposals after the growth chance check. See [current crop runtime behavior](../ARCHITECTURE.md#184-crops).
+- Deferred: weather context, variable interactions, dynamic biome-region variation, active season/weather generated variation, destructive crop events, local soil persistence, fertilizer, irrigation, farmland degradation, and block-level fertility.
 
 ## Patched Goal Cards
 
@@ -121,11 +122,11 @@ Patch `ARCHITECTURE.md` to state these rules explicitly:
 
 **Current-State Problem:** Growth uses configured biome/crop chance and legacy crop growth seasonal factor only.
 
-**Target-State Outcome:** Existing growth chance remains active and is multiplied by `cropPerformance.growthChanceFactor`; `growthSpeedFactor` remains available but not wired to runtime speed behavior.
+**Target-State Outcome:** This card wired `cropPerformance.growthChanceFactor` into the existing chance check. The Paper listener subsequently began applying `growthSpeedFactor` to the age-stage advance after that check.
 
 **Files Or Areas Likely Affected:** `crops/growth/application`, possibly `crops/growth/domain`, pluginruntime composition, growth tests.
 
-**Implementation Boundaries:** Do not change `crop-growth.yml`. Do not change listener semantics. Do not implement growth-speed runtime wiring.
+**Implementation Boundaries:** The original card kept `crop-growth.yml` and listener semantics in place and deferred growth-speed wiring to a later change.
 
 **Test/Verification Expectations:** Tests for neutral performance preserving current DynamicBiomes growth behavior, non-neutral growth factor affecting decisions, missing crop performance preserving current DynamicBiomes behavior, and unsupported biome/policy preserving vanilla growth.
 

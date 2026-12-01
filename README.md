@@ -47,7 +47,7 @@ failures. Metrics survive `/db reload` and reset on a full plugin restart.
 
 DynamicBiomes copies missing defaults to `plugins/dynamic-biomes/` on startup. Existing
 files keep their settings. Edit the gameplay feature's YAML and run `/db reload`.
-Unrecognized settings in `crop-growth.yml` or `crop-yields.yml` fail validation.
+Unrecognized settings in `crop-growth.yml`, `crop-yields.yml`, or `crop-profiles.yml` fail validation.
 
 | File | Settings |
 | --- | --- |
@@ -98,6 +98,9 @@ full. Accepted breaks and explosions retain their cleanup for retry. A normal
 shutdown gives the writer the configured timeout to drain and logs pending
 changes if the deadline expires. A hard crash can lose uncommitted origin
 changes.
+
+Crop yield rules apply to captured drops from players breaking mature crops.
+Villager harvests and water-driven harvests use vanilla yield.
 
 Paper 1.21.4 can report dispenser bone meal as natural tree growth. A crop
 growth event can also look the same when bone meal advances just one stage.

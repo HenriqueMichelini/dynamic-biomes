@@ -775,8 +775,9 @@ bound the result. Paper's crop growth event does not identify the cause, so
 bone meal that proposes one stage can also pass through the chance and speed
 rules. Multistage bone-meal proposals use vanilla behavior.
 
-Harvest yield multiplies captured vanilla produce by the selected policy
-multiplier, optional crop yield season factor, and performance harvest
+Harvest yield applies to player breaks of mature crops. It multiplies captured
+vanilla produce by the selected policy multiplier, optional crop yield season
+factor, and performance harvest
 quantity factor. The quantity calculator rounds probabilistically. The
 harvest listener keeps captured seeds and other non-produce drops in the
 event. It can fill existing produce stacks and create up to 16 additional
