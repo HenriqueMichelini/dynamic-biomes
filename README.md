@@ -84,6 +84,10 @@ add missing ore entries under `ores` and keep your existing rules. Run
 `/db reload` after saving the changes.
 
 Ore and tree rules apply in biomes with a matching `biome-profiles.yml` entry.
+Startup and successful reload log a warning for explicit biome or seasonal rules
+without a matching profile and for biome profiles absent from Paper's biome
+registry. Seasonal policies may use defined profiles that are outside the
+active calendar.
 Crop-wide growth and yield rules also apply wherever a biome has a profile. The
 bundled tree rules cover forest. Silk Touch and player-placed ore retain vanilla
 drops. For eligible natural ore, multipliers apply to the quantity Paper

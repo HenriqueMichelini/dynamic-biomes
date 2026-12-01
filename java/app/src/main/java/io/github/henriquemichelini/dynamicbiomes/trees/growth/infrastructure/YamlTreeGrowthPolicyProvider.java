@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import lombok.NonNull;
+import java.util.function.Consumer;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -33,11 +34,20 @@ public final class YamlTreeGrowthPolicyProvider implements TreeGrowthPolicyProvi
         @NonNull Path policyFile,
         @NonNull TreeGrowthChanceVariationSource variationSource
     ) {
+        this(policyFile, variationSource, biomeId -> {}, seasonId -> {});
+    }
+
+    public YamlTreeGrowthPolicyProvider(
+        @NonNull Path policyFile,
+        @NonNull TreeGrowthChanceVariationSource variationSource,
+        Consumer<BiomeId> configuredBiome,
+        Consumer<SeasonId> configuredSeason
+    ) {
         LoaderOptions options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         Yaml yaml = new Yaml(new SafeConstructor(options));
         try (Reader reader = Files.newBufferedReader(policyFile)) {
-            policies = parsePolicies(yaml.load(reader), variationSource);
+            policies = parsePolicies(yaml.load(reader), variationSource, configuredBiome, configuredSeason);
         } catch (IOException exception) {
             throw new IllegalArgumentException(
                 "Unable to read tree growth policy file: " + policyFile,
@@ -64,7 +74,9 @@ public final class YamlTreeGrowthPolicyProvider implements TreeGrowthPolicyProvi
 
     private static Map<BiomeId, TreeGrowthPolicy> parsePolicies(
         Object loaded,
-        TreeGrowthChanceVariationSource variationSource
+        TreeGrowthChanceVariationSource variationSource,
+        Consumer<BiomeId> configuredBiome,
+        Consumer<SeasonId> configuredSeason
     ) {
         Map<?, ?> root = requiredMap(loaded, "tree growth policy root");
         rejectUnknownKeys(root, Set.of(BIOMES_KEY), "tree growth policy root");
@@ -72,13 +84,14 @@ public final class YamlTreeGrowthPolicyProvider implements TreeGrowthPolicyProvi
         Map<BiomeId, TreeGrowthPolicy> result = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : biomes.entrySet()) {
             BiomeId biomeId = new BiomeId(requiredKey(entry.getKey(), BIOMES_KEY));
+            configuredBiome.accept(biomeId);
             String path = BIOMES_KEY + "." + biomeId.value();
             Map<?, ?> policy = requiredMap(entry.getValue(), path);
             rejectUnknownKeys(policy, Set.of(GROWTH_CHANCE_KEY, SEASONAL_FACTORS_KEY), path);
 
             result.put(biomeId, new TreeGrowthPolicy(
                 parseGrowthChance(policy, path),
-                parseSeasonalFactors(policy, path),
+                parseSeasonalFactors(policy, path, configuredSeason),
                 variationSource
             ));
         }
@@ -96,7 +109,8 @@ public final class YamlTreeGrowthPolicyProvider implements TreeGrowthPolicyProvi
 
     private static Map<SeasonId, TreeGrowthSeasonalFactor> parseSeasonalFactors(
         Map<?, ?> policy,
-        String policyPath
+        String policyPath,
+        Consumer<SeasonId> configuredSeason
     ) {
         if (!policy.containsKey(SEASONAL_FACTORS_KEY)) {
             return Map.of();
@@ -107,6 +121,7 @@ public final class YamlTreeGrowthPolicyProvider implements TreeGrowthPolicyProvi
         Map<SeasonId, TreeGrowthSeasonalFactor> result = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : factors.entrySet()) {
             SeasonId seasonId = new SeasonId(requiredKey(entry.getKey(), path));
+            configuredSeason.accept(seasonId);
             String factorPath = path + "." + seasonId.value();
             try {
                 result.put(seasonId, new TreeGrowthSeasonalFactor(requiredNumber(entry.getValue(), factorPath)));

@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -37,6 +38,10 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
 
     /** Reads and validates the entire file for reuse without additional file access. */
     public BiomeProfileProvider load() {
+        return load(biomeId -> {});
+    }
+
+    public BiomeProfileProvider load(Consumer<BiomeId> configuredBiome) {
         Map<BiomeId, BiomeProfile> profiles = new HashMap<>();
         loadProfiles().forEach((key, value) -> {
             if (!(key instanceof String name)) {
@@ -47,6 +52,7 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
             try {
                 BiomeId biomeId = new BiomeId(name);
                 profiles.put(biomeId, readProfile(biomeId, value));
+                configuredBiome.accept(biomeId);
             } catch (IllegalArgumentException exception) {
                 throw new IllegalArgumentException(
                     "Invalid biome profile '" + name + "' in " + profileFile + ": "

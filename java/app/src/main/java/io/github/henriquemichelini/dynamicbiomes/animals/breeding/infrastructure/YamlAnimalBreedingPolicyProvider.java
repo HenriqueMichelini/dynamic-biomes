@@ -13,6 +13,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -22,6 +23,10 @@ public final class YamlAnimalBreedingPolicyProvider implements AnimalBreedingPol
     private final Map<AnimalKind, AnimalBreedingPolicy> policies;
 
     public YamlAnimalBreedingPolicyProvider(Path policyFile) {
+        this(policyFile, seasonId -> {});
+    }
+
+    public YamlAnimalBreedingPolicyProvider(Path policyFile, Consumer<SeasonId> configuredSeason) {
         Map<AnimalKind, AnimalBreedingPolicy> loadedPolicies = new EnumMap<>(AnimalKind.class);
         for (Map.Entry<?, ?> entry : loadRoot(policyFile).entrySet()) {
             if (!(entry.getKey() instanceof String animalKey)) {
@@ -32,7 +37,9 @@ public final class YamlAnimalBreedingPolicyProvider implements AnimalBreedingPol
             );
             String context = "Invalid breeding policy for " + animalKey + " in " + policyFile + ": ";
             try {
-                loadedPolicies.put(animal, parsePolicy(entry.getValue()));
+                AnimalBreedingPolicy policy = parsePolicy(entry.getValue());
+                policy.seasonalChances().keySet().forEach(configuredSeason);
+                loadedPolicies.put(animal, policy);
             } catch (InvalidAnimalBreedingPolicyException exception) {
                 throw new InvalidAnimalBreedingPolicyException(context + exception.getMessage(), exception);
             } catch (IllegalArgumentException exception) {

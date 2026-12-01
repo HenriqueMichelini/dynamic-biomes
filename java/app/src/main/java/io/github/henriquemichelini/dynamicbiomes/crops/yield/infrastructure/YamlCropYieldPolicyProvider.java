@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -34,14 +35,23 @@ public final class YamlCropYieldPolicyProvider
     private final Map<BiomeId, CropYieldPolicy> policies;
 
     public YamlCropYieldPolicyProvider(Path policyFile) {
+        this(policyFile, biomeId -> {}, seasonId -> {});
+    }
+
+    public YamlCropYieldPolicyProvider(
+        Path policyFile,
+        Consumer<BiomeId> configuredBiome,
+        Consumer<SeasonId> configuredSeason
+    ) {
         Map<?, ?> root = loadRoot(policyFile);
         this.defaultRules = root.containsKey(CROPS_KEY)
             ? parseRules(
                 requiredMap(root, CROPS_KEY, "crop yield policy root.crops"),
-                "crop yield policy root.crops"
+                "crop yield policy root.crops",
+                configuredSeason
             )
             : Map.of();
-        this.policies = parseBiomePolicies(root, defaultRules);
+        this.policies = parseBiomePolicies(root, defaultRules, configuredBiome, configuredSeason);
     }
 
     @Override
@@ -60,7 +70,9 @@ public final class YamlCropYieldPolicyProvider
 
     private static Map<BiomeId, CropYieldPolicy> parseBiomePolicies(
         Map<?, ?> root,
-        Map<CropKind, CropYieldCropRule> defaultRules
+        Map<CropKind, CropYieldCropRule> defaultRules,
+        Consumer<BiomeId> configuredBiome,
+        Consumer<SeasonId> configuredSeason
     ) {
         Map<BiomeId, CropYieldPolicy> policies = new LinkedHashMap<>();
 
@@ -73,6 +85,7 @@ public final class YamlCropYieldPolicyProvider
                 "crop yield policy root biome key"
             );
             BiomeId biomeId = new BiomeId(biomeKey);
+            configuredBiome.accept(biomeId);
             String biomePath = "crop yield policy root." + biomeId.value();
             Map<?, ?> biomePolicy = requiredMapValue(
                 biomeEntry.getValue(),
@@ -85,7 +98,7 @@ public final class YamlCropYieldPolicyProvider
                 biomePath + ".crops"
             );
             Map<CropKind, CropYieldCropRule> rules = new LinkedHashMap<>(defaultRules);
-            rules.putAll(parseRules(crops, biomePath + ".crops"));
+            rules.putAll(parseRules(crops, biomePath + ".crops", configuredSeason));
             policies.put(biomeId, new CropYieldPolicy(biomeId, rules));
         }
 
@@ -94,7 +107,8 @@ public final class YamlCropYieldPolicyProvider
 
     private static Map<CropKind, CropYieldCropRule> parseRules(
         Map<?, ?> crops,
-        String policyPath
+        String policyPath,
+        Consumer<SeasonId> configuredSeason
     ) {
         Map<CropKind, CropYieldCropRule> rules = new LinkedHashMap<>();
 
@@ -111,7 +125,7 @@ public final class YamlCropYieldPolicyProvider
                 cropKind,
                 new CropYieldCropRule(
                     parseMultiplierRange(cropPolicy, policyPath, cropKind),
-                    parseSeasonalFactors(cropPolicy, policyPath, cropKind)
+                    parseSeasonalFactors(cropPolicy, policyPath, cropKind, configuredSeason)
                 )
             );
             if (previous != null) {
@@ -152,7 +166,8 @@ public final class YamlCropYieldPolicyProvider
     private static Map<SeasonId, CropYieldSeasonalFactor> parseSeasonalFactors(
         Map<?, ?> cropPolicy,
         String policyPath,
-        CropKind cropKind
+        CropKind cropKind,
+        Consumer<SeasonId> configuredSeason
     ) {
         if (!cropPolicy.containsKey(SEASONAL_FACTORS_KEY)) {
             return Map.of();
@@ -169,6 +184,7 @@ public final class YamlCropYieldPolicyProvider
             SeasonId seasonId = new SeasonId(
                 requiredKey(entry.getKey(), cropPath + ".seasonal-factors key")
             );
+            configuredSeason.accept(seasonId);
             double factor = requiredNumberValue(
                 entry.getValue(),
                 cropPath + ".seasonal-factors." + seasonId.value()

@@ -25,9 +25,12 @@ import java.util.jar.JarFile;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import org.bukkit.ExplosionResult;
+import org.bukkit.Keyed;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Registry;
 import org.bukkit.World;
+import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
@@ -55,7 +58,7 @@ class DynamicBiomesPluginTest {
 
     @BeforeEach
     void setUp() {
-        server = MockBukkit.mock();
+        server = MockBukkit.mock(new BiomeRegistryUnavailableServer());
     }
 
     @AfterEach
@@ -745,6 +748,76 @@ class DynamicBiomesPluginTest {
     }
 
     @Test
+    void reloadReportsInactiveReferencesAndAllowsStagedSeasonProfiles() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        var log = new MessageRecordingHandler();
+        plugin.getLogger().addHandler(log);
+        server.getPluginManager().enablePlugin(plugin);
+        log.messages.clear();
+        Path dataFolder = plugin.getDataFolder().toPath();
+        Files.writeString(dataFolder.resolve("tree-growth.yml"), """
+            biomes:
+              minecraft:nether_wastes:
+                growth-chance: 0.5
+                seasonal-factors:
+                  minecraft:wintr: 0.5
+                  example:monsoon: 0.5
+            """);
+        Files.writeString(dataFolder.resolve("ore-drops.yml"), """
+            minecraft:nether_wastes:
+              ores:
+                minecraft:nether_gold_ore:
+                  min: 1
+                  max: 1
+                  seasonal-adjustments:
+                    minecraft:wintr: {multiplier-factor: 1}
+            """);
+        Files.writeString(dataFolder.resolve("crop-growth.yml"), """
+            crops:
+              wheat:
+                growth-chance: 0.5
+                seasonal-factors: {minecraft:wintr: 1.0}
+            biomes:
+              minecraft:nether_wastes:
+                wheat:
+                  growth-chance: 0.5
+            """);
+        Files.writeString(dataFolder.resolve("crop-yields.yml"), """
+            minecraft:nether_wastes:
+              crops:
+                wheat:
+                  multiplier: {min: 1.0, max: 1.0}
+                  seasonal-factors: {minecraft:wintr: 1.0}
+            """);
+        Files.writeString(dataFolder.resolve("animal-breeding.yml"), """
+            cow:
+              minecraft:wintr: 0.5
+            """);
+        Files.writeString(dataFolder.resolve("season-profiles.yml"), """
+              example:monsoon:
+                climate-adjustment:
+                  temperature: 0.0
+                  humidity: 0.0
+            """, java.nio.file.StandardOpenOption.APPEND);
+
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage()
+        );
+
+        List<String> biomeRuleFiles = List.of("ore-drops.yml", "crop-growth.yml", "crop-yields.yml", "tree-growth.yml");
+        for (String file : biomeRuleFiles) {
+            assertTrue(log.messages.stream().anyMatch(message -> message.contains(file)
+                && message.contains("minecraft:nether_wastes") && message.contains("biome-profiles.yml")), file);
+        }
+        for (String file : List.of("ore-drops.yml", "crop-growth.yml", "crop-yields.yml", "tree-growth.yml", "animal-breeding.yml")) {
+            assertTrue(log.messages.stream().anyMatch(message -> message.contains(file)
+                && message.contains("minecraft:wintr") && message.contains("season-profiles.yml")), file);
+        }
+        assertTrue(log.messages.stream().noneMatch(message -> message.contains("example:monsoon")));
+    }
+
+    @Test
     void partialCandidateRegistrationFailureLeavesTheActiveRuntimeUsable() throws IOException {
         MockBukkit.unmock();
         var failingServer = MockBukkit.mock(new RegistrationFailingServer());
@@ -932,7 +1005,15 @@ class DynamicBiomesPluginTest {
             .toList();
     }
 
-    private static final class RegistrationFailingServer extends ServerMock {
+    private static class BiomeRegistryUnavailableServer extends ServerMock {
+        @Override
+        public <T extends Keyed> Registry<T> getRegistry(Class<T> type) {
+            // MockBukkit 4.0.0 cannot initialize its registry service against Paper 1.21.4.
+            return type == Biome.class ? null : super.getRegistry(type);
+        }
+    }
+
+    private static final class RegistrationFailingServer extends BiomeRegistryUnavailableServer {
         private int registrationsBeforeFailure;
 
         private final PluginManagerMock pluginManager = new PluginManagerMock(this) {

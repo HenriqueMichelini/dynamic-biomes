@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -42,6 +43,10 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
     }
 
     public OreDropPolicyProvider load() {
+        return load(biomeId -> {}, seasonId -> {});
+    }
+
+    public OreDropPolicyProvider load(Consumer<BiomeId> configuredBiome, Consumer<SeasonId> configuredSeason) {
         Map<?, ?> root = loadRoot();
         Map<BiomeId, OreDropPolicy> policies = new LinkedHashMap<>();
 
@@ -51,8 +56,9 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
             );
             OreDropPolicy previous = policies.put(
                 configuredBiomeId,
-                parsePolicy(configuredBiomeId, policyEntry.getValue())
+                parsePolicy(configuredBiomeId, policyEntry.getValue(), configuredSeason)
             );
+            configuredBiome.accept(configuredBiomeId);
             if (previous != null) {
                 throw new IllegalArgumentException(
                     "Duplicate ore drop policy for biome: " +
@@ -80,7 +86,8 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
 
     private static OreDropPolicy parsePolicy(
         BiomeId biomeId,
-        Object policyValue
+        Object policyValue,
+        Consumer<SeasonId> configuredSeason
     ) {
         String policyDescription = "policy '" + biomeId.value() + "'";
         Map<?, ?> policy = requiredMapValue(policyValue, policyDescription);
@@ -111,7 +118,7 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
                 oreKind
             );
             Map<SeasonId, OreDropSeasonalAdjustment> seasonalAdjustments =
-                parseSeasonalAdjustments(oreRule, biomeId, oreKind);
+                parseSeasonalAdjustments(oreRule, biomeId, oreKind, configuredSeason);
             OreDropOreRule previous = rules.put(
                 oreKind,
                 new OreDropOreRule(multiplierRange, seasonalAdjustments)
@@ -150,7 +157,8 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
     private static Map<SeasonId, OreDropSeasonalAdjustment> parseSeasonalAdjustments(
         Map<?, ?> oreRule,
         BiomeId biomeId,
-        OreKind oreKind
+        OreKind oreKind,
+        Consumer<SeasonId> configuredSeason
     ) {
         Object adjustmentsValue = oreRule.get(SEASONAL_ADJUSTMENTS_KEY);
         if (adjustmentsValue == null) {
@@ -166,6 +174,7 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
             SeasonId seasonId = new SeasonId(
                 requiredKey(adjustmentEntry.getKey(), adjustmentsPath + " key")
             );
+            configuredSeason.accept(seasonId);
             Map<?, ?> adjustment = requiredMapValue(
                 adjustmentEntry.getValue(),
                 adjustmentsPath + "." + seasonId.value()

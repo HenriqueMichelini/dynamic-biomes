@@ -4,6 +4,7 @@ import io.github.henriquemichelini.dynamicbiomes.animals.breeding.application.An
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalBreedingPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure.PaperAnimalBreedingListener;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure.YamlAnimalBreedingPolicyProvider;
+import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.infrastructure.YamlBiomeProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
@@ -52,6 +53,7 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.Ya
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.YamlSeasonStateRepository;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.presentation.SeasonCommandExecutor;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.MissingSeasonProfileException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.infrastructure.YamlSeasonProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.application.TreeGrowthService;
@@ -61,9 +63,15 @@ import io.github.henriquemichelini.dynamicbiomes.trees.growth.infrastructure.Yam
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.logging.Level;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.block.Biome;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -123,12 +131,12 @@ public final class DynamicBiomes extends JavaPlugin {
             getServer()::getCurrentTick,
             (task, delay) -> getServer().getScheduler().runTaskLater(this, task, delay)
         );
-        install(buildRuntime(dataPath));
+        configureRuntime(dataPath);
     }
 
     private boolean reloadConfiguration() {
         try {
-            install(buildRuntime(getDataFolder().toPath()));
+            configureRuntime(getDataFolder().toPath());
             return true;
         } catch (RuntimeException exception) {
             getLogger().log(Level.WARNING, "Could not reload DynamicBiomes configuration.", exception);
@@ -136,15 +144,33 @@ public final class DynamicBiomes extends JavaPlugin {
         }
     }
 
-    private RuntimeConfiguration buildRuntime(Path dataPath) {
+    private void configureRuntime(Path dataPath) {
+        Set<String> warnings = new LinkedHashSet<>();
+        install(buildRuntime(dataPath, warnings));
+        warnings.forEach(getLogger()::warning);
+    }
+
+    private RuntimeConfiguration buildRuntime(Path dataPath, Set<String> warnings) {
         SeasonCycleSettings cycleSettings = new YamlSeasonCycleSettingsProvider(
             dataPath.resolve("season-cycle.yml")
         ).settings();
         SeasonCalendar seasonCalendar = cycleSettings.calendar();
 
+        Registry<Biome> biomeRegistry = getServer().getRegistry(Biome.class);
         BiomeProfileProvider biomeProfileProvider = new YamlBiomeProfileProvider(
             dataPath.resolve("biome-profiles.yml")
+        ).load(biome -> {
+            if (biomeRegistry != null && biomeRegistry.get(NamespacedKey.fromString(biome.value())) == null) {
+                warnings.add("biome-profiles.yml defines " + biome.value()
+                    + ", which is absent from the server biome registry.");
+            }
+        });
+
+        SeasonProfileProvider seasonProfileProvider = new YamlSeasonProfileProvider(
+            dataPath.resolve("season-profiles.yml")
         ).load();
+        seasonCalendar.seasons().forEach(seasonProfileProvider::profileFor);
+        ConfigurationWarnings references = new ConfigurationWarnings(biomeProfileProvider, seasonProfileProvider, warnings);
 
         BiomeResolver biomeResolver = new BukkitBiomeResolver(
             getServer(),
@@ -153,17 +179,21 @@ public final class DynamicBiomes extends JavaPlugin {
 
         OreDropPolicyProvider oreDropPolicyProvider = new YamlOreDropPolicyProvider(
             dataPath.resolve("ore-drops.yml")
-        ).load();
+        ).load(references.biomesIn("ore-drops.yml"), references.seasonsIn("ore-drops.yml"));
 
         CropGrowthPolicyProvider cropGrowthPolicyProvider =
             new YamlCropGrowthPolicyProvider(
                 dataPath.resolve("crop-growth.yml"),
-                Math::random
+                Math::random,
+                references.biomesIn("crop-growth.yml"),
+                references.seasonsIn("crop-growth.yml")
             );
 
         CropYieldPolicyProvider cropYieldPolicyProvider =
             new YamlCropYieldPolicyProvider(
-                dataPath.resolve("crop-yields.yml")
+                dataPath.resolve("crop-yields.yml"),
+                references.biomesIn("crop-yields.yml"),
+                references.seasonsIn("crop-yields.yml")
             );
 
         CropPerformanceProfileProvider cropPerformanceProfileProvider =
@@ -171,17 +201,16 @@ public final class DynamicBiomes extends JavaPlugin {
                 dataPath.resolve("crop-profiles.yml")
             );
 
-        SeasonProfileProvider seasonProfileProvider = new YamlSeasonProfileProvider(
-            dataPath.resolve("season-profiles.yml")
-        ).load();
-        seasonCalendar.seasons().forEach(seasonProfileProvider::profileFor);
-
         TreeGrowthPolicyProvider treeGrowthPolicyProvider = new YamlTreeGrowthPolicyProvider(
             dataPath.resolve("tree-growth.yml"),
-            Math::random
+            Math::random,
+            references.biomesIn("tree-growth.yml"),
+            references.seasonsIn("tree-growth.yml")
         );
         AnimalBreedingPolicyProvider animalBreedingPolicyProvider =
-            new YamlAnimalBreedingPolicyProvider(dataPath.resolve("animal-breeding.yml"));
+            new YamlAnimalBreedingPolicyProvider(
+                dataPath.resolve("animal-breeding.yml"), references.seasonsIn("animal-breeding.yml")
+            );
 
         CachedCurrentSeasonQuery seasonQuery = seasonQueryFor(seasonCalendar);
         SeasonAdvancementService seasonAdvancement = new SeasonAdvancementService(
@@ -320,6 +349,32 @@ public final class DynamicBiomes extends JavaPlugin {
         originTracking = null;
         currentSeasonQuery = null;
         getLogger().info("Dynamic Biomes disabled.");
+    }
+
+    private record ConfigurationWarnings(
+        BiomeProfileProvider biomeProfiles,
+        SeasonProfileProvider seasonProfiles,
+        Set<String> warnings
+    ) {
+        Consumer<BiomeId> biomesIn(String file) {
+            return biome -> {
+                if (biomeProfiles.profileFor(biome) == null) {
+                    warnings.add(file + " defines rules for " + biome.value()
+                        + " without a profile in biome-profiles.yml. Those rules are inactive.");
+                }
+            };
+        }
+
+        Consumer<SeasonId> seasonsIn(String file) {
+            return season -> {
+                try {
+                    seasonProfiles.profileFor(season);
+                } catch (MissingSeasonProfileException missingProfile) {
+                    warnings.add(file + " defines rules for " + season.value()
+                        + " without a profile in season-profiles.yml. Those rules are inactive.");
+                }
+            };
+        }
     }
 
     private record RuntimeConfiguration(

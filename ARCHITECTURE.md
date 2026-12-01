@@ -646,7 +646,11 @@ Add `presentation/` only when needed. Do not create empty layer packages preempt
 
 `DynamicBiomes` copies missing bundled configuration files on startup. Providers
 validate configuration into typed views before Paper registers runtime listeners
-and commands. Read-only commands expose the current season (`/db season`), the
+and commands. Successful startup and reload warn about feature rules whose
+biome or season profile is missing and about biome profiles absent from the
+Paper biome registry. Missing references keep the existing vanilla or default
+behavior. Seasonal policies may refer to defined profiles outside the active
+calendar, and registered custom biomes count as known. Read-only commands expose the current season (`/db season`), the
 configured biome temperature, humidity, and soil fertility and available sky
 observation at the player's position (`/db biome`), and targeted ore and crop
 diagnostics (`/db inspect`).

@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -36,6 +37,15 @@ public final class YamlCropGrowthPolicyProvider
         Path policyFile,
         CropGrowthChanceVariationSource variationSource
     ) {
+        this(policyFile, variationSource, biomeId -> {}, seasonId -> {});
+    }
+
+    public YamlCropGrowthPolicyProvider(
+        Path policyFile,
+        CropGrowthChanceVariationSource variationSource,
+        Consumer<BiomeId> configuredBiome,
+        Consumer<SeasonId> configuredSeason
+    ) {
         Map<?, ?> root = loadRoot(policyFile);
         if (!root.containsKey(CROPS_KEY) && !root.containsKey(BIOMES_KEY)) {
             throw new IllegalArgumentException("Crop growth policy must define crops or biomes");
@@ -45,13 +55,16 @@ public final class YamlCropGrowthPolicyProvider
             ? parseCropPolicies(
                 requiredMap(root, CROPS_KEY, "crop growth policy root.crops"),
                 "crop growth policy root.crops",
-                variationSource
+                variationSource,
+                configuredSeason
             )
             : Map.of();
         this.biomePolicies = root.containsKey(BIOMES_KEY)
             ? parseBiomePolicies(
                 requiredMap(root, BIOMES_KEY, "crop growth policy root.biomes"),
-                variationSource
+                variationSource,
+                configuredBiome,
+                configuredSeason
             )
             : Map.of();
     }
@@ -72,15 +85,18 @@ public final class YamlCropGrowthPolicyProvider
 
     private static Map<BiomeId, Map<CropKind, CropGrowthPolicy>> parseBiomePolicies(
         Map<?, ?> biomes,
-        CropGrowthChanceVariationSource variationSource
+        CropGrowthChanceVariationSource variationSource,
+        Consumer<BiomeId> configuredBiome,
+        Consumer<SeasonId> configuredSeason
     ) {
         Map<BiomeId, Map<CropKind, CropGrowthPolicy>> policies = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : biomes.entrySet()) {
             BiomeId biomeId = new BiomeId(requiredKey(entry.getKey(), "biome policy key"));
+            configuredBiome.accept(biomeId);
             String path = "policy '" + biomeId.value() + "'";
             policies.put(
                 biomeId,
-                parseCropPolicies(requiredMapValue(entry.getValue(), path), path, variationSource)
+                parseCropPolicies(requiredMapValue(entry.getValue(), path), path, variationSource, configuredSeason)
             );
         }
         return Map.copyOf(policies);
@@ -89,7 +105,8 @@ public final class YamlCropGrowthPolicyProvider
     private static Map<CropKind, CropGrowthPolicy> parseCropPolicies(
         Map<?, ?> crops,
         String policyPath,
-        CropGrowthChanceVariationSource variationSource
+        CropGrowthChanceVariationSource variationSource,
+        Consumer<SeasonId> configuredSeason
     ) {
         Map<CropKind, CropGrowthPolicy> policies = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : crops.entrySet()) {
@@ -112,7 +129,7 @@ public final class YamlCropGrowthPolicyProvider
                 cropKind,
                 new CropGrowthPolicy(
                     chance,
-                    parseSeasonalFactors(cropPolicy, cropPath),
+                    parseSeasonalFactors(cropPolicy, cropPath, configuredSeason),
                     variationSource
                 )
             );
@@ -122,7 +139,8 @@ public final class YamlCropGrowthPolicyProvider
 
     private static Map<SeasonId, CropGrowthSeasonalFactor> parseSeasonalFactors(
         Map<?, ?> cropPolicy,
-        String cropPolicyPath
+        String cropPolicyPath,
+        Consumer<SeasonId> configuredSeason
     ) {
         if (!cropPolicy.containsKey(SEASONAL_FACTORS_KEY)) {
             return Map.of();
@@ -138,6 +156,7 @@ public final class YamlCropGrowthPolicyProvider
             SeasonId seasonId = new SeasonId(
                 requiredKey(entry.getKey(), cropPolicyPath + ".seasonal-factors key")
             );
+            configuredSeason.accept(seasonId);
             double factor = requiredNumberValue(
                 entry.getValue(),
                 cropPolicyPath + ".seasonal-factors." + seasonId.value()
