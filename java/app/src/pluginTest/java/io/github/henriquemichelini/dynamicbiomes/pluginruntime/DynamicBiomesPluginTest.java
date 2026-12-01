@@ -766,7 +766,7 @@ class DynamicBiomesPluginTest {
         Files.writeString(dataFolder.resolve("ore-drops.yml"), """
             minecraft:nether_wastes:
               ores:
-                minecraft:nether_gold_ore:
+                minecraft:gold_ore:
                   min: 1
                   max: 1
                   seasonal-adjustments:
