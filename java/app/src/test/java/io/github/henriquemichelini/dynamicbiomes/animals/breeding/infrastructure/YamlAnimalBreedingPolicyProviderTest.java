@@ -1,10 +1,13 @@
 package io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructure;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.InvalidAnimalBreedingPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -64,6 +67,23 @@ class YamlAnimalBreedingPolicyProviderTest {
         Path policyFile = Files.writeString(tempDirectory.resolve("animal-breeding.yml"), yaml);
 
         assertThrows(IllegalArgumentException.class, () -> new YamlAnimalBreedingPolicyProvider(policyFile));
+    }
+
+    @Test
+    void identifiesTheFileAndAnimalWhenASeasonChanceIsOutOfRange() throws IOException {
+        Path policyFile = Files.writeString(tempDirectory.resolve("animal-breeding.yml"), """
+            cow: {minecraft:spring: 1.0}
+            chicken: {minecraft:spring: 1.1}
+            """);
+
+        var exception = assertThrows(
+            InvalidAnimalBreedingPolicyException.class, () -> new YamlAnimalBreedingPolicyProvider(policyFile)
+        );
+
+        String reason = "Breeding chance for minecraft:spring must be within [0.0, 1.0]";
+        var cause = assertInstanceOf(InvalidAnimalBreedingPolicyException.class, exception.getCause());
+        assertEquals("Invalid breeding policy for chicken in " + policyFile + ": " + reason, exception.getMessage());
+        assertEquals(reason, cause.getMessage());
     }
 
     private YamlAnimalBreedingPolicyProvider load(String yaml) throws IOException {

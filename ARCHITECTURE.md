@@ -399,7 +399,8 @@ io.github.henriquemichelini.dynamicbiomes/
 │       ├── domain/
 │       │   ├── AnimalKind.java
 │       │   ├── AnimalBreedingPolicy.java
-│       │   └── AnimalBreedingPolicyProvider.java
+│       │   ├── AnimalBreedingPolicyProvider.java
+│       │   └── InvalidAnimalBreedingPolicyException.java
 │       └── infrastructure/
 │           ├── PaperAnimalBreedingListener.java
 │           └── YamlAnimalBreedingPolicyProvider.java
@@ -788,6 +789,9 @@ natural growth, which makes those attempts eligible for the configured rule.
 pig, and chicken breeding. The bundled file is neutral. Paper calls the
 breeding event after the player has fed the animals, so a cancelled attempt
 still consumes the food already used.
+Invalid numeric chances report the configuration file, animal key, and season
+in the startup or reload log. The YAML adapter adds the file and animal context
+to the domain validation error and retains its cause.
 
 ### 18.6 Deferred Design
 

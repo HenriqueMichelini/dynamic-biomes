@@ -633,6 +633,41 @@ class DynamicBiomesPluginTest {
     }
 
     @Test
+    void invalidAnimalChanceLogsTheRuleAndKeepsTheActiveListeners() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        Path breeding = plugin.getDataFolder().toPath().resolve("animal-breeding.yml");
+        Files.writeString(breeding, """
+            cow: {minecraft:spring: 1.0}
+            chicken: {minecraft:spring: 0.0}
+            """);
+        assertEquals(
+            "DynamicBiomes configuration reloaded.",
+            server.executeConsole("dynamicbiomes", "reload").getSender().nextMessage()
+        );
+        List<Listener> activeListeners = listenersFor(plugin);
+        MessageRecordingHandler handler = new MessageRecordingHandler();
+        plugin.getLogger().addHandler(handler);
+
+        Files.writeString(breeding, """
+            cow: {minecraft:spring: 1.0}
+            chicken: {minecraft:spring: 1.1}
+            """);
+
+        assertEquals(
+            "DynamicBiomes reload failed. See the server log for details.",
+            server.executeConsole("dynamicbiomes", "reload").getSender().nextMessage()
+        );
+        assertEquals(activeListeners, listenersFor(plugin));
+        assertNotNull(handler.lastFailure);
+        assertEquals(
+            "Invalid breeding policy for chicken in " + breeding
+                + ": Breeding chance for minecraft:spring must be within [0.0, 1.0]",
+            handler.lastFailure.getMessage()
+        );
+    }
+
+    @Test
     void validatesCalendarAndSeasonProfilesTogetherOnReload() throws IOException {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         server.getPluginManager().enablePlugin(plugin);
@@ -819,10 +854,14 @@ class DynamicBiomesPluginTest {
 
     private static final class MessageRecordingHandler extends Handler {
         private final List<String> messages = new ArrayList<>();
+        private Throwable lastFailure;
 
         @Override
         public void publish(LogRecord record) {
             messages.add(record.getMessage());
+            if (record.getThrown() != null) {
+                lastFailure = record.getThrown();
+            }
         }
 
         @Override

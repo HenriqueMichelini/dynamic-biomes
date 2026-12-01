@@ -4,4 +4,8 @@ public final class InvalidAnimalBreedingPolicyException extends IllegalArgumentE
     public InvalidAnimalBreedingPolicyException(String message) {
         super(message);
     }
+
+    public InvalidAnimalBreedingPolicyException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

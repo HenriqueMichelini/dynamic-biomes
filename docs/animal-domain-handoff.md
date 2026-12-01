@@ -42,7 +42,10 @@ and the GitHub open-issue query returned no results.
 - **YAML configuration.** `animal-breeding.yml` is an animal-to-season-to-chance
   mapping and ships as `{}`. The provider rejects unsupported species, malformed
   mappings, duplicate keys, invalid namespaced season IDs, and invalid chances.
-  Custom namespaces work. An empty mapping is valid.
+  For out-of-range or non-finite numeric chances, the startup or reload log
+  identifies the file path, animal key, season, and allowed range. The YAML
+  adapter retains the original domain exception as the cause. Custom
+  namespaces work. An empty mapping is valid.
   [Bundled YAML](../java/app/src/main/resources/animal-breeding.yml) ·
   [YamlAnimalBreedingPolicyProvider](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/animals/breeding/infrastructure/YamlAnimalBreedingPolicyProvider.java#L20)
 - **Runtime lifecycle.** Startup copies the bundled file if it is missing.
@@ -52,9 +55,28 @@ and the GitHub open-issue query returned no results.
   owns no persistent state or scheduled task.
   [Startup and reload](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/pluginruntime/lifecycle/infrastructure/DynamicBiomes.java#L107) ·
   [Provider construction](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/pluginruntime/lifecycle/infrastructure/DynamicBiomes.java#L184) ·
-  [Listener composition](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/pluginruntime/lifecycle/infrastructure/DynamicBiomes.java#L252)
+  [Listener composition](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/pluginruntime/lifecycle/infrastructure/DynamicBiomes.java#L262)
 
 ## Verification
+
+### Breeding chance diagnostics
+
+This slice builds on `ede7f26`. Both new tests first failed because the existing
+exception reported the season and range but omitted the file and animal. The
+YAML adapter test now verifies the typed exception and its cause. The packaged
+plugin test installs a valid config, then confirms that `/db reload` rejects an
+invalid chance, logs the rule, and retains the active listeners.
+[YAML regression](../java/app/src/test/java/io/github/henriquemichelini/dynamicbiomes/animals/breeding/infrastructure/YamlAnimalBreedingPolicyProviderTest.java#L73) ·
+[Packaged reload regression](../java/app/src/pluginTest/java/io/github/henriquemichelini/dynamicbiomes/pluginruntime/DynamicBiomesPluginTest.java#L636)
+
+With Java `21.0.13.1`, `cd java && ./gradlew test build --no-daemon` passed all
+561 `test` cases, including 34 animal cases, and all 25 `pluginTest` cases.
+`./gradlew build --no-daemon` and the JAR inventory check passed. The JAR
+contains the breeding classes and `animal-breeding.yml`. `git diff --check`
+and the architecture audit passed. The live Paper trials below verify the
+earlier baseline artifact. This slice was verified with Gradle and MockBukkit.
+
+### Baseline automated verification
 
 The Java 21 Gradle wrapper passed a fresh `test build --no-daemon --offline
 --rerun-tasks` run with a writable temporary Gradle cache. All 560 `test`
@@ -97,7 +119,7 @@ feeding and left it after each attempt. Allowed trials produced offspring
 with a negative `Age` and gave both parents a breeding cooldown. Denied
 trials left both parents at `Age: 0`. Both servers stopped cleanly.
 
-### Remaining coverage and documentation gaps
+### Automated coverage
 
 - Existing tests cover probability bounds, intermediate chances, fallback,
   per-animal and live season lookup, YAML validation, and direct listener
@@ -108,12 +130,6 @@ trials left both parents at `Age: 0`. Both servers stopped cleanly.
   [YAML test](../java/app/src/test/java/io/github/henriquemichelini/dynamicbiomes/animals/breeding/infrastructure/YamlAnimalBreedingPolicyProviderTest.java) ·
   [Listener test](../java/app/src/test/java/io/github/henriquemichelini/dynamicbiomes/animals/breeding/infrastructure/PaperAnimalBreedingListenerTest.java) ·
   [Packaged-plugin tests](../java/app/src/pluginTest/java/io/github/henriquemichelini/dynamicbiomes/pluginruntime/DynamicBiomesPluginTest.java#L100)
-- The target package tree omits the existing
-  `InvalidAnimalBreedingPolicyException`. Section 10 already describes
-  capability-owned policy exceptions.
-  [Target structure](../ARCHITECTURE.md#8-target-structure) ·
-  [Exception ownership](../ARCHITECTURE.md#10-exception-ownership) ·
-  [Existing exception](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/animals/breeding/domain/InvalidAnimalBreedingPolicyException.java)
 
 ## Unimplemented behavior and open decisions
 

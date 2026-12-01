@@ -3,6 +3,7 @@ package io.github.henriquemichelini.dynamicbiomes.animals.breeding.infrastructur
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalBreedingPolicy;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalBreedingPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.AnimalKind;
+import io.github.henriquemichelini.dynamicbiomes.animals.breeding.domain.InvalidAnimalBreedingPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import java.io.IOException;
 import java.io.Reader;
@@ -29,7 +30,14 @@ public final class YamlAnimalBreedingPolicyProvider implements AnimalBreedingPol
             AnimalKind animal = AnimalKind.fromPolicyKey(animalKey).orElseThrow(() ->
                 new IllegalArgumentException("Unsupported animal breeding policy key: " + animalKey)
             );
-            loadedPolicies.put(animal, parsePolicy(animalKey, entry.getValue()));
+            try {
+                loadedPolicies.put(animal, parsePolicy(animalKey, entry.getValue()));
+            } catch (InvalidAnimalBreedingPolicyException exception) {
+                throw new InvalidAnimalBreedingPolicyException(
+                    "Invalid breeding policy for " + animalKey + " in " + policyFile + ": " + exception.getMessage(),
+                    exception
+                );
+            }
         }
         this.policies = Map.copyOf(loadedPolicies);
     }
