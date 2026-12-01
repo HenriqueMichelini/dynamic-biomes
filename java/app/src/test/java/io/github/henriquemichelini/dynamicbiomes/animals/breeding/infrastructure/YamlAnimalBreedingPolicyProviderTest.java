@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.yaml.snakeyaml.error.MarkedYAMLException;
 
 class YamlAnimalBreedingPolicyProviderTest {
     @TempDir
@@ -84,6 +85,31 @@ class YamlAnimalBreedingPolicyProviderTest {
         var cause = assertInstanceOf(InvalidAnimalBreedingPolicyException.class, exception.getCause());
         assertEquals("Invalid breeding policy for chicken in " + policyFile + ": " + reason, exception.getMessage());
         assertEquals(reason, cause.getMessage());
+    }
+
+    @Test
+    void identifiesTheFileAndAnimalAndSeasonWhenAChanceIsNotNumeric() throws IOException {
+        Path policyFile = Files.writeString(tempDirectory.resolve("animal-breeding.yml"), """
+            chicken:
+              minecraft:spring: 1.0
+              minecraft:winter: high
+            """);
+
+        var exception = assertThrows(IllegalArgumentException.class, () -> new YamlAnimalBreedingPolicyProvider(policyFile));
+
+        assertEquals("Invalid breeding policy for chicken in " + policyFile
+            + ": Breeding chance for minecraft:winter must be a number", exception.getMessage());
+    }
+
+    @Test
+    void reportsTheParserLocationForMalformedYaml() throws IOException {
+        Path policyFile = Files.writeString(tempDirectory.resolve("animal-breeding.yml"), "cow: [");
+
+        var exception = assertThrows(IllegalArgumentException.class, () -> new YamlAnimalBreedingPolicyProvider(policyFile));
+
+        assertTrue(exception.getMessage().contains(policyFile.toString()));
+        assertTrue(exception.getMessage().contains("line 1, column"));
+        assertInstanceOf(MarkedYAMLException.class, exception.getCause());
     }
 
     private YamlAnimalBreedingPolicyProvider load(String yaml) throws IOException {

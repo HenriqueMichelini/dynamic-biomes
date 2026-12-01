@@ -30,13 +30,13 @@ public final class YamlAnimalBreedingPolicyProvider implements AnimalBreedingPol
             AnimalKind animal = AnimalKind.fromPolicyKey(animalKey).orElseThrow(() ->
                 new IllegalArgumentException("Unsupported animal breeding policy key: " + animalKey)
             );
+            String context = "Invalid breeding policy for " + animalKey + " in " + policyFile + ": ";
             try {
-                loadedPolicies.put(animal, parsePolicy(animalKey, entry.getValue()));
+                loadedPolicies.put(animal, parsePolicy(entry.getValue()));
             } catch (InvalidAnimalBreedingPolicyException exception) {
-                throw new InvalidAnimalBreedingPolicyException(
-                    "Invalid breeding policy for " + animalKey + " in " + policyFile + ": " + exception.getMessage(),
-                    exception
-                );
+                throw new InvalidAnimalBreedingPolicyException(context + exception.getMessage(), exception);
+            } catch (IllegalArgumentException exception) {
+                throw new IllegalArgumentException(context + exception.getMessage(), exception);
             }
         }
         this.policies = Map.copyOf(loadedPolicies);
@@ -47,16 +47,17 @@ public final class YamlAnimalBreedingPolicyProvider implements AnimalBreedingPol
         return Optional.ofNullable(policies.get(animal));
     }
 
-    private static AnimalBreedingPolicy parsePolicy(String animalKey, Object value) {
+    private static AnimalBreedingPolicy parsePolicy(Object value) {
         if (!(value instanceof Map<?, ?> seasonEntries)) {
-            throw new IllegalArgumentException("Breeding policy for " + animalKey + " must be a season mapping");
+            throw new IllegalArgumentException("Breeding policy must be a season mapping");
         }
         Map<SeasonId, Double> chances = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : seasonEntries.entrySet()) {
-            if (!(entry.getKey() instanceof String seasonKey) || !(entry.getValue() instanceof Number chance)) {
-                throw new IllegalArgumentException(
-                    "Breeding policy for " + animalKey + " requires namespaced season keys and numeric chances"
-                );
+            if (!(entry.getKey() instanceof String seasonKey)) {
+                throw new IllegalArgumentException("Breeding policy requires namespaced season keys");
+            }
+            if (!(entry.getValue() instanceof Number chance)) {
+                throw new IllegalArgumentException("Breeding chance for " + seasonKey + " must be a number");
             }
             chances.put(new SeasonId(seasonKey), chance.doubleValue());
         }
@@ -75,7 +76,9 @@ public final class YamlAnimalBreedingPolicyProvider implements AnimalBreedingPol
         } catch (IOException exception) {
             throw new IllegalArgumentException("Unable to read animal breeding policy: " + policyFile, exception);
         } catch (YAMLException exception) {
-            throw new IllegalArgumentException("Invalid animal breeding policy YAML: " + policyFile, exception);
+            throw new IllegalArgumentException(
+                "Invalid animal breeding policy YAML " + policyFile + ": " + exception.getMessage(), exception
+            );
         }
     }
 }
