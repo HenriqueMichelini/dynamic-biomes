@@ -140,7 +140,7 @@ Rules:
 
 Responsibilities:
 
-- Owns value objects: `WorldReference`, `BlockPosition`, `ChunkPosition`, `EcologicalRegionId`.
+- Owns value objects: `WorldReference`, `BlockPosition`, and `EcologicalRegionId`.
 - Must own **no gameplay behavior**.
 - Must own **no persistence decisions**.
 - Must import **no Bukkit types**.
