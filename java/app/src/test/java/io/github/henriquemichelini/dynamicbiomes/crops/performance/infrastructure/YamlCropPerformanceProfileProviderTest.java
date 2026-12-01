@@ -16,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class YamlCropPerformanceProfileProviderTest {
 
@@ -205,6 +207,30 @@ class YamlCropPerformanceProfileProviderTest {
         );
 
         assertTrue(exception.getMessage().contains(missingFile.toString()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, <root>", "4, profiles.wheat", "6, profiles.wheat.preferences"})
+    void rejectsUnknownFieldsAndIdentifiesTheMapping(int indentation, String location) throws IOException {
+        Path config = writeProfiles("""
+            profiles:
+              wheat:
+                preferences:
+                  wind-speed: 0.10
+                  rain-strength: 0.20
+                  humidity: 0.30
+                  temperature: 0.40
+                  solar-incidence: 0.50
+                  soil-fertility: 0.60
+            """ + " ".repeat(indentation) + "humidty: 0.75\n");
+
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> new YamlCropPerformanceProfileProvider(config)
+        );
+        assertTrue(exception.getMessage().contains(config.toString()), exception::getMessage);
+        assertTrue(exception.getMessage().contains(location), exception::getMessage);
+        assertTrue(exception.getMessage().contains("humidty"), exception::getMessage);
     }
 
     private Path writeProfiles(String yaml) throws IOException {

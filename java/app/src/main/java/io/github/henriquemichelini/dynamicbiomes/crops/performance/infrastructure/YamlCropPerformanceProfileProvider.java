@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import lombok.NonNull;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -29,6 +30,11 @@ public final class YamlCropPerformanceProfileProvider
     private static final String TEMPERATURE_KEY = "temperature";
     private static final String SOLAR_INCIDENCE_KEY = "solar-incidence";
     private static final String SOIL_FERTILITY_KEY = "soil-fertility";
+
+    private static final Set<String> PREFERENCE_KEYS = Set.of(
+        WIND_SPEED_KEY, RAIN_STRENGTH_KEY, HUMIDITY_KEY, TEMPERATURE_KEY,
+        SOLAR_INCIDENCE_KEY, SOIL_FERTILITY_KEY
+    );
 
     private final Path profileFile;
     private final Map<CropKind, CropPerformanceProfile> profiles;
@@ -50,9 +56,8 @@ public final class YamlCropPerformanceProfileProvider
         return profile;
     }
 
-    private static Map<CropKind, CropPerformanceProfile> parseProfiles(
-        Map<?, ?> root
-    ) {
+    private Map<CropKind, CropPerformanceProfile> parseProfiles(Map<?, ?> root) {
+        rejectUnknownKeys(root, Set.of(PROFILES_KEY), "<root>");
         Map<?, ?> configuredProfiles = requiredMap(
             root,
             PROFILES_KEY,
@@ -90,17 +95,12 @@ public final class YamlCropPerformanceProfileProvider
         return Map.copyOf(profiles);
     }
 
-    private static CropPerformanceProfile parseProfile(
-        CropKind cropKind,
-        Map<?, ?> profile
-    ) {
-        String profilePath =
-            "crop performance profile '" + cropKind.policyKey() + "'";
-        Map<?, ?> preferences = requiredMap(
-            profile,
-            PREFERENCES_KEY,
-            profilePath + ".preferences"
-        );
+    private CropPerformanceProfile parseProfile(CropKind cropKind, Map<?, ?> profile) {
+        String profilePath = "profiles." + cropKind.policyKey();
+        rejectUnknownKeys(profile, Set.of(PREFERENCES_KEY), profilePath);
+        String preferencesPath = profilePath + ".preferences";
+        Map<?, ?> preferences = requiredMap(profile, PREFERENCES_KEY, preferencesPath);
+        rejectUnknownKeys(preferences, PREFERENCE_KEYS, preferencesPath);
 
         return new CropPerformanceProfile(
             cropKind,
@@ -135,6 +135,14 @@ public final class YamlCropPerformanceProfileProvider
                 profilePath + ".preferences.soil-fertility"
             )
         );
+    }
+
+    private void rejectUnknownKeys(Map<?, ?> mapping, Set<String> supportedKeys, String path) {
+        for (Object key : mapping.keySet()) {
+            if (!(key instanceof String name) || !supportedKeys.contains(name)) {
+                throw new IllegalArgumentException("Unknown key in " + profileFile + " at " + path + ": " + key);
+            }
+        }
     }
 
     private static NormalizedEnvironmentalValue preference(
