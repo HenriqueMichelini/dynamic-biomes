@@ -2,10 +2,8 @@ package io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infras
 
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.AnimalTarget;
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.BlockTarget;
-import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -21,16 +19,16 @@ final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
         "Inspection: target must be a supported ore, crop, or farm animal";
 
     private final InspectionTargetSelector targets;
-    private final List<BiFunction<CommandSender, Block, Boolean>> blockDiagnostics;
+    private final BlockInspectionDiagnostics blockDiagnostics;
     private final BiConsumer<CommandSender, Entity> animalDiagnostic;
 
     DynamicBiomesInspectCommandExecutor(
         InspectionTargetSelector targets,
-        List<BiFunction<CommandSender, Block, Boolean>> blockDiagnostics,
+        BlockInspectionDiagnostics blockDiagnostics,
         BiConsumer<CommandSender, Entity> animalDiagnostic
     ) {
         this.targets = Objects.requireNonNull(targets);
-        this.blockDiagnostics = List.copyOf(blockDiagnostics);
+        this.blockDiagnostics = Objects.requireNonNull(blockDiagnostics);
         this.animalDiagnostic = Objects.requireNonNull(animalDiagnostic);
     }
 
@@ -63,13 +61,11 @@ final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
     }
 
     private void inspectBlock(CommandSender sender, Block targetBlock) {
-        sender.sendMessage("Target block: " + targetBlock.getType().name());
-        for (BiFunction<CommandSender, Block, Boolean> diagnostic : blockDiagnostics) {
-            if (Boolean.TRUE.equals(diagnostic.apply(sender, targetBlock))) {
-                return;
-            }
-        }
-
-        sender.sendMessage(UNSUPPORTED_TARGET);
+        var material = targetBlock.getType();
+        sender.sendMessage("Target block: " + material.name());
+        blockDiagnostics.firstMatch(material).ifPresentOrElse(
+            diagnostic -> diagnostic.chat().accept(sender, targetBlock),
+            () -> sender.sendMessage(UNSUPPORTED_TARGET)
+        );
     }
 }

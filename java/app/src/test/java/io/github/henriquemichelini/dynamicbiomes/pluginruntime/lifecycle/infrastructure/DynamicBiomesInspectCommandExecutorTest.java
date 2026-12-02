@@ -9,8 +9,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.BiFunction;
+import java.util.Optional;
 import java.util.function.Predicate;
+import net.kyori.adventure.text.Component;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -30,13 +31,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class DynamicBiomesInspectCommandExecutorTest {
     @Test
-    void sendsTargetBlockAndStopsAtFirstHandledDiagnostic() {
+    void chatAndHudUseTheFirstSupportedBlockDiagnostic() {
         RecordingSender sender = RecordingSender.playerLookingAt(Material.WHEAT);
         RecordingDiagnostic first = new RecordingDiagnostic(false, "first");
         RecordingDiagnostic second = new RecordingDiagnostic(true, "second");
         RecordingDiagnostic third = new RecordingDiagnostic(true, "third");
-        DynamicBiomesInspectCommandExecutor command =
-            sender.command(List.of(first::inspect, second::inspect, third::inspect));
+        var diagnostics = new BlockInspectionDiagnostics(List.of(first.route(), second.route(), third.route()));
+        DynamicBiomesInspectCommandExecutor command = sender.command(diagnostics);
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -47,16 +48,23 @@ class DynamicBiomesInspectCommandExecutorTest {
 
         assertTrue(handled);
         assertEquals(List.of("Target block: WHEAT", "second"), sender.messages);
-        assertEquals(1, first.callCount);
-        assertEquals(1, second.callCount);
-        assertEquals(0, third.callCount);
+        assertEquals(Optional.of(Component.text("second")), diagnostics.hudSummary(RecordingSender.block(Material.WHEAT)));
+        assertEquals(2, first.supportChecks);
+        assertEquals(2, second.supportChecks);
+        assertEquals(0, third.supportChecks);
+        assertEquals(0, first.chatCalls);
+        assertEquals(1, second.chatCalls);
+        assertEquals(0, third.chatCalls);
+        assertEquals(0, first.hudCalls);
+        assertEquals(1, second.hudCalls);
+        assertEquals(0, third.hudCalls);
     }
 
     @Test
     void identifiesSupportedTargetsWhenNoDiagnosticApplies() {
         RecordingSender sender = RecordingSender.playerLookingAt(Material.STONE);
         DynamicBiomesInspectCommandExecutor command =
-            sender.command(List.of((ignored, block) -> false));
+            sender.command(List.of(new RecordingDiagnostic(false, "ignored").route()));
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -80,14 +88,14 @@ class DynamicBiomesInspectCommandExecutorTest {
         RecordingSender sender = RecordingSender.playerLookingAt(null);
         RecordingDiagnostic diagnostic = new RecordingDiagnostic(true, "handled");
         DynamicBiomesInspectCommandExecutor command =
-            sender.command(List.of(diagnostic::inspect));
+            sender.command(List.of(diagnostic.route()));
 
         assertTrue(command.onCommand(sender.commandSender(), null, "db", new String[] { "inspect" }));
         assertEquals(
             List.of("Target block: none", "Inspection: target must be a supported ore, crop, or farm animal"),
             sender.messages
         );
-        assertEquals(0, diagnostic.callCount);
+        assertEquals(0, diagnostic.chatCalls);
         assertTrue(sender.animals.isEmpty());
     }
 
@@ -96,7 +104,7 @@ class DynamicBiomesInspectCommandExecutorTest {
         RecordingSender sender = RecordingSender.console();
         RecordingDiagnostic diagnostic = new RecordingDiagnostic(true, "handled");
         DynamicBiomesInspectCommandExecutor command =
-            sender.command(List.of(diagnostic::inspect));
+            sender.command(List.of(diagnostic.route()));
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -110,7 +118,7 @@ class DynamicBiomesInspectCommandExecutorTest {
             List.of("This command can only be used by a player."),
             sender.messages
         );
-        assertEquals(0, diagnostic.callCount);
+        assertEquals(0, diagnostic.chatCalls);
         assertTrue(sender.animals.isEmpty());
     }
 
@@ -122,12 +130,12 @@ class DynamicBiomesInspectCommandExecutorTest {
         );
         RecordingDiagnostic block = new RecordingDiagnostic(true, "crop");
 
-        assertTrue(sender.command(List.of(block::inspect)).onCommand(
+        assertTrue(sender.command(List.of(block.route())).onCommand(
             sender.commandSender(), null, "db", new String[] {"inspect"}
         ));
 
         assertEquals(List.of(species), sender.animals);
-        assertEquals(0, block.callCount);
+        assertEquals(0, block.chatCalls);
     }
 
     @ParameterizedTest
@@ -163,11 +171,17 @@ class DynamicBiomesInspectCommandExecutorTest {
         RecordingSender sender = RecordingSender.playerLookingAt(
             material, 4, new EntityHit(EntityType.ARMOR_STAND, 2)
         );
-        assertTrue(sender.command(List.of((recipient, block) -> {
-            assertEquals(material, block.getType());
-            recipient.sendMessage("diagnostic");
-            return true;
-        })).onCommand(sender.commandSender(), null, "db", new String[] {"inspect"}));
+        var diagnostic = new BlockInspectionDiagnostics.Diagnostic(
+            type -> type == material,
+            (recipient, block) -> {
+                assertEquals(material, block.getType());
+                recipient.sendMessage("diagnostic");
+            },
+            block -> Optional.of(Component.text("diagnostic"))
+        );
+        assertTrue(sender.command(List.of(diagnostic)).onCommand(
+            sender.commandSender(), null, "db", new String[] {"inspect"}
+        ));
 
         assertEquals(List.of("Target block: " + material, "diagnostic"), sender.messages);
         assertTrue(sender.animals.isEmpty());
@@ -184,21 +198,28 @@ class DynamicBiomesInspectCommandExecutorTest {
     }
 
     private static final class RecordingDiagnostic {
-        private final boolean handled;
+        private final boolean supported;
         private final String message;
-        private int callCount;
+        private int supportChecks;
+        private int chatCalls;
+        private int hudCalls;
 
-        private RecordingDiagnostic(boolean handled, String message) {
-            this.handled = handled;
+        private RecordingDiagnostic(boolean supported, String message) {
+            this.supported = supported;
             this.message = message;
         }
 
-        private boolean inspect(CommandSender sender, Block block) {
-            callCount++;
-            if (handled) {
+        private BlockInspectionDiagnostics.Diagnostic route() {
+            return new BlockInspectionDiagnostics.Diagnostic(material -> {
+                supportChecks++;
+                return supported;
+            }, (sender, block) -> {
+                chatCalls++;
                 sender.sendMessage(message);
-            }
-            return handled;
+            }, block -> {
+                hudCalls++;
+                return Optional.of(Component.text(message));
+            });
         }
     }
 
@@ -208,8 +229,12 @@ class DynamicBiomesInspectCommandExecutorTest {
         private CommandSender commandSender;
 
         private DynamicBiomesInspectCommandExecutor command(
-            List<BiFunction<CommandSender, Block, Boolean>> blockDiagnostics
+            List<BlockInspectionDiagnostics.Diagnostic> blockDiagnostics
         ) {
+            return command(new BlockInspectionDiagnostics(blockDiagnostics));
+        }
+
+        private DynamicBiomesInspectCommandExecutor command(BlockInspectionDiagnostics blockDiagnostics) {
             return new DynamicBiomesInspectCommandExecutor(
                 new InspectionTargetSelector(entity -> PaperAnimalMapper.kind(entity.getType()) != null),
                 blockDiagnostics, (sender, animal) -> animals.add(animal.getType())

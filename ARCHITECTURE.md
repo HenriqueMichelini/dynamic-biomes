@@ -700,8 +700,11 @@ ties and occlude animals. Other entities are ignored.
 `/db hud [on|off]` manages a player preference stored in Paper's persistent
 player data. One synchronous task samples enabled players every four ticks.
 A target appears after two consecutive samples, with the player's season and
-biome shown while aiming elsewhere. Capability-owned diagnostics format
-the HUD and chat from the same inspection services. The HUD keeps one bar per
+Paper biome identity shown while aiming elsewhere. The idle title uses the
+biome key directly, independent of profiles and weather. Chat and the HUD use
+the first supported block diagnostic in the same registration order. Each
+registration pairs a material check with both renderers, and capability-owned
+inspection services calculate the reports. The HUD keeps one bar per
 online opted-in player, clears its previous target on world change, and
 removes the bar on quit, opt-out, or disable. Successful reload atomically
 replaces its inspection inputs alongside the command handlers. Player sessions

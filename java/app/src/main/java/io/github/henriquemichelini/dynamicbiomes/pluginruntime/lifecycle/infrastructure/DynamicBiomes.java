@@ -11,7 +11,6 @@ import io.github.henriquemichelini.dynamicbiomes.animals.inspection.presentation
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.application.AnimalTemperatureStressService;
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.infrastructure.PaperAnimalTemperatureListener;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.infrastructure.PaperStormClimate;
-import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.infrastructure.BukkitBiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.presentation.BiomeCommandExecutor;
@@ -223,20 +222,24 @@ public final class DynamicBiomes extends JavaPlugin {
         var animalInspection = new AnimalInspectDiagnostic(
             new AnimalInspectionService(configuration.animalBreedingPolicies(), seasonQuery, animalClimate)
         );
-        var hudView = new PaperInspectionHud.View(
-            player -> PaperInspectionHud.environmentTitle(
-                seasonQuery.currentSeason().value(), biomeCommand.biomeIdAt(player).map(BiomeId::value)
+        var blockDiagnostics = new BlockInspectionDiagnostics(List.of(
+            new BlockInspectionDiagnostics.Diagnostic(
+                PaperCropMaterialMapper::isSupportedCrop, cropInspection::inspect, cropInspection::hudSummary
             ),
-            material -> PaperCropMaterialMapper.isSupportedCrop(material)
-                || PaperOreMaterialMapper.isSupportedOre(material),
-            block -> cropInspection.hudSummary(block).or(() -> oreInspection.hudSummary(block)),
+            new BlockInspectionDiagnostics.Diagnostic(
+                PaperOreMaterialMapper::isSupportedOre, oreInspection::inspect, oreInspection::hudSummary
+            )
+        ));
+        var hudView = new PaperInspectionHud.View(
+            player -> PaperInspectionHud.environmentTitle(seasonQuery.currentSeason().value(), player),
+            blockDiagnostics,
             animalInspection::hudSummary
         );
         DynamicBiomesCommandExecutor command = new DynamicBiomesCommandExecutor(
             new SeasonCommandExecutor(seasonQuery, seasonAdvancement::setCurrentSeason, seasonCalendar.seasons()),
             biomeCommand,
             new DynamicBiomesInspectCommandExecutor(
-                inspectionTargets, List.of(cropInspection::inspect, oreInspection::inspect), animalInspection::inspect
+                inspectionTargets, blockDiagnostics, animalInspection::inspect
             ),
             new InspectionHudCommandExecutor(inspectionHud),
             new OreOriginDiagnosticsCommandExecutor(oreOriginRepository::diagnostics),

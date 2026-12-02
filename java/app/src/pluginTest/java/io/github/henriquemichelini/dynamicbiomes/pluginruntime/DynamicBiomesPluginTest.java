@@ -664,6 +664,26 @@ class DynamicBiomesPluginTest {
         assertTrue(player.getBossBars().isEmpty());
     }
 
+    @Test
+    void idleHudReadsBiomeIdentityWithOrWithoutAProfileAndSkipsWeather() {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        InspectWorld world = inspectWorld();
+        world.setBiome(0, 64, 0, Biome.PLAINS);
+        PlayerMock player = inspector(world, null);
+        server.addPlayer(player);
+        player.teleport(new Location(world, 0.5, 64, 0.5));
+        world.rejectWeatherReads = true;
+
+        assertTrue(server.execute("db", player, "hud", "on").hasSucceeded());
+        var bar = player.getBossBars().iterator().next();
+        assertEquals(Component.text("Spring · Plains"), bar.name());
+
+        world.setBiome(0, 64, 0, Biome.NETHER_WASTES);
+        server.getScheduler().performTicks(4);
+        assertEquals(Component.text("Spring · Nether Wastes"), bar.name());
+    }
+
     private static Component oreHud(String status) {
         return Component.translatable(Material.IRON_ORE.translationKey()).append(Component.text(" · " + status));
     }
@@ -784,6 +804,15 @@ class DynamicBiomesPluginTest {
     private static final class InspectWorld extends WorldMock {
         private Block target;
         private Entity animal;
+        private boolean rejectWeatherReads;
+
+        @Override
+        public boolean hasStorm() {
+            if (rejectWeatherReads) {
+                throw new AssertionError("Reading biome identity should not sample storm conditions");
+            }
+            return super.hasStorm();
+        }
 
         @Override
         public RayTraceResult rayTraceEntities(

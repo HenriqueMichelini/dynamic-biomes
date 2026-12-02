@@ -7,10 +7,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -132,20 +130,21 @@ final class PaperInspectionHud implements Listener {
 
     private BlockKey blockKey(Block block) {
         Material material = block.getType();
-        if (!view.supportedBlock().test(material)) return null;
+        if (view.blocks().firstMatch(material).isEmpty()) return null;
         return new BlockKey(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ(), material);
     }
 
     private Component summary(Player player, Target target) {
         return switch (target) {
             case AnimalTarget animal -> view.animal().apply(animal.entity());
-            case BlockTarget block -> view.block().apply(block.block()).orElseGet(() -> view.idle().apply(player));
+            case BlockTarget block -> view.blocks().hudSummary(block.block()).orElseGet(() -> view.idle().apply(player));
         };
     }
 
-    static Component environmentTitle(String season, Optional<String> biome) {
-        return Component.text(displayName(season) + " · "
-            + biome.map(PaperInspectionHud::displayName).orElse("Unknown biome"));
+    static Component environmentTitle(String season, Player player) {
+        var location = player.getLocation();
+        var biome = location.getWorld().getBiome(location.getBlockX(), location.getBlockY(), location.getBlockZ());
+        return Component.text(displayName(season) + " · " + displayName(biome.getKey().toString()));
     }
 
     private static String displayName(String id) {
@@ -158,8 +157,7 @@ final class PaperInspectionHud implements Listener {
 
     record View(
         Function<Player, Component> idle,
-        Predicate<Material> supportedBlock,
-        Function<Block, Optional<Component>> block,
+        BlockInspectionDiagnostics blocks,
         Function<Entity, Component> animal
     ) {}
 

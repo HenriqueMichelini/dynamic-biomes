@@ -76,7 +76,7 @@ Operational reminders not restated in `ARCHITECTURE.md`:
 
 - `pluginruntime` may import contexts only for startup/composition.
 - No package outside `pluginruntime` may import `pluginruntime`.
-- The inspect command and HUD share targeting in `pluginruntime`. Capability-owned inspection services calculate the reports used by both displays.
+- The inspect command and HUD share targeting and ordered block diagnostic registrations in `pluginruntime`. Register a material check and both renderers together. Capability-owned inspection services calculate the reports. The idle HUD reads the player’s biome key directly from Paper.
 - Crops, animals, and `/db biome` resolve effective climate through `BiomeResolver.resolveClimate`. Use `resolve` for biome-only consumers.
 - Do not add `ModuleComposer` or runtime wiring unless the task explicitly requires it.
 - Listener registration is not added unless the task explicitly requires runtime wiring.
