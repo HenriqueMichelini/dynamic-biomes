@@ -16,12 +16,13 @@ class CropGrowthPolicyTest {
     @Test
     void alwaysAllowsGrowthAtFullChanceWithoutVariation() {
         CropGrowthPolicy policy = new CropGrowthPolicy(
+            new CropGrowthChance(1.0),
             () -> {
                 throw new AssertionError("Variation is unnecessary at full chance");
             }
         );
 
-        CropGrowthDecision decision = policy.decide(new CropGrowthChance(1.0));
+        CropGrowthDecision decision = policy.decide();
 
         assertEquals(CropGrowthDecision.ALLOW_GROWTH, decision);
     }
@@ -29,39 +30,40 @@ class CropGrowthPolicyTest {
     @Test
     void alwaysCancelsGrowthAtZeroChanceWithoutVariation() {
         CropGrowthPolicy policy = new CropGrowthPolicy(
+            new CropGrowthChance(0.0),
             () -> {
                 throw new AssertionError("Variation is unnecessary at zero chance");
             }
         );
 
-        CropGrowthDecision decision = policy.decide(new CropGrowthChance(0.0));
+        CropGrowthDecision decision = policy.decide();
 
         assertEquals(CropGrowthDecision.CANCEL_GROWTH, decision);
     }
 
     @Test
     void allowsGrowthWhenVariationIsLowerThanChance() {
-        CropGrowthPolicy policy = new CropGrowthPolicy(() -> 0.49);
+        CropGrowthPolicy policy = new CropGrowthPolicy(new CropGrowthChance(0.5), () -> 0.49);
 
-        CropGrowthDecision decision = policy.decide(new CropGrowthChance(0.5));
+        CropGrowthDecision decision = policy.decide();
 
         assertEquals(CropGrowthDecision.ALLOW_GROWTH, decision);
     }
 
     @Test
     void cancelsGrowthWhenVariationIsEqualToChance() {
-        CropGrowthPolicy policy = new CropGrowthPolicy(() -> 0.5);
+        CropGrowthPolicy policy = new CropGrowthPolicy(new CropGrowthChance(0.5), () -> 0.5);
 
-        CropGrowthDecision decision = policy.decide(new CropGrowthChance(0.5));
+        CropGrowthDecision decision = policy.decide();
 
         assertEquals(CropGrowthDecision.CANCEL_GROWTH, decision);
     }
 
     @Test
     void cancelsGrowthWhenVariationIsGreaterThanChance() {
-        CropGrowthPolicy policy = new CropGrowthPolicy(() -> 0.51);
+        CropGrowthPolicy policy = new CropGrowthPolicy(new CropGrowthChance(0.5), () -> 0.51);
 
-        CropGrowthDecision decision = policy.decide(new CropGrowthChance(0.5));
+        CropGrowthDecision decision = policy.decide();
 
         assertEquals(CropGrowthDecision.CANCEL_GROWTH, decision);
     }
@@ -73,27 +75,27 @@ class CropGrowthPolicyTest {
         assertAll(
             () -> assertThrows(
                 IllegalArgumentException.class,
-                () -> new CropGrowthPolicy(() -> -0.1).decide(chance)
+                () -> new CropGrowthPolicy(chance, () -> -0.1).decide()
             ),
             () -> assertThrows(
                 IllegalArgumentException.class,
-                () -> new CropGrowthPolicy(() -> 1.0).decide(chance)
+                () -> new CropGrowthPolicy(chance, () -> 1.0).decide()
             ),
             () -> assertThrows(
                 IllegalArgumentException.class,
-                () -> new CropGrowthPolicy(() -> 1.1).decide(chance)
+                () -> new CropGrowthPolicy(chance, () -> 1.1).decide()
             ),
             () -> assertThrows(
                 IllegalArgumentException.class,
-                () -> new CropGrowthPolicy(() -> Double.NaN).decide(chance)
+                () -> new CropGrowthPolicy(chance, () -> Double.NaN).decide()
             ),
             () -> assertThrows(
                 IllegalArgumentException.class,
-                () -> new CropGrowthPolicy(() -> Double.NEGATIVE_INFINITY).decide(chance)
+                () -> new CropGrowthPolicy(chance, () -> Double.NEGATIVE_INFINITY).decide()
             ),
             () -> assertThrows(
                 IllegalArgumentException.class,
-                () -> new CropGrowthPolicy(() -> Double.POSITIVE_INFINITY).decide(chance)
+                () -> new CropGrowthPolicy(chance, () -> Double.POSITIVE_INFINITY).decide()
             )
         );
     }
@@ -221,10 +223,6 @@ class CropGrowthPolicyTest {
         assertAll(
             () -> assertThrows(
                 NullPointerException.class,
-                () -> new CropGrowthPolicy((CropGrowthChanceVariationSource) null)
-            ),
-            () -> assertThrows(
-                NullPointerException.class,
                 () -> new CropGrowthPolicy(new CropGrowthChance(0.5), null)
             ),
             () -> assertThrows(
@@ -255,17 +253,10 @@ class CropGrowthPolicyTest {
     }
 
     @Test
-    void rejectsDecisionsWhenConfiguredChanceIsAbsent() {
-        CropGrowthPolicy policy = new CropGrowthPolicy(() -> 0.0);
-
-        assertAll(
-            () -> assertThrows(IllegalStateException.class, policy::configuredChance),
-            () -> assertThrows(IllegalStateException.class, policy::decide),
-            () -> assertThrows(
-                IllegalStateException.class,
-                () -> policy.effectiveChanceFor(SUMMER)
-            ),
-            () -> assertThrows(IllegalStateException.class, () -> policy.decide(SUMMER))
+    void rejectsConstructionWithoutConfiguredChance() {
+        assertThrows(
+            NullPointerException.class,
+            () -> new CropGrowthPolicy(null, Map.of(), () -> 0.0)
         );
     }
 }

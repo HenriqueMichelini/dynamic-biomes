@@ -10,19 +10,15 @@ public final class CropGrowthPolicy {
     private final CropGrowthChance configuredChance;
     private final Map<SeasonId, CropGrowthSeasonalFactor> seasonalFactors;
 
-    public CropGrowthPolicy(@NonNull CropGrowthChanceVariationSource variationSource) {
-        this(null, Map.of(), variationSource);
-    }
-
     public CropGrowthPolicy(
-        CropGrowthChance configuredChance,
+        @NonNull CropGrowthChance configuredChance,
         @NonNull CropGrowthChanceVariationSource variationSource
     ) {
         this(configuredChance, Map.of(), variationSource);
     }
 
     public CropGrowthPolicy(
-        CropGrowthChance configuredChance,
+        @NonNull CropGrowthChance configuredChance,
         @NonNull Map<SeasonId, CropGrowthSeasonalFactor> seasonalFactors,
         @NonNull CropGrowthChanceVariationSource variationSource
     ) {
@@ -32,27 +28,17 @@ public final class CropGrowthPolicy {
     }
 
     public CropGrowthDecision decide() {
-        if (configuredChance == null) {
-            throw new IllegalStateException(
-                "Crop growth policy has no configured chance"
-            );
-        }
         return decide(configuredChance);
     }
 
     public CropGrowthChance configuredChance() {
-        if (configuredChance == null) {
-            throw new IllegalStateException(
-                "Crop growth policy has no configured chance"
-            );
-        }
         return configuredChance;
     }
 
     public CropGrowthChance effectiveChanceFor(@NonNull SeasonId seasonId) {
         CropGrowthSeasonalFactor seasonalFactor = seasonalFactors.get(seasonId);
         double factor = seasonalFactor == null ? 1.0 : seasonalFactor.factor();
-        return configuredChance().multipliedBy(factor);
+        return configuredChance.multipliedBy(factor);
     }
 
     public CropGrowthChance performanceAdjustedChanceFor(SeasonId seasonId, double chanceFactor) {

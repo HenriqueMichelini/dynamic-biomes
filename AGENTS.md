@@ -151,8 +151,9 @@ Bundled tree growth covers forest at 100%, 97%, 86%, and 74% in calendar order.
 Keep sources in the [bundled gameplay calibration](docs/bundled-gameplay-calibration.md).
 
 Crop policies use global `crops` and complete per-crop replacements under
-`biomes → <biome> → crops → <crop>`. Breeding probabilities use
-`animals → <animal> → seasonal-chances → <season>`. Keep compatibility handling
+`biomes → <biome> → crops → <crop>`. Each growth rule supplies a
+`growth-chance` when constructing its `CropGrowthPolicy`. Breeding probabilities
+use `animals → <animal> → seasonal-chances → <season>`. Keep compatibility handling
 for legacy forms in the owning loaders and validate the entire candidate before
 installing it. Preserve existing server YAML bytes during startup and reload.
 `GameplayConfigurationLoader` assembles the typed providers, season cycle

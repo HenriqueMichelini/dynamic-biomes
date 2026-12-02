@@ -895,9 +895,11 @@ and yield files can supply crop-wide rules under `crops` and optional
 replacements under `biomes → <biome> → crops → <crop>`. A replacement supplies the
 complete rule for a single crop, with a neutral factor of `1.0` for an omitted
 season. Other crops use their global rules. Growth accepts a direct crop map
-within a biome and rejects mixing it with the nested form in that biome. Yield
-accepts root-level biome entries and rejects mixing them with a `biomes`
-section. The providers reject unknown configuration fields.
+within a biome and rejects mixing it with the nested form in that biome. Each
+growth rule requires a `growth-chance`, which the loader passes to the domain
+policy at construction. Yield accepts root-level biome entries and rejects
+mixing them with a `biomes` section. The providers reject unknown configuration
+fields.
 Growth and yield each preserve the vanilla result when the biome or applicable
 policy is unsupported.
 
