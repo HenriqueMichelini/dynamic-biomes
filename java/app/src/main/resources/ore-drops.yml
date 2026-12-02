@@ -19,24 +19,24 @@ biomes:
       minecraft:deepslate_coal_ore: {multiplier: {min: 1.05, max: 1.25}}
       minecraft:iron_ore: {multiplier: {min: 1.18, max: 1.42}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.18, max: 1.42}}
-      minecraft:gold_ore: {multiplier: {min: 0.75, max: 0.95}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.75, max: 0.95}}
+      minecraft:gold_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.65, max: 0.85}}
   minecraft:birch_forest: *woodland_iron
   minecraft:old_growth_birch_forest: *woodland_iron
 
   # Blue pigment in the bedrock beneath flower meadows.
   minecraft:flower_forest:
     ores:
-      minecraft:redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:redstone_ore: {multiplier: {min: 0.60, max: 0.80}}
+      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.60, max: 0.80}}
       minecraft:lapis_ore: {multiplier: {min: 1.20, max: 1.50}}
       minecraft:deepslate_lapis_ore: {multiplier: {min: 1.20, max: 1.50}}
 
   # Redstone gathers in the roots of dense, shadowy woods.
   minecraft:dark_forest: &shadow_woodland
     ores:
-      minecraft:gold_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:gold_ore: {multiplier: {min: 0.55, max: 0.75}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.55, max: 0.75}}
       minecraft:redstone_ore: {multiplier: {min: 1.25, max: 1.55}}
       minecraft:deepslate_redstone_ore: {multiplier: {min: 1.25, max: 1.55}}
   minecraft:pale_garden: *shadow_woodland
@@ -55,8 +55,8 @@ biomes:
     ores:
       minecraft:iron_ore: {multiplier: {min: 1.05, max: 1.25}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.05, max: 1.25}}
-      minecraft:gold_ore: {multiplier: {min: 0.75, max: 0.95}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.75, max: 0.95}}
+      minecraft:gold_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.65, max: 0.85}}
       minecraft:emerald_ore: {multiplier: {min: 1.15, max: 1.45}}
       minecraft:deepslate_emerald_ore: {multiplier: {min: 1.15, max: 1.45}}
   minecraft:cherry_grove: *montane_emerald
@@ -68,16 +68,16 @@ biomes:
       minecraft:deepslate_coal_ore: {multiplier: {min: 1.05, max: 1.25}}
       minecraft:iron_ore: {multiplier: {min: 1.30, max: 1.60}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.30, max: 1.60}}
-      minecraft:redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:redstone_ore: {multiplier: {min: 0.60, max: 0.80}}
+      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.60, max: 0.80}}
   minecraft:old_growth_pine_taiga: *boreal_iron
   minecraft:old_growth_spruce_taiga: *boreal_iron
 
   # Blue lapis stands out in the icebound lowlands.
   minecraft:snowy_plains: &icefield_lapis
     ores:
-      minecraft:coal_ore: {multiplier: {min: 0.75, max: 0.95}}
-      minecraft:deepslate_coal_ore: {multiplier: {min: 0.75, max: 0.95}}
+      minecraft:coal_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:deepslate_coal_ore: {multiplier: {min: 0.65, max: 0.85}}
       minecraft:lapis_ore: {multiplier: {min: 1.25, max: 1.55}}
       minecraft:deepslate_lapis_ore: {multiplier: {min: 1.25, max: 1.55}}
   minecraft:ice_spikes: *icefield_lapis
@@ -89,8 +89,8 @@ biomes:
       minecraft:deepslate_coal_ore: {multiplier: {min: 1.20, max: 1.50}}
       minecraft:iron_ore: {multiplier: {min: 1.05, max: 1.25}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.05, max: 1.25}}
-      minecraft:gold_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:gold_ore: {multiplier: {min: 0.55, max: 0.75}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.55, max: 0.75}}
   minecraft:grove: *snowy_woodland_coal
 
   # Alpine iron, with a restrained boost to mountain emeralds.
@@ -98,8 +98,8 @@ biomes:
     ores:
       minecraft:iron_ore: {multiplier: {min: 1.18, max: 1.42}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.18, max: 1.42}}
-      minecraft:gold_ore: {multiplier: {min: 0.68, max: 0.88}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.68, max: 0.88}}
+      minecraft:gold_ore: {multiplier: {min: 0.50, max: 0.70}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.50, max: 0.70}}
       minecraft:emerald_ore: {multiplier: {min: 1.15, max: 1.35}}
       minecraft:deepslate_emerald_ore: {multiplier: {min: 1.15, max: 1.35}}
   minecraft:jagged_peaks: *alpine_iron
@@ -110,8 +110,8 @@ biomes:
     ores:
       minecraft:copper_ore: {multiplier: {min: 1.08, max: 1.32}}
       minecraft:deepslate_copper_ore: {multiplier: {min: 1.08, max: 1.32}}
-      minecraft:redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:redstone_ore: {multiplier: {min: 0.55, max: 0.75}}
+      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.55, max: 0.75}}
       minecraft:emerald_ore: {multiplier: {min: 1.25, max: 1.55}}
       minecraft:deepslate_emerald_ore: {multiplier: {min: 1.25, max: 1.55}}
   minecraft:windswept_gravelly_hills: *windswept_emerald
@@ -122,24 +122,24 @@ biomes:
     ores:
       minecraft:iron_ore: {multiplier: {min: 1.45, max: 1.75}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.45, max: 1.75}}
-      minecraft:lapis_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_lapis_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:lapis_ore: {multiplier: {min: 0.55, max: 0.75}}
+      minecraft:deepslate_lapis_ore: {multiplier: {min: 0.55, max: 0.75}}
 
   # Bare peaks expose iron-rich contacts and emerald seams.
   minecraft:stony_peaks:
     ores:
       minecraft:iron_ore: {multiplier: {min: 1.20, max: 1.50}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.20, max: 1.50}}
-      minecraft:gold_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:gold_ore: {multiplier: {min: 0.55, max: 0.75}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.55, max: 0.75}}
       minecraft:emerald_ore: {multiplier: {min: 1.15, max: 1.35}}
       minecraft:deepslate_emerald_ore: {multiplier: {min: 1.15, max: 1.35}}
 
   # Weathered iron-rich ground, with lean coal seams.
   minecraft:savanna: &savanna_iron
     ores:
-      minecraft:coal_ore: {multiplier: {min: 0.72, max: 0.92}}
-      minecraft:deepslate_coal_ore: {multiplier: {min: 0.72, max: 0.92}}
+      minecraft:coal_ore: {multiplier: {min: 0.60, max: 0.80}}
+      minecraft:deepslate_coal_ore: {multiplier: {min: 0.60, max: 0.80}}
       minecraft:iron_ore: {multiplier: {min: 1.20, max: 1.50}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.20, max: 1.50}}
   minecraft:savanna_plateau: *savanna_iron
@@ -148,8 +148,8 @@ biomes:
   # A lapis prospect in dry, exposed rock.
   minecraft:desert:
     ores:
-      minecraft:coal_ore: {multiplier: {min: 0.65, max: 0.85}}
-      minecraft:deepslate_coal_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:coal_ore: {multiplier: {min: 0.50, max: 0.70}}
+      minecraft:deepslate_coal_ore: {multiplier: {min: 0.50, max: 0.70}}
       minecraft:gold_ore: {multiplier: {min: 1.06, max: 1.30}}
       minecraft:deepslate_gold_ore: {multiplier: {min: 1.06, max: 1.30}}
       minecraft:lapis_ore: {multiplier: {min: 1.34, max: 1.66}}
@@ -158,8 +158,8 @@ biomes:
   # High-volume gold country, with red-bed copper and lean coal.
   minecraft:badlands: &badlands_gold
     ores:
-      minecraft:coal_ore: {multiplier: {min: 0.62, max: 0.82}}
-      minecraft:deepslate_coal_ore: {multiplier: {min: 0.62, max: 0.82}}
+      minecraft:coal_ore: {multiplier: {min: 0.45, max: 0.65}}
+      minecraft:deepslate_coal_ore: {multiplier: {min: 0.45, max: 0.65}}
       minecraft:copper_ore: {multiplier: {min: 1.04, max: 1.20}}
       minecraft:deepslate_copper_ore: {multiplier: {min: 1.04, max: 1.20}}
       minecraft:gold_ore: {multiplier: {min: 1.20, max: 1.50}}
@@ -172,8 +172,8 @@ biomes:
     ores:
       minecraft:copper_ore: {multiplier: {min: 1.30, max: 1.60}}
       minecraft:deepslate_copper_ore: {multiplier: {min: 1.30, max: 1.60}}
-      minecraft:diamond_ore: {multiplier: {min: 0.65, max: 0.85}}
-      minecraft:deepslate_diamond_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:diamond_ore: {multiplier: {min: 0.40, max: 0.60}}
+      minecraft:deepslate_diamond_ore: {multiplier: {min: 0.40, max: 0.60}}
   minecraft:sparse_jungle: *jungle_copper
   minecraft:bamboo_jungle: *jungle_copper
 
@@ -184,8 +184,8 @@ biomes:
       minecraft:deepslate_coal_ore: {multiplier: {min: 1.40, max: 1.70}}
       minecraft:iron_ore: {multiplier: {min: 1.08, max: 1.32}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.08, max: 1.32}}
-      minecraft:diamond_ore: {multiplier: {min: 0.65, max: 0.85}}
-      minecraft:deepslate_diamond_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:diamond_ore: {multiplier: {min: 0.40, max: 0.60}}
+      minecraft:deepslate_diamond_ore: {multiplier: {min: 0.40, max: 0.60}}
 
   # Tidal peat and copper-stained mud.
   minecraft:mangrove_swamp:
@@ -194,16 +194,16 @@ biomes:
       minecraft:deepslate_coal_ore: {multiplier: {min: 1.20, max: 1.50}}
       minecraft:copper_ore: {multiplier: {min: 1.12, max: 1.38}}
       minecraft:deepslate_copper_ore: {multiplier: {min: 1.12, max: 1.38}}
-      minecraft:redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:redstone_ore: {multiplier: {min: 0.55, max: 0.75}}
+      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.55, max: 0.75}}
 
   # River gravel rewards gold prospecting.
   minecraft:river: &river_gold
     ores:
       minecraft:gold_ore: {multiplier: {min: 1.34, max: 1.66}}
       minecraft:deepslate_gold_ore: {multiplier: {min: 1.34, max: 1.66}}
-      minecraft:redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:redstone_ore: {multiplier: {min: 0.60, max: 0.80}}
+      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.60, max: 0.80}}
   minecraft:frozen_river: *river_gold
 
   # Wave-sorted heavy minerals favor gold and iron.
@@ -213,8 +213,8 @@ biomes:
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.12, max: 1.38}}
       minecraft:gold_ore: {multiplier: {min: 1.16, max: 1.44}}
       minecraft:deepslate_gold_ore: {multiplier: {min: 1.16, max: 1.44}}
-      minecraft:lapis_ore: {multiplier: {min: 0.75, max: 0.95}}
-      minecraft:deepslate_lapis_ore: {multiplier: {min: 0.75, max: 0.95}}
+      minecraft:lapis_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:deepslate_lapis_ore: {multiplier: {min: 0.65, max: 0.85}}
   minecraft:snowy_beach: *beach_placers
 
   # Iron and copper are the workhorse ores of the continental shelf.
@@ -224,16 +224,16 @@ biomes:
       minecraft:deepslate_copper_ore: {multiplier: {min: 1.08, max: 1.32}}
       minecraft:iron_ore: {multiplier: {min: 1.18, max: 1.42}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.18, max: 1.42}}
-      minecraft:gold_ore: {multiplier: {min: 0.72, max: 0.92}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.72, max: 0.92}}
+      minecraft:gold_ore: {multiplier: {min: 0.60, max: 0.80}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.60, max: 0.80}}
   minecraft:cold_ocean: *shelf_iron
   minecraft:lukewarm_ocean: *shelf_iron
 
   # A diamond payoff for mining beneath deep water.
   minecraft:deep_ocean: &deep_ocean_diamond
     ores:
-      minecraft:coal_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_coal_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:coal_ore: {multiplier: {min: 0.55, max: 0.75}}
+      minecraft:deepslate_coal_ore: {multiplier: {min: 0.55, max: 0.75}}
       minecraft:diamond_ore: {multiplier: {min: 1.42, max: 1.78}}
       minecraft:deepslate_diamond_ore: {multiplier: {min: 1.42, max: 1.78}}
   minecraft:deep_cold_ocean: *deep_ocean_diamond
@@ -245,16 +245,16 @@ biomes:
     ores:
       minecraft:iron_ore: {multiplier: {min: 1.08, max: 1.32}}
       minecraft:deepslate_iron_ore: {multiplier: {min: 1.08, max: 1.32}}
-      minecraft:gold_ore: {multiplier: {min: 0.68, max: 0.88}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.68, max: 0.88}}
+      minecraft:gold_ore: {multiplier: {min: 0.50, max: 0.70}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.50, max: 0.70}}
       minecraft:lapis_ore: {multiplier: {min: 1.32, max: 1.64}}
       minecraft:deepslate_lapis_ore: {multiplier: {min: 1.32, max: 1.64}}
 
   # Copper and blue pigment reward warm-water expeditions.
   minecraft:warm_ocean:
     ores:
-      minecraft:coal_ore: {multiplier: {min: 0.75, max: 0.95}}
-      minecraft:deepslate_coal_ore: {multiplier: {min: 0.75, max: 0.95}}
+      minecraft:coal_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:deepslate_coal_ore: {multiplier: {min: 0.65, max: 0.85}}
       minecraft:copper_ore: {multiplier: {min: 1.40, max: 1.70}}
       minecraft:deepslate_copper_ore: {multiplier: {min: 1.40, max: 1.70}}
       minecraft:lapis_ore: {multiplier: {min: 1.12, max: 1.38}}
@@ -263,8 +263,8 @@ biomes:
   # Rare offshore islands sit above a diamond-bearing pipe.
   minecraft:mushroom_fields:
     ores:
-      minecraft:gold_ore: {multiplier: {min: 0.65, max: 0.85}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:gold_ore: {multiplier: {min: 0.45, max: 0.65}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.45, max: 0.65}}
       minecraft:diamond_ore: {multiplier: {min: 1.60, max: 1.90}}
       minecraft:deepslate_diamond_ore: {multiplier: {min: 1.60, max: 1.90}}
 
@@ -273,8 +273,8 @@ biomes:
     ores:
       minecraft:copper_ore: {multiplier: {min: 1.08, max: 1.32}}
       minecraft:deepslate_copper_ore: {multiplier: {min: 1.08, max: 1.32}}
-      minecraft:redstone_ore: {multiplier: {min: 0.65, max: 0.85}}
-      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:redstone_ore: {multiplier: {min: 0.40, max: 0.60}}
+      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.40, max: 0.60}}
       minecraft:lapis_ore: {multiplier: {min: 1.60, max: 1.90}}
       minecraft:deepslate_lapis_ore: {multiplier: {min: 1.60, max: 1.90}}
 
@@ -283,15 +283,15 @@ biomes:
     ores:
       minecraft:copper_ore: {multiplier: {min: 1.25, max: 1.55}}
       minecraft:deepslate_copper_ore: {multiplier: {min: 1.25, max: 1.55}}
-      minecraft:redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
-      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.70, max: 0.90}}
+      minecraft:redstone_ore: {multiplier: {min: 0.50, max: 0.70}}
+      minecraft:deepslate_redstone_ore: {multiplier: {min: 0.50, max: 0.70}}
       minecraft:lapis_ore: {multiplier: {min: 1.08, max: 1.32}}
       minecraft:deepslate_lapis_ore: {multiplier: {min: 1.08, max: 1.32}}
 
   # Sculk resonance enriches redstone in the deep dark.
   minecraft:deep_dark:
     ores:
-      minecraft:gold_ore: {multiplier: {min: 0.65, max: 0.85}}
-      minecraft:deepslate_gold_ore: {multiplier: {min: 0.65, max: 0.85}}
+      minecraft:gold_ore: {multiplier: {min: 0.45, max: 0.65}}
+      minecraft:deepslate_gold_ore: {multiplier: {min: 0.45, max: 0.65}}
       minecraft:redstone_ore: {multiplier: {min: 1.60, max: 1.90}}
       minecraft:deepslate_redstone_ore: {multiplier: {min: 1.60, max: 1.90}}

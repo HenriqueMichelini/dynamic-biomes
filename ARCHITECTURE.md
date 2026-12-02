@@ -813,7 +813,7 @@ per listed biome. Explicit ranges under `biomes → <biome> → ores → <ore>`
 give every biome a mining specialty, with paired rules for stone and
 deepslate blocks. All other pairs use the shared
 `defaults → multiplier → min/max` range of `1.00–1.00`. The average
-multipliers of explicit ranges span `0.72` to `1.75` and all bundled
+multipliers of explicit ranges span `0.50` to `1.75` and all bundled
 seasonal factors are neutral. See the
 [bundled ore calibration](docs/bundled-gameplay-calibration.md#ore-yields).
 The YAML provider expands the default to the ore kinds supported by the

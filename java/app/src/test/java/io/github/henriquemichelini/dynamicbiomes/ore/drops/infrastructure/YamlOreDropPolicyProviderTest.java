@@ -74,7 +74,7 @@ class YamlOreDropPolicyProviderTest {
                 String rulePath = biomeId.value() + ".ores." + ore.value();
                 var range = policy.multiplierRangeFor(ore);
                 double midpoint = multiplier.calculate(range);
-                assertTrue(midpoint >= 0.65 && midpoint <= 1.75, rulePath);
+                assertTrue(midpoint >= 0.50 && midpoint <= 1.75, rulePath);
                 strongestBonus = Math.max(strongestBonus, midpoint);
                 hasNeutralStaple |= staples.contains(ore.value()) && neutral.equals(range);
 
@@ -97,8 +97,11 @@ class YamlOreDropPolicyProviderTest {
         "lush_caves, lapis_ore, 1.60, 1.90, 36, 63.00",
         "mushroom_fields, deepslate_diamond_ore, 1.60, 1.90, 4, 7.00",
         "frozen_peaks, emerald_ore, 1.15, 1.35, 1, 1.25",
-        "wooded_badlands, deepslate_coal_ore, 0.62, 0.82, 1, 0.72",
-        "dripstone_caves, redstone_ore, 0.70, 0.90, 5, 4.00",
+        "wooded_badlands, deepslate_coal_ore, 0.45, 0.65, 1, 0.55",
+        "bamboo_jungle, deepslate_diamond_ore, 0.40, 0.60, 1, 0.50",
+        "deep_dark, deepslate_gold_ore, 0.45, 0.65, 4, 2.20",
+        "lush_caves, deepslate_redstone_ore, 0.40, 0.60, 8, 4.00",
+        "dripstone_caves, redstone_ore, 0.50, 0.70, 5, 3.00",
         "plains, copper_ore, 1.00, 1.00, 5, 5.00"
     })
     void bundledRangesProduceBonusesPenaltiesAndNeutralYields(
