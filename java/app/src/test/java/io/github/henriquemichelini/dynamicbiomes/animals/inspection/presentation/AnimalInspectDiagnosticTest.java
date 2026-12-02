@@ -12,8 +12,8 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimatePro
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.MissingSeasonProfileException;
@@ -131,7 +131,7 @@ class AnimalInspectDiagnosticTest {
     }
 
     private static AnimalInspectDiagnostic diagnostic(
-        BiomeResolver biomes, SeasonProfileProvider profiles, double base, AtomicInteger seasonLookups
+        BiomeClimateQuery biomes, SeasonProfileProvider profiles, double base, AtomicInteger seasonLookups
     ) {
         return new AnimalInspectDiagnostic(new AnimalInspectionService(
             animal -> Optional.of(new AnimalBreedingPolicy(Map.of(SEASON, base))),

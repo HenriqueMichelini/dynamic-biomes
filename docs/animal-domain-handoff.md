@@ -147,12 +147,12 @@ trials left both parents at `Age: 0`. Both servers stopped cleanly.
 | Season configuration validation | An animal policy accepts any syntactically valid season ID, even one outside the active calendar. Such an entry has no effect while that ID is absent from the calendar. Decide whether to allow preconfigured seasons or reject dead keys before changing validation. |
 
 For a new gameplay rule, select one slice and define its inputs and vanilla
-fallback first. If it needs environment data, use the published
-`BiomeResolver` and `BiomeContext` for biome and optional ecological observations,
-or the published season contracts for seasonal inputs. Those observations
-represent world sky weather and clock phase. Keep interpretation and tuning
-under `animals`, Paper event translation in infrastructure, and runtime
-registration in `pluginruntime`.
+fallback first. Use the published `BiomeClimateQuery` for local climate,
+including storm intensity, or `BiomeResolver` for biome-only resolution.
+Both return a `BiomeContext` with available weather and clock observations.
+Use the published season contracts for seasonal inputs. Keep interpretation
+and tuning under `animals`, Paper event translation in infrastructure, and
+runtime registration in `pluginruntime`.
 [Published language](../ARCHITECTURE.md#4-published-language) ·
 [Biome observations](../ARCHITECTURE.md#182-biomes-and-seasons) ·
 [Tree growth location example](../java/app/src/main/java/io/github/henriquemichelini/dynamicbiomes/trees/growth/infrastructure/PaperTreeGrowthListener.java#L30)

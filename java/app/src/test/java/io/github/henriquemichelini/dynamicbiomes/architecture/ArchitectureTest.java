@@ -35,6 +35,7 @@ class ArchitectureTest {
         ROOT + ".biome.dynamics.domain.EcologicalRegionState$DayPhase",
         ROOT + ".biome.dynamics.domain.StormIntensity",
         ROOT + ".biome.identity.domain.BiomeId",
+        ROOT + ".biome.resolution.domain.BiomeClimateQuery",
         ROOT + ".biome.resolution.domain.BiomeContext",
         ROOT + ".biome.resolution.domain.BiomeResolver",
         ROOT + ".biome.resolution.domain.UnsupportedBiomeException",
@@ -215,6 +216,26 @@ class ArchitectureTest {
             .that(FEATURE_CONTEXT)
             .should().dependOnClassesThat(unpublishedUpstreamType)
             .allowEmptyShould(true)
+            .check(productionClasses);
+    }
+
+    @Test
+    void climateServicesMustUseTheClimateQuery() {
+        noClasses()
+            .that().resideInAnyPackage(
+                ROOT + ".crops.growth.application",
+                ROOT + ".crops.yield.application",
+                ROOT + ".animals.climate.application"
+            )
+            .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".biome.resolution.domain.BiomeResolver")
+            .check(productionClasses);
+    }
+
+    @Test
+    void oreAndTreeGrowthMustUseBiomeOnlyResolution() {
+        noClasses()
+            .that().resideInAnyPackage(ROOT + ".ore..", ROOT + ".trees.growth..")
+            .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".biome.resolution.domain.BiomeClimateQuery")
             .check(productionClasses);
     }
 

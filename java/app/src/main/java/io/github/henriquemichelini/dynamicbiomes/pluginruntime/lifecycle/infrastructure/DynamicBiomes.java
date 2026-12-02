@@ -11,7 +11,6 @@ import io.github.henriquemichelini.dynamicbiomes.animals.inspection.presentation
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.application.AnimalTemperatureStressService;
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.infrastructure.PaperAnimalTemperatureListener;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.infrastructure.PaperStormClimate;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.infrastructure.BukkitBiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.presentation.BiomeCommandExecutor;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropGrowthService;
@@ -172,7 +171,7 @@ public final class DynamicBiomes extends JavaPlugin {
         SeasonCycleSettings cycleSettings = configuration.cycleSettings();
         SeasonCalendar seasonCalendar = cycleSettings.calendar();
         SeasonProfileProvider seasonProfileProvider = configuration.seasonProfiles();
-        BiomeResolver biomeResolver = new BukkitBiomeResolver(getServer(), configuration.biomeProfiles(), stormClimate);
+        var biomeResolver = new BukkitBiomeResolver(getServer(), configuration.biomeProfiles(), stormClimate);
         SeasonAdvancementService seasonAdvancement = new SeasonAdvancementService(
             seasonCalendar,
             seasonStateRepository,

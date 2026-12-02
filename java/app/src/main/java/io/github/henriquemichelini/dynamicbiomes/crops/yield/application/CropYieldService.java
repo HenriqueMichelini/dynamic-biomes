@@ -1,7 +1,7 @@
 package io.github.henriquemichelini.dynamicbiomes.crops.yield.application;
 
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropPerformanceQuery;
@@ -17,7 +17,7 @@ import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import lombok.NonNull;
 
 public final class CropYieldService {
-    private final BiomeResolver biomeResolver;
+    private final BiomeClimateQuery biomeClimate;
     private final CropYieldPolicyProvider policyProvider;
     private final CurrentSeasonQuery currentSeasonQuery;
     private final CropPerformanceQuery cropPerformanceQuery;
@@ -25,14 +25,14 @@ public final class CropYieldService {
     private final CropYieldQuantityCalculator quantityCalculator;
 
     public CropYieldService(
-        @NonNull BiomeResolver biomeResolver,
+        @NonNull BiomeClimateQuery biomeClimate,
         @NonNull CropYieldPolicyProvider policyProvider,
         @NonNull CurrentSeasonQuery currentSeasonQuery,
         @NonNull CropPerformanceQuery cropPerformanceQuery,
         @NonNull CropYieldMultiplierCalculator multiplierCalculator,
         @NonNull CropYieldQuantityCalculator quantityCalculator
     ) {
-        this.biomeResolver = biomeResolver;
+        this.biomeClimate = biomeClimate;
         this.policyProvider = policyProvider;
         this.currentSeasonQuery = currentSeasonQuery;
         this.cropPerformanceQuery = cropPerformanceQuery;
@@ -55,7 +55,7 @@ public final class CropYieldService {
         int stackCapacity
     ) {
         try {
-            BiomeContext biomeContext = biomeResolver.resolveClimate(position);
+            BiomeContext biomeContext = biomeClimate.resolveClimate(position);
             CropYieldCropRule rule = policyProvider.policyFor(biomeContext.biomeId()).ruleFor(cropKind);
             double selectedMultiplier = multiplierCalculator.calculate(rule.multiplierRange());
             SeasonId currentSeason = currentSeasonQuery.currentSeason();

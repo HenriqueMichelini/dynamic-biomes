@@ -3,8 +3,8 @@ package io.github.henriquemichelini.dynamicbiomes.animals.climate.application;
 import io.github.henriquemichelini.dynamicbiomes.animals.climate.domain.AnimalClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.MissingSeasonProfileException;
@@ -15,11 +15,11 @@ import java.util.Objects;
 import java.util.Optional;
 
 public final class AnimalClimateService {
-    private final BiomeResolver biomeResolver;
+    private final BiomeClimateQuery biomeClimate;
     private final SeasonProfileProvider seasonProfiles;
 
-    public AnimalClimateService(BiomeResolver biomeResolver, SeasonProfileProvider seasonProfiles) {
-        this.biomeResolver = Objects.requireNonNull(biomeResolver);
+    public AnimalClimateService(BiomeClimateQuery biomeClimate, SeasonProfileProvider seasonProfiles) {
+        this.biomeClimate = Objects.requireNonNull(biomeClimate);
         this.seasonProfiles = Objects.requireNonNull(seasonProfiles);
     }
 
@@ -34,7 +34,7 @@ public final class AnimalClimateService {
     public Assessment assessAt(BlockPosition position, SeasonId season) {
         BiomeContext biome;
         try {
-            biome = biomeResolver.resolveClimate(position);
+            biome = biomeClimate.resolveClimate(position);
         } catch (UnsupportedBiomeException exception) {
             return new Assessment(exception.biomeId(), Optional.empty());
         }

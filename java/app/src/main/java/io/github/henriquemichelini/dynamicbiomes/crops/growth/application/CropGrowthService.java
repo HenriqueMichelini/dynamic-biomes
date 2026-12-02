@@ -1,7 +1,7 @@
 package io.github.henriquemichelini.dynamicbiomes.crops.growth.application;
 
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthChance;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthDecision;
@@ -17,18 +17,18 @@ import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import lombok.NonNull;
 
 public final class CropGrowthService {
-    private final BiomeResolver biomeResolver;
+    private final BiomeClimateQuery biomeClimate;
     private final CropGrowthPolicyProvider policyProvider;
     private final CurrentSeasonQuery currentSeasonQuery;
     private final CropPerformanceQuery cropPerformanceQuery;
 
     public CropGrowthService(
-        @NonNull BiomeResolver biomeResolver,
+        @NonNull BiomeClimateQuery biomeClimate,
         @NonNull CropGrowthPolicyProvider policyProvider,
         @NonNull CurrentSeasonQuery currentSeasonQuery,
         @NonNull CropPerformanceQuery cropPerformanceQuery
     ) {
-        this.biomeResolver = biomeResolver;
+        this.biomeClimate = biomeClimate;
         this.policyProvider = policyProvider;
         this.currentSeasonQuery = currentSeasonQuery;
         this.cropPerformanceQuery = cropPerformanceQuery;
@@ -49,7 +49,7 @@ public final class CropGrowthService {
         int remainingStages
     ) {
         try {
-            BiomeContext biomeContext = biomeResolver.resolveClimate(position);
+            BiomeContext biomeContext = biomeClimate.resolveClimate(position);
             CropGrowthPolicy policy = policyProvider.policyFor(
                 biomeContext.biomeId(),
                 cropKind

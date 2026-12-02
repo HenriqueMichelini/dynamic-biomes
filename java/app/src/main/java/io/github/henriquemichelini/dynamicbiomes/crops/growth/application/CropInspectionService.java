@@ -2,8 +2,8 @@ package io.github.henriquemichelini.dynamicbiomes.crops.growth.application;
 
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthChance;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthPolicy;
@@ -24,20 +24,20 @@ import java.util.Optional;
 import lombok.NonNull;
 
 public final class CropInspectionService {
-    private final BiomeResolver biomeResolver;
+    private final BiomeClimateQuery biomeClimate;
     private final CropGrowthPolicyProvider growthPolicies;
     private final CurrentSeasonQuery currentSeason;
     private final CropPerformanceService cropPerformance;
     private final CropYieldPolicyProvider yieldPolicies;
 
     public CropInspectionService(
-        @NonNull BiomeResolver biomeResolver,
+        @NonNull BiomeClimateQuery biomeClimate,
         @NonNull CropGrowthPolicyProvider growthPolicies,
         @NonNull CurrentSeasonQuery currentSeason,
         @NonNull CropPerformanceService cropPerformance,
         @NonNull CropYieldPolicyProvider yieldPolicies
     ) {
-        this.biomeResolver = biomeResolver;
+        this.biomeClimate = biomeClimate;
         this.growthPolicies = growthPolicies;
         this.currentSeason = currentSeason;
         this.cropPerformance = cropPerformance;
@@ -47,7 +47,7 @@ public final class CropInspectionService {
     public Report inspect(BlockPosition position, CropKind crop) {
         BiomeContext biome;
         try {
-            biome = biomeResolver.resolveClimate(position);
+            biome = biomeClimate.resolveClimate(position);
         } catch (UnsupportedBiomeException exception) {
             return new Report(crop, exception.biomeId(), Optional.empty(), Optional.empty());
         }

@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BukkitBiomeResolverTest {
     private static final BiomeId FOREST = new BiomeId("minecraft:forest");
@@ -53,8 +54,9 @@ class BukkitBiomeResolverTest {
     @TempDir
     Path temporaryDirectory;
 
-    @Test
-    void missingBiomeProfileIsReportedAsUnsupportedBiome() throws IOException {
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void missingBiomeProfileIsReportedAsUnsupportedBiome(boolean includeStorm) throws IOException {
         Path profileFile = writeProfiles(
             """
             profiles:
@@ -72,14 +74,14 @@ class BukkitBiomeResolverTest {
             STORM_CLIMATE
         );
 
+        BiomeId missingBiomeId = new BiomeId("minecraft:dripstone_caves");
         UnsupportedBiomeException exception = assertThrows(
             UnsupportedBiomeException.class,
-            () -> resolver.resolveContext(
-                new BiomeId("minecraft:dripstone_caves"), null, POSITION, false
-            )
+            () -> resolver.resolveContext(missingBiomeId, null, POSITION, includeStorm)
         );
 
-        assertTrue(exception.getMessage().contains("minecraft:dripstone_caves"));
+        assertEquals(Optional.of(missingBiomeId), exception.biomeId());
+        assertTrue(exception.getMessage().contains(missingBiomeId.value()));
     }
 
     @ParameterizedTest
@@ -111,6 +113,7 @@ class BukkitBiomeResolverTest {
             context.ecologicalState()
         );
         assertEquals(FOREST_PROFILE, context.profile());
+        assertTrue(context.stormIntensity().isEmpty());
     }
 
     @Test

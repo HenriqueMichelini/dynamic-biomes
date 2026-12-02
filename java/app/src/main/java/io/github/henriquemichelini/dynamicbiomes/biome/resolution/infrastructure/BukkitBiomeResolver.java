@@ -7,6 +7,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.infrastructure.P
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfileProvider;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
@@ -17,7 +18,7 @@ import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 
-public final class BukkitBiomeResolver implements BiomeResolver {
+public final class BukkitBiomeResolver implements BiomeResolver, BiomeClimateQuery {
 
     private final Server server;
     private final BiomeProfileProvider profileProvider;

@@ -5,8 +5,8 @@ import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.Ecologica
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
@@ -29,16 +29,16 @@ public final class BiomeCommandExecutor implements CommandExecutor {
         "This command can only be used by a player.";
     private static final String USAGE = "Usage: /dynamicbiomes biome";
 
-    private final BiomeResolver biomeResolver;
+    private final BiomeClimateQuery biomeClimate;
     private final CurrentSeasonQuery currentSeason;
     private final SeasonProfileProvider seasonProfiles;
 
     public BiomeCommandExecutor(
-        @NonNull BiomeResolver biomeResolver,
+        @NonNull BiomeClimateQuery biomeClimate,
         @NonNull CurrentSeasonQuery currentSeason,
         @NonNull SeasonProfileProvider seasonProfiles
     ) {
-        this.biomeResolver = biomeResolver;
+        this.biomeClimate = biomeClimate;
         this.currentSeason = currentSeason;
         this.seasonProfiles = seasonProfiles;
     }
@@ -61,7 +61,7 @@ public final class BiomeCommandExecutor implements CommandExecutor {
         }
 
         try {
-            BiomeContext context = biomeResolver.resolveClimate(positionOf(player));
+            BiomeContext context = biomeClimate.resolveClimate(positionOf(player));
             sendStatus(sender, context.biomeId().value(), "supported");
             sendProfile(sender, context.profile());
             context.ecologicalState().ifPresent(state -> sendEcologicalState(sender, state));

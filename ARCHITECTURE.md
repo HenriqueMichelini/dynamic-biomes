@@ -60,7 +60,7 @@ Downstream feature contexts must consume only explicitly published upstream cont
 - **Biome identity and resolution**: `BiomeId`, `BiomeContext`, `BiomeResolver` port, `UnsupportedBiomeException`.
 - **Biome static profile**: `BiomeProfile`, `BiomeProfileProvider` port, `ClimateProfile`, `Humidity`, `Temperature`, `Fertility`.
 - **Biome ecological observations**: `EcologicalRegionState`, `SkyWeather`, and `DayPhase`.
-- **Local storm intensity**: `StormIntensity`, available in `BiomeContext` through `BiomeResolver.resolveClimate`.
+- **Local climate resolution**: `BiomeClimateQuery` port and `StormIntensity`, available in the returned `BiomeContext`.
 - **Season identity and profile**: `SeasonId`, `CurrentSeasonQuery` port, `SeasonProfile`, `SeasonClimateAdjustment`, `SeasonalAdjustment`, `SeasonProfileProvider` port, `MissingSeasonProfileException`.
 - **Ore drops safety contract**: `UnsupportedOreDropConfigurationException` (thrown when a biome has no ore drop policy or an `OreKind` has no configured rule; caught by `ore/drops/application` to preserve vanilla drops).
 - **Spatial vocabulary**: `WorldReference`, `BlockPosition`, `EcologicalRegionId`.
@@ -228,6 +228,7 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │       └── BiomeId.java
 │   ├── resolution/
 │   │   ├── domain/
+│   │   │   ├── BiomeClimateQuery.java
 │   │   │   ├── BiomeResolver.java
 │   │   │   ├── BiomeContext.java
 │   │   │   └── UnsupportedBiomeException.java
@@ -462,10 +463,14 @@ It combines:
   for the target region. Climate resolution includes this observation in
   custom worlds with skylight as well as normal worlds.
 - Optional `StormIntensity` — the local intensity for an exposed target during
-  a world storm. Consumers that need effective climate use `resolveClimate`.
-  Other readers use `resolve` and skip exposure and storm data lookups.
+  a world storm.
 
-There is no separate `ResolvedBiome`. `BiomeResolver` returns `BiomeContext`.
+Both ports return `BiomeContext` and report a missing static profile with
+`UnsupportedBiomeException`. The Paper adapter `BukkitBiomeResolver` implements
+both ports. Crop growth, yield, and inspection, animal climate, and `/db biome`
+use `BiomeClimateQuery.resolveClimate` to include local storm intensity when
+it applies. Ore and tree growth use `BiomeResolver.resolve`, which supplies the
+profile and normal-world observations and skips exposure and storm data lookups.
 
 Dynamic state must not contain ore, crop, or animal rule results.
 
@@ -596,6 +601,7 @@ Not every port is a repository. Use naming that reflects responsibility:
 | **Repository** | Persisted collections of domain objects or mutable state | `OreOriginRepository` |
 | **Provider** | Configured policy/profile data | `OreDropPolicyProvider`, `BiomeProfileProvider`, `SeasonProfileProvider` |
 | **Resolver** | Mapping one concept to another | `BiomeResolver` maps `BlockPosition` to `BiomeContext` |
+| **Query** | Read access to current conditions or state | `BiomeClimateQuery` resolves local storm conditions and `CurrentSeasonQuery` supplies the active season |
 
 ## 13. Domain Events
 
@@ -751,11 +757,11 @@ current world-level sky weather and clock phase for the requested ecological
 region. The region key describes the target's position, and the sky
 observations are shared across regions in the same world.
 
-For climate consumers, an active storm in a world with skylight reaches
-supported biomes under open sky, including dry and snowy biomes. The resolver
-checks the target's loaded block column using Paper's motion-blocking height map. A blocker
-strictly above the target provides cover, including glass, leaves, and cave
-ceilings. The check runs on the Paper thread.
+`BiomeClimateQuery` includes local storm effects in worlds with skylight for
+exposed targets in supported biomes, including dry and snowy biomes. The Paper
+adapter checks the target's loaded block column using Paper's motion-blocking
+height map. A blocker strictly above the target provides cover, including
+glass, leaves, and cave ceilings. The check runs on the Paper thread.
 
 `PaperStormClimate` stores one seed per active storm in the world's Paper
 persistent data. An accepted transition to storm creates a seed, and an

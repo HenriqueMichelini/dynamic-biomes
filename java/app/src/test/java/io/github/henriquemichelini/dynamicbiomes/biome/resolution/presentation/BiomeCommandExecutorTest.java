@@ -11,8 +11,8 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimatePro
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
@@ -39,13 +39,13 @@ class BiomeCommandExecutorTest {
     @Test
     void reportsSupportedProfileForAPlayerCurrentBiome() {
         RecordingSender sender = RecordingSender.playerAt(10.0, 64.0, -3.0);
-        RecordingBiomeResolver resolver = new RecordingBiomeResolver(
+        RecordingBiomeClimateQuery climateQuery = new RecordingBiomeClimateQuery(
             position -> new BiomeContext(
                 new BiomeId("minecraft:forest"),
                 profileFor(new BiomeId("minecraft:forest"))
             )
         );
-        BiomeCommandExecutor command = commandWith(resolver);
+        BiomeCommandExecutor command = commandWith(climateQuery);
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -67,7 +67,7 @@ class BiomeCommandExecutorTest {
             ),
             sender.messages
         );
-        assertEquals(new BlockPosition(sender.worldReference(), 10, 64, -3), resolver.position);
+        assertEquals(new BlockPosition(sender.worldReference(), 10, 64, -3), climateQuery.position);
     }
 
     @Test
@@ -104,10 +104,10 @@ class BiomeCommandExecutorTest {
     }
 
     @Test
-    void reportsUnsupportedProfileWhenResolverRejectsTheCurrentBiome() {
+    void reportsUnsupportedProfileWhenClimateQueryRejectsTheCurrentBiome() {
         RecordingSender sender = RecordingSender.playerAt(0.0, -12.0, 8.0);
         BiomeId biomeId = new BiomeId("minecraft:dripstone_caves");
-        RecordingBiomeResolver resolver = new RecordingBiomeResolver(
+        RecordingBiomeClimateQuery climateQuery = new RecordingBiomeClimateQuery(
             position -> {
                 throw new UnsupportedBiomeException(
                     biomeId,
@@ -115,7 +115,7 @@ class BiomeCommandExecutorTest {
                 );
             }
         );
-        BiomeCommandExecutor command = commandWith(resolver);
+        BiomeCommandExecutor command = commandWith(climateQuery);
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -132,14 +132,14 @@ class BiomeCommandExecutorTest {
             ),
             sender.messages
         );
-        assertEquals(new BlockPosition(sender.worldReference(), 0, -12, 8), resolver.position);
+        assertEquals(new BlockPosition(sender.worldReference(), 0, -12, 8), climateQuery.position);
     }
 
     @Test
     void rejectsConsoleSendersWithoutResolvingBiome() {
         RecordingSender sender = RecordingSender.console();
-        CountingBiomeResolver resolver = new CountingBiomeResolver();
-        BiomeCommandExecutor command = commandWith(resolver);
+        CountingBiomeClimateQuery climateQuery = new CountingBiomeClimateQuery();
+        BiomeCommandExecutor command = commandWith(climateQuery);
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -153,14 +153,17 @@ class BiomeCommandExecutorTest {
             List.of("This command can only be used by a player."),
             sender.messages
         );
-        assertEquals(0, resolver.resolveCount);
+        assertEquals(0, climateQuery.queryCount);
     }
 
-    private static BiomeCommandExecutor commandWith(BiomeResolver resolver) {
+    private static BiomeCommandExecutor commandWith(BiomeClimateQuery biomeClimate) {
         SeasonId spring = new SeasonId("minecraft:spring");
         SeasonalAdjustment neutral = new SeasonalAdjustment(0.0);
-        return new BiomeCommandExecutor(resolver, () -> spring,
-            season -> new SeasonProfile(season, new SeasonClimateAdjustment(neutral, neutral)));
+        return new BiomeCommandExecutor(
+            biomeClimate,
+            () -> spring,
+            season -> new SeasonProfile(season, new SeasonClimateAdjustment(neutral, neutral))
+        );
     }
 
     private static BiomeProfile profileFor(BiomeId biomeId) {
@@ -171,31 +174,27 @@ class BiomeCommandExecutorTest {
         );
     }
 
-    private interface Resolution {
-        BiomeContext resolve(BlockPosition position);
-    }
-
-    private static final class RecordingBiomeResolver implements BiomeResolver {
-        private final Resolution resolution;
+    private static final class RecordingBiomeClimateQuery implements BiomeClimateQuery {
+        private final BiomeClimateQuery climateQuery;
         private BlockPosition position;
 
-        private RecordingBiomeResolver(Resolution resolution) {
-            this.resolution = resolution;
+        private RecordingBiomeClimateQuery(BiomeClimateQuery climateQuery) {
+            this.climateQuery = climateQuery;
         }
 
         @Override
-        public BiomeContext resolve(BlockPosition position) {
+        public BiomeContext resolveClimate(BlockPosition position) {
             this.position = position;
-            return resolution.resolve(position);
+            return climateQuery.resolveClimate(position);
         }
     }
 
-    private static final class CountingBiomeResolver implements BiomeResolver {
-        private int resolveCount;
+    private static final class CountingBiomeClimateQuery implements BiomeClimateQuery {
+        private int queryCount;
 
         @Override
-        public BiomeContext resolve(BlockPosition position) {
-            resolveCount++;
+        public BiomeContext resolveClimate(BlockPosition position) {
+            queryCount++;
             throw new UnsupportedOperationException();
         }
     }

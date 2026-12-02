@@ -11,8 +11,8 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimatePro
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropGrowthService;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthChance;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthPolicy;
@@ -167,7 +167,7 @@ class PaperCropGrowthListenerTest {
     @ParameterizedTest
     @CsvSource({"MELON", "PUMPKIN"})
     void leavesFruitPlacementToVanilla(Material fruit) {
-        PaperCropGrowthListener listener = listenerWithResolver(position -> {
+        PaperCropGrowthListener listener = listenerWithClimateQuery(position -> {
             throw new AssertionError("Fruit placement should not resolve crop growth policy");
         });
         Block block = proxy(Block.class, Map.of("getType", Material.AIR));
@@ -181,7 +181,7 @@ class PaperCropGrowthListenerTest {
 
     @Test
     void ignoresUnsupportedCropGrowthWithoutCallingService() {
-        PaperCropGrowthListener listener = listenerWithResolver(position -> {
+        PaperCropGrowthListener listener = listenerWithClimateQuery(position -> {
             throw new AssertionError("Service must not resolve biome for unsupported crop growth");
         });
         BlockGrowEvent event = eventFor(Material.CACTUS);
@@ -193,7 +193,7 @@ class PaperCropGrowthListenerTest {
 
     @Test
     void ignoresAlreadyCancelledGrowthWithoutCallingService() {
-        PaperCropGrowthListener listener = listenerWithResolver(position -> {
+        PaperCropGrowthListener listener = listenerWithClimateQuery(position -> {
             throw new AssertionError("Service must not resolve biome for cancelled event");
         });
         BlockGrowEvent event = eventFor(Material.WHEAT);
@@ -288,7 +288,7 @@ class PaperCropGrowthListenerTest {
 
     @Test
     void skipsGrowthPolicyForAMultipleStageAdvance() {
-        PaperCropGrowthListener listener = listenerWithResolver(position -> {
+        PaperCropGrowthListener listener = listenerWithClimateQuery(position -> {
             throw new AssertionError("Service must not resolve biome for multistage growth");
         });
         BlockGrowEvent event = eventFor(Material.WHEAT, 0, 4, 7);
@@ -301,7 +301,7 @@ class PaperCropGrowthListenerTest {
 
     @Test
     void leavesTheVanillaStageWhenThereIsNoSupportedPolicy() {
-        PaperCropGrowthListener listener = listenerWithResolver(
+        PaperCropGrowthListener listener = listenerWithClimateQuery(
             position -> FOREST_CONTEXT,
             (biomeId, cropKind) -> {
                 throw new UnsupportedCropGrowthPolicyException("Missing crop policy");
@@ -318,7 +318,7 @@ class PaperCropGrowthListenerTest {
 
     @Test
     void propagatesServiceFailures() {
-        PaperCropGrowthListener listener = listenerWithResolver(position -> {
+        PaperCropGrowthListener listener = listenerWithClimateQuery(position -> {
             throw new IllegalStateException("Service failure");
         });
         BlockGrowEvent event = eventFor(Material.WHEAT);
@@ -336,7 +336,7 @@ class PaperCropGrowthListenerTest {
     }
 
     private PaperCropGrowthListener listenerWithPolicy(CropGrowthPolicy policy, double speedFactor) {
-        return listenerWithResolver(
+        return listenerWithClimateQuery(
             position -> {
                 resolvedPosition = position;
                 return FOREST_CONTEXT;
@@ -349,9 +349,9 @@ class PaperCropGrowthListenerTest {
         );
     }
 
-    private PaperCropGrowthListener listenerWithResolver(BiomeResolver biomeResolver) {
-        return listenerWithResolver(
-            biomeResolver,
+    private PaperCropGrowthListener listenerWithClimateQuery(BiomeClimateQuery biomeClimate) {
+        return listenerWithClimateQuery(
+            biomeClimate,
             (biomeId, cropKind) -> {
                 throw new AssertionError("Policy lookup should not be reached");
             },
@@ -359,14 +359,14 @@ class PaperCropGrowthListenerTest {
         );
     }
 
-    private static PaperCropGrowthListener listenerWithResolver(
-        BiomeResolver biomeResolver,
+    private static PaperCropGrowthListener listenerWithClimateQuery(
+        BiomeClimateQuery biomeClimate,
         CropGrowthPolicyProvider policyProvider,
         double speedFactor
     ) {
         return new PaperCropGrowthListener(
             new CropGrowthService(
-                biomeResolver,
+                biomeClimate,
                 policyProvider,
                 () -> SPRING,
                 (biome, season, cropKind) -> new CropPerformanceResult(

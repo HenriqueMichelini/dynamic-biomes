@@ -9,8 +9,8 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimatePro
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.UnsupportedCropGrowthPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
@@ -66,7 +66,7 @@ class CropGrowthServiceTest {
 
     @Test
     void allowsGrowthForFullConfiguredChance() {
-        RecordingBiomeResolver biomeResolver = new RecordingBiomeResolver(FOREST_CONTEXT);
+        RecordingBiomeClimateQuery biomeClimate = new RecordingBiomeClimateQuery(FOREST_CONTEXT);
         RecordingPolicyProvider policyProvider = new RecordingPolicyProvider(
             policy(1.0, () -> {
                 throw new AssertionError("Variation is unnecessary at full chance");
@@ -76,14 +76,14 @@ class CropGrowthServiceTest {
             new RecordingCurrentSeasonQuery(SPRING);
 
         CropGrowthDecision decision = new CropGrowthService(
-            biomeResolver,
+            biomeClimate,
             policyProvider,
             currentSeasonQuery,
             neutralPerformanceQuery()
         ).decideNaturalGrowth(POSITION, CropKind.WHEAT);
 
         assertEquals(CropGrowthDecision.ALLOW_GROWTH, decision);
-        assertEquals(POSITION, biomeResolver.requestedPosition);
+        assertEquals(POSITION, biomeClimate.requestedPosition);
         assertEquals(FOREST, policyProvider.requestedBiomeId);
         assertEquals(CropKind.WHEAT, policyProvider.requestedCropKind);
         assertEquals(1, currentSeasonQuery.queryCount);
@@ -251,7 +251,7 @@ class CropGrowthServiceTest {
     @Test
     void configuredCropPerformanceAdvancesAtMostOneStageAndUsesOneEnvironmentalRead() {
         AtomicInteger biomeReads = new AtomicInteger();
-        BiomeResolver resolver = position -> {
+        BiomeClimateQuery resolver = position -> {
             biomeReads.incrementAndGet();
             return FOREST_CONTEXT;
         };
@@ -368,7 +368,7 @@ class CropGrowthServiceTest {
     }
 
     @Test
-    void propagatesBiomeResolverFailure() {
+    void propagatesBiomeClimateQueryFailure() {
         CropGrowthService service = new CropGrowthService(
             position -> {
                 throw new IllegalStateException("Resolver failure");
@@ -525,16 +525,16 @@ class CropGrowthServiceTest {
         );
     }
 
-    private static final class RecordingBiomeResolver implements BiomeResolver {
+    private static final class RecordingBiomeClimateQuery implements BiomeClimateQuery {
         private final BiomeContext context;
         private BlockPosition requestedPosition;
 
-        private RecordingBiomeResolver(BiomeContext context) {
+        private RecordingBiomeClimateQuery(BiomeContext context) {
             this.context = context;
         }
 
         @Override
-        public BiomeContext resolve(BlockPosition position) {
+        public BiomeContext resolveClimate(BlockPosition position) {
             requestedPosition = position;
             return context;
         }

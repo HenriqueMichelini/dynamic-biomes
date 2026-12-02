@@ -13,8 +13,8 @@ import io.github.henriquemichelini.dynamicbiomes.animals.temperature.domain.Anim
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.StormIntensity;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.infrastructure.YamlBiomeProfileProvider;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropInspectionService;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.infrastructure.YamlCropGrowthPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
@@ -208,12 +208,12 @@ class PluginResourcesTest {
         double[] yieldFactors = {springYield, summerYield, autumnYield, winterYield};
         for (String biome : List.of("forest", "plains")) {
             for (var storm : WEATHER) {
-                BiomeResolver resolver = bundledBiome(biome, storm);
+                BiomeClimateQuery biomeClimate = bundledBiome(biome, storm);
                 for (int i = 0; i < SEASONS.size(); i++) {
                     SeasonId season = SEASONS.get(i);
                     String context = crop + " in " + biome + " during " + season.value() + " (" + stormContext(storm) + ")";
                     var inspection = new CropInspectionService(
-                        resolver, growthPolicies, () -> season, performance, yieldPolicies
+                        biomeClimate, growthPolicies, () -> season, performance, yieldPolicies
                     );
                     var conditions = inspection.inspect(POSITION, crop).conditions().orElseThrow();
                     var growth = conditions.growth().orElseThrow();
@@ -257,12 +257,12 @@ class PluginResourcesTest {
 
         for (String biome : List.of("forest", "plains")) {
             for (var storm : WEATHER) {
-                BiomeResolver resolver = bundledBiome(biome, storm);
+                BiomeClimateQuery biomeClimate = bundledBiome(biome, storm);
                 for (int i = 0; i < SEASONS.size(); i++) {
                     SeasonId season = SEASONS.get(i);
                     String context = crop + " in " + biome + " during " + season.value() + " (" + stormContext(storm) + ")";
                     var inspection = new CropInspectionService(
-                        resolver, growthPolicies, () -> season, performance, yieldPolicies
+                        biomeClimate, growthPolicies, () -> season, performance, yieldPolicies
                     );
                     var conditions = inspection.inspect(POSITION, crop).conditions().orElseThrow();
                     var growth = conditions.growth().orElseThrow();
@@ -299,11 +299,11 @@ class PluginResourcesTest {
         double[] factors = {spring, summer, autumn, winter};
         for (String biome : List.of("forest", "plains")) {
             for (var storm : WEATHER) {
-                var resolver = bundledBiome(biome, storm);
+                var biomeClimate = bundledBiome(biome, storm);
                 for (int i = 0; i < SEASONS.size(); i++) {
                     SeasonId season = SEASONS.get(i);
                     String context = crop + " in " + biome + " during " + season.value() + " (" + stormContext(storm) + ")";
-                    var inspection = new CropInspectionService(resolver, growthPolicies, () -> season, performance,
+                    var inspection = new CropInspectionService(biomeClimate, growthPolicies, () -> season, performance,
                         yieldPolicies);
                     var harvest = inspection.inspect(POSITION, crop).conditions().orElseThrow().harvest().orElseThrow();
                     assertEquals(new CropYieldMultiplierRange(minimum, maximum), harvest.configuredRange(), context);
@@ -380,7 +380,7 @@ class PluginResourcesTest {
         return storm.map(intensity -> "storm intensity " + intensity.normalized()).orElse("clear");
     }
 
-    private static BiomeResolver bundledBiome(String name, Optional<StormIntensity> storm)
+    private static BiomeClimateQuery bundledBiome(String name, Optional<StormIntensity> storm)
         throws URISyntaxException {
         var id = new BiomeId("minecraft:" + name);
         var profile = new YamlBiomeProfileProvider(resourcePath("biome-profiles.yml")).profileFor(id);

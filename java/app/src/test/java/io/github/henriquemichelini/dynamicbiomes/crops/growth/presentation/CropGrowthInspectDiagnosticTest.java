@@ -11,8 +11,8 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimatePro
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropInspectionService;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthChance;
@@ -543,11 +543,11 @@ class CropGrowthInspectDiagnosticTest {
     @Test
     void ignoresUnsupportedCropTargetsWithoutResolvingBiome() {
         RecordingSender sender = new RecordingSender();
-        CountingBiomeResolver biomeResolver = new CountingBiomeResolver();
+        CountingBiomeClimateQuery biomeClimate = new CountingBiomeClimateQuery();
         CountingCropGrowthPolicyProvider policyProvider =
             new CountingCropGrowthPolicyProvider();
         CropGrowthInspectDiagnostic diagnostic = diagnostic(
-            biomeResolver,
+            biomeClimate,
             policyProvider,
             new RecordingCurrentSeasonQuery(WINTER)
         );
@@ -559,17 +559,17 @@ class CropGrowthInspectDiagnosticTest {
 
         assertFalse(handled);
         assertTrue(sender.messages.isEmpty());
-        assertEquals(0, biomeResolver.resolveCount);
+        assertEquals(0, biomeClimate.resolveCount);
         assertEquals(0, policyProvider.readCount);
     }
 
     private static CropGrowthInspectDiagnostic diagnostic(
-        BiomeResolver biomeResolver,
+        BiomeClimateQuery biomeClimate,
         CropGrowthPolicyProvider policyProvider,
         CurrentSeasonQuery currentSeasonQuery
     ) {
         return diagnostic(
-            biomeResolver,
+            biomeClimate,
             policyProvider,
             currentSeasonQuery,
             seasonId -> new SeasonProfile(
@@ -586,7 +586,7 @@ class CropGrowthInspectDiagnosticTest {
     }
 
     private static CropGrowthInspectDiagnostic diagnostic(
-        BiomeResolver biomeResolver,
+        BiomeClimateQuery biomeClimate,
         CropGrowthPolicyProvider policyProvider,
         CurrentSeasonQuery currentSeasonQuery,
         SeasonProfileProvider seasonProfileProvider,
@@ -595,7 +595,7 @@ class CropGrowthInspectDiagnosticTest {
         CropYieldPolicyProvider cropYieldPolicyProvider
     ) {
         return new CropGrowthInspectDiagnostic(new CropInspectionService(
-            biomeResolver,
+            biomeClimate,
             policyProvider,
             currentSeasonQuery,
             new CropPerformanceService(
@@ -758,12 +758,12 @@ class CropGrowthInspectDiagnosticTest {
         return null;
     }
 
-    private static final class CountingBiomeResolver implements BiomeResolver {
+    private static final class CountingBiomeClimateQuery implements BiomeClimateQuery {
 
         private int resolveCount;
 
         @Override
-        public BiomeContext resolve(BlockPosition position) {
+        public BiomeContext resolveClimate(BlockPosition position) {
             resolveCount++;
             throw new UnsupportedOperationException();
         }

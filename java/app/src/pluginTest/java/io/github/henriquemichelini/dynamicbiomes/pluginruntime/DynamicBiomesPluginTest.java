@@ -388,6 +388,7 @@ class DynamicBiomesPluginTest {
         List<String> clear = biomeReport(inspector);
         assertEquals(0.83, reading(clear, "Effective temperature: "), 0.001);
         assertEquals(0.26, reading(clear, "Effective humidity: "), 0.005);
+        assertFalse(clear.stream().anyMatch(line -> line.startsWith("Local storm")));
 
         world.setStorm(true);
         List<String> storm = biomeReport(inspector);
@@ -395,6 +396,8 @@ class DynamicBiomesPluginTest {
         double humidity = reading(storm, "Effective humidity: ");
         assertTrue(temperature >= 0.68 && temperature <= 0.76);
         assertTrue(humidity >= 0.36 && humidity <= 0.46);
+        double intensity = reading(storm, "Local storm intensity: ");
+        assertTrue(intensity >= 0 && intensity <= 1);
         List<String> cropReport = inspectionReport(inspector);
         assertEquals(temperature, reading(cropReport, "Crop environmental temperature: actual="), 1e-12);
         assertEquals(humidity, reading(cropReport, "Crop environmental humidity: actual="), 1e-12);
@@ -410,6 +413,7 @@ class DynamicBiomesPluginTest {
         List<String> sheltered = biomeReport(inspector);
         assertEquals(0.83, reading(sheltered, "Effective temperature: "), 0.001);
         assertEquals(0.26, reading(sheltered, "Effective humidity: "), 0.005);
+        assertTrue(sheltered.contains("Local storm effect: none"));
         assertEquals(0.50, reading(inspectionReport(inspector), "Crop environmental rain strength: actual="));
         world.getBlockAt(0, y + 1, 2).setType(Material.AIR);
 

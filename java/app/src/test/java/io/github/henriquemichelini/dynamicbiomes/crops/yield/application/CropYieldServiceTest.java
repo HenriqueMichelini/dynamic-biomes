@@ -9,8 +9,8 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimatePro
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
-import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.application.CropEnvironmentalStateComposer;
@@ -161,7 +161,7 @@ class CropYieldServiceTest {
     void appliesSeasonalClimateThroughCropPerformanceOnceAndUsesOneEnvironmentalRead() {
         AtomicInteger biomeReads = new AtomicInteger();
         AtomicInteger seasonReads = new AtomicInteger();
-        BiomeResolver resolver = position -> {
+        BiomeClimateQuery resolver = position -> {
             biomeReads.incrementAndGet();
             return FOREST_CONTEXT;
         };
@@ -317,13 +317,13 @@ class CropYieldServiceTest {
     }
 
     private static CropYieldService serviceWith(
-        BiomeResolver biomeResolver,
+        BiomeClimateQuery biomeClimate,
         CropYieldPolicy policy,
         CurrentSeasonQuery currentSeasonQuery,
         CropPerformanceQuery cropPerformanceQuery
     ) {
         return new CropYieldService(
-            biomeResolver,
+            biomeClimate,
             biomeId -> policy,
             currentSeasonQuery,
             cropPerformanceQuery,
@@ -333,13 +333,13 @@ class CropYieldServiceTest {
     }
 
     private static CropYieldService serviceWith(
-        BiomeResolver biomeResolver,
+        BiomeClimateQuery biomeClimate,
         CropYieldPolicyProvider policyProvider,
         CurrentSeasonQuery currentSeasonQuery,
         CropPerformanceQuery cropPerformanceQuery
     ) {
         return new CropYieldService(
-            biomeResolver,
+            biomeClimate,
             policyProvider,
             currentSeasonQuery,
             cropPerformanceQuery,
