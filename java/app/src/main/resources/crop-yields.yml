@@ -5,40 +5,40 @@
 crops:
   wheat:
     multiplier:
-      min: 0.98
-      max: 1.12
+      min: 0.99
+      max: 1.15
     seasonal-factors:
       minecraft:spring: 1.02
-      minecraft:summer: 1.00
-      minecraft:autumn: 1.00
-      minecraft:winter: 0.96
+      minecraft:summer: 0.99
+      minecraft:autumn: 1.01
+      minecraft:winter: 0.98
   carrots:
     multiplier:
-      min: 0.98
-      max: 1.12
+      min: 1.00
+      max: 1.14
     seasonal-factors:
       minecraft:spring: 1.02
       minecraft:summer: 0.98
       minecraft:autumn: 1.02
-      minecraft:winter: 0.95
+      minecraft:winter: 0.98
   potatoes:
     multiplier:
-      min: 0.98
-      max: 1.12
+      min: 1.00
+      max: 1.16
     seasonal-factors:
       minecraft:spring: 1.02
-      minecraft:summer: 0.96
+      minecraft:summer: 0.97
       minecraft:autumn: 1.00
-      minecraft:winter: 0.94
+      minecraft:winter: 0.98
   beetroot:
     multiplier:
-      min: 0.98
-      max: 1.12
+      min: 0.99
+      max: 1.15
     seasonal-factors:
-      minecraft:spring: 1.02
-      minecraft:summer: 0.98
+      minecraft:spring: 1.01
+      minecraft:summer: 0.99
       minecraft:autumn: 1.02
-      minecraft:winter: 0.95
+      minecraft:winter: 0.98
 
 # Uncomment this example to customize wheat in forest.
 # biomes:

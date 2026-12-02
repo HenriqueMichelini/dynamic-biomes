@@ -729,8 +729,8 @@ The bundled `biome-profiles.yml` contains one profile per biome in Minecraft
 when YAML aliases share climate and soil fertility values. Profiles use
 `soil-fertility` and accept the legacy `fertility` key. A profile with both
 keys fails validation. The defaults use normalized estimates informed by
-climate and soil analogues. The [calibration sources](README.md#sources-for-the-bundled-defaults)
-document the observed inputs and inferred gameplay values. Biome resolution uses
+climate and soil analogues. The [bundled calibration](docs/bundled-gameplay-calibration.md)
+documents the observed inputs and inferred gameplay values. Biome resolution uses
 Paper's stored noise biome for the target block. The computed biome used by
 the client and displayed in F3 can differ at boundaries.
 
@@ -769,8 +769,8 @@ and disables automatic advancement. The initial delay and interval each
 default to 168,000 active ticks in the bundled file.
 Each configured season must have a matching entry in `season-profiles.yml`.
 In calendar order, the bundled temperature adjustments are
-`0.00 / +0.13 / +0.01 / −0.14` and humidity adjustments are
-`+0.02 / +0.10 / −0.02 / −0.10`.
+`0.00 / +0.12 / +0.01 / −0.12` and humidity adjustments are
+`+0.01 / +0.10 / −0.01 / −0.10`.
 Startup restores the persisted season or initializes the first calendar entry.
 A reload that excludes the current season is rejected. Administrators with
 `dynamicbiomes.admin.season` can use `/db season set <namespaced-id>` to select a
@@ -782,10 +782,11 @@ when the calendar contains only the current season.
 
 The bundled `ore-drops.yml` covers the same 54 Minecraft 1.21.4 Overworld biome
 IDs as `biome-profiles.yml`, with effective rules for 16 Overworld ore blocks
-per listed biome. Forest declares explicit `1.00–1.00` ranges under
-`biomes → <biome> → ores → <ore>`. The other listed biomes inherit the shared
-`defaults → multiplier → min/max` range of `1.00–1.00` through empty mappings.
-These ranges preserve vanilla yield per ore block.
+per listed biome. Explicit ranges under `biomes → <biome> → ores → <ore>`
+cover selected ores in 11 biomes, with paired rules for regular and deepslate
+blocks. All other pairs use the shared `defaults → multiplier → min/max`
+range of `1.00–1.00`. Bundled ranges use bounds between `0.94` and `1.10`,
+and all seasonal factors are neutral.
 The YAML provider expands the default to the ore kinds supported by the
 Paper material mapper. An explicit ore rule replaces that default and may
 define numeric `seasonal-factors` keyed by season ID. Omitted seasons use
@@ -865,10 +866,10 @@ section. The providers reject unknown configuration fields.
 Growth and yield each preserve the vanilla result when the biome or applicable
 policy is unsupported.
 
-The bundled rules give each crop a base growth chance of `1.00`, a yield
-range of `0.98–1.12`, and four explicit seasonal factors for both growth and
-yield. The bundled wind and rain preferences are `0.50`, which match the
-environmental inputs in clear weather or under cover.
+The bundled rules give each crop a base growth chance of `1.00`, a harvest
+range with a midpoint of `1.07–1.08`, and four explicit seasonal factors for
+both growth and yield. The bundled wind preference is `0.50`. The rain
+preference of `0.70` balances the clear input with the strongest storm input.
 
 `CropPerformanceService` scores crop-owned preferences from `crop-profiles.yml`
 against a crop environmental state. Humidity and temperature use the effective
@@ -909,7 +910,7 @@ growth and yield policies independently.
 `tree-growth.yml` controls the chance of eligible tree generation by biome and
 season. It covers sapling and propagule trees and preserves vanilla in unconfigured
 biomes. The bundled forest policy allows 100% of eligible spring attempts,
-95% in summer, 85% in autumn, and 70% in winter. Paper marks player bone
+97% in summer, 86% in autumn, and 74% in winter. Paper marks player bone
 meal and the listener skips it. Paper 1.21.4 can report dispenser bone meal as
 natural growth, which makes those attempts eligible for the configured rule.
 The biome lookup uses the growth event location. For a 2×2 sapling stand,
@@ -928,9 +929,10 @@ A missing biome or season profile gives a neutral factor of 1.0.
 
 `animal-breeding.yml` defines optional seasonal base chances for player-fed
 animals under `animals → <animal> → seasonal-chances → <season>`. The bundled
-file defines all four seasons for cows, sheep, pigs, and chickens.
-Omitted animals or seasons use a base of 1.0. The loader also
-accepts the legacy root-level animal map with direct season chances. Mixed
+file defines all four seasons for cows, sheep, pigs, and chickens. In clear
+winter weather or under cover, snowy plains gives these animals an effective
+chance of about 52–57%. Omitted animals or seasons use a base of 1.0. The loader
+also accepts the legacy root-level animal map with direct season chances. Mixed
 root layouts fail validation. The breeding service multiplies
 the base by climate suitability at the mother's location and caps the chance
 at 1.0. A successful attempt has a separate chance of producing one extra

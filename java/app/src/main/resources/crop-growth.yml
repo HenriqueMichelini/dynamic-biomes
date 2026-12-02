@@ -7,30 +7,30 @@ crops:
     growth-chance: 1.00
     seasonal-factors:
       minecraft:spring: 1.00
-      minecraft:summer: 0.96
-      minecraft:autumn: 0.98
-      minecraft:winter: 0.90
+      minecraft:summer: 0.98
+      minecraft:autumn: 1.00
+      minecraft:winter: 0.96
   carrots:
     growth-chance: 1.00
     seasonal-factors:
       minecraft:spring: 1.00
-      minecraft:summer: 0.94
+      minecraft:summer: 0.96
       minecraft:autumn: 1.00
-      minecraft:winter: 0.90
+      minecraft:winter: 0.97
   potatoes:
     growth-chance: 1.00
     seasonal-factors:
       minecraft:spring: 1.00
-      minecraft:summer: 0.92
-      minecraft:autumn: 0.98
-      minecraft:winter: 0.88
+      minecraft:summer: 0.95
+      minecraft:autumn: 0.99
+      minecraft:winter: 0.96
   beetroot:
     growth-chance: 1.00
     seasonal-factors:
       minecraft:spring: 1.00
-      minecraft:summer: 0.95
+      minecraft:summer: 0.97
       minecraft:autumn: 1.00
-      minecraft:winter: 0.90
+      minecraft:winter: 0.97
 
 # Uncomment this example to customize wheat in forest.
 # biomes:

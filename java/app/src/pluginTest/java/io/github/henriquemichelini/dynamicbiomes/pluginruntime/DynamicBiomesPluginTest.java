@@ -140,22 +140,27 @@ class DynamicBiomesPluginTest {
     }
 
     @Test
-    void savesDefaultRuntimeConfigurationResourcesOnEnable() {
+    void installsThePackagedDefaultsByteForByteAndReloadsThem() throws IOException {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         server.getPluginManager().enablePlugin(plugin);
 
+        assertTrue(plugin.isEnabled());
         Path dataFolder = plugin.getDataFolder().toPath();
+        Map<String, byte[]> expectedBytes = new LinkedHashMap<>();
+        for (String file : List.of(
+            "config.yml", "ore-drops.yml", "crop-growth.yml", "crop-yields.yml", "crop-profiles.yml",
+            "biome-profiles.yml", "season-profiles.yml", "season-cycle.yml", "tree-growth.yml", "animal-breeding.yml"
+        )) {
+            try (var resource = plugin.getResource(file)) {
+                assertNotNull(resource, file);
+                expectedBytes.put(file, resource.readAllBytes());
+            }
+        }
+        assertConfigBytes(dataFolder, expectedBytes);
 
-        assertTrue(Files.exists(dataFolder.resolve("config.yml")));
-        assertTrue(Files.exists(dataFolder.resolve("ore-drops.yml")));
-        assertTrue(Files.exists(dataFolder.resolve("crop-growth.yml")));
-        assertTrue(Files.exists(dataFolder.resolve("crop-yields.yml")));
-        assertTrue(Files.exists(dataFolder.resolve("crop-profiles.yml")));
-        assertTrue(Files.exists(dataFolder.resolve("biome-profiles.yml")));
-        assertTrue(Files.exists(dataFolder.resolve("season-profiles.yml")));
-        assertTrue(Files.exists(dataFolder.resolve("season-cycle.yml")));
-        assertTrue(Files.exists(dataFolder.resolve("tree-growth.yml")));
-        assertTrue(Files.exists(dataFolder.resolve("animal-breeding.yml")));
+        assertEquals("DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage());
+        assertConfigBytes(dataFolder, expectedBytes);
     }
 
     @Test
@@ -353,7 +358,7 @@ class DynamicBiomesPluginTest {
         );
         List<String> reloaded = inspectionReport(inspector);
         assertTrue(reloaded.contains("Base breeding chance: 40.00%"));
-        assertTrue(reloaded.contains("Effective breeding chance (eligible attempt): 60.00%"));
+        assertTrue(reloaded.contains("Effective breeding chance (eligible attempt): 58.00%"));
 
         Files.writeString(breeding, "cow: {minecraft:spring: 0.1}\npig: {minecraft:spring: 1.1}\n");
         assertEquals(
@@ -378,15 +383,15 @@ class DynamicBiomesPluginTest {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         server.getPluginManager().enablePlugin(plugin);
         List<String> clear = biomeReport(inspector);
-        assertEquals(0.82, reading(clear, "Effective temperature: "), 0.001);
-        assertEquals(0.29, reading(clear, "Effective humidity: "), 0.005);
+        assertEquals(0.83, reading(clear, "Effective temperature: "), 0.001);
+        assertEquals(0.26, reading(clear, "Effective humidity: "), 0.005);
 
         world.setStorm(true);
         List<String> storm = biomeReport(inspector);
         double temperature = reading(storm, "Effective temperature: ");
         double humidity = reading(storm, "Effective humidity: ");
-        assertTrue(temperature >= 0.67 && temperature <= 0.75);
-        assertTrue(humidity >= 0.38 && humidity <= 0.49);
+        assertTrue(temperature >= 0.68 && temperature <= 0.76);
+        assertTrue(humidity >= 0.36 && humidity <= 0.46);
         List<String> cropReport = inspectionReport(inspector);
         assertEquals(temperature, reading(cropReport, "Crop environmental temperature: actual="), 1e-12);
         assertEquals(humidity, reading(cropReport, "Crop environmental humidity: actual="), 1e-12);
@@ -400,8 +405,8 @@ class DynamicBiomesPluginTest {
 
         world.getBlockAt(0, y + 1, 2).setType(Material.GLASS);
         List<String> sheltered = biomeReport(inspector);
-        assertEquals(0.82, reading(sheltered, "Effective temperature: "), 0.001);
-        assertEquals(0.29, reading(sheltered, "Effective humidity: "), 0.005);
+        assertEquals(0.83, reading(sheltered, "Effective temperature: "), 0.001);
+        assertEquals(0.26, reading(sheltered, "Effective humidity: "), 0.005);
         assertEquals(0.50, reading(inspectionReport(inspector), "Crop environmental rain strength: actual="));
         world.getBlockAt(0, y + 1, 2).setType(Material.AIR);
 

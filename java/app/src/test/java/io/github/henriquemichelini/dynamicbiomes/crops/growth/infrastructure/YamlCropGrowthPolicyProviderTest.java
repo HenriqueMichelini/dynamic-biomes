@@ -57,7 +57,7 @@ class YamlCropGrowthPolicyProviderTest {
         ).policyFor(FOREST, CropKind.CARROTS);
 
         assertEquals(1.00, policy.configuredChance().value());
-        assertEquals(0.90, policy.effectiveChanceFor(WINTER).value());
+        assertEquals(0.97, policy.effectiveChanceFor(WINTER).value());
     }
 
     @Test

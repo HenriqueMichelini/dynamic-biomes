@@ -10,6 +10,7 @@ import io.github.henriquemichelini.dynamicbiomes.animals.climate.application.Ani
 import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
 import io.github.henriquemichelini.dynamicbiomes.animals.inspection.application.AnimalInspectionService;
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.domain.AnimalTemperatureStress;
+import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.StormIntensity;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.infrastructure.YamlBiomeProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
@@ -23,6 +24,7 @@ import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPe
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.infrastructure.YamlCropPerformanceProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldMultiplierRange;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.infrastructure.YamlCropYieldPolicyProvider;
+import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonCalendar;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonCycleSettings;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.YamlSeasonCycleSettingsProvider;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
@@ -37,6 +39,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.plugin.InvalidDescriptionException;
@@ -52,6 +55,10 @@ class PluginResourcesTest {
     private static final List<SeasonId> SEASONS = List.of(
         new SeasonId("minecraft:spring"), new SeasonId("minecraft:summer"),
         new SeasonId("minecraft:autumn"), new SeasonId("minecraft:winter")
+    );
+    private static final Optional<StormIntensity> CLEAR = Optional.empty();
+    private static final List<Optional<StormIntensity>> WEATHER = List.of(
+        CLEAR, Optional.of(new StormIntensity(0.0)), Optional.of(new StormIntensity(1.0))
     );
     private static final BlockPosition POSITION = new BlockPosition(new WorldReference(new UUID(0, 1)), 0, 64, 0);
 
@@ -95,7 +102,7 @@ class PluginResourcesTest {
 
         assertTrue(oreDropPolicy.contains("minecraft:forest:"));
         assertTrue(oreDropPolicy.contains("ores:"));
-        assertTrue(oreDropPolicy.contains("minecraft:iron_ore:"));
+        assertTrue(oreDropPolicy.contains("minecraft:stony_peaks:"));
         assertNull(CLASS_LOADER.getResource("biomes.yml"));
     }
 
@@ -144,15 +151,15 @@ class PluginResourcesTest {
     @Test
     void bundledCalendarDisablesAdvancementWithSevenDayDelays() throws URISyntaxException {
         var settings = new YamlSeasonCycleSettingsProvider(resourcePath("season-cycle.yml")).settings();
-        assertEquals(new SeasonCycleSettings(false, 168_000, 168_000), settings);
+        assertEquals(new SeasonCycleSettings(false, 168_000, 168_000, new SeasonCalendar(SEASONS)), settings);
     }
 
     @ParameterizedTest
     @CsvSource({
-        "spring,  0.00,  0.02",
-        "summer,  0.13,  0.10",
-        "autumn,  0.01, -0.02",
-        "winter, -0.14, -0.10"
+        "spring,  0.00,  0.01",
+        "summer,  0.12,  0.10",
+        "autumn,  0.01, -0.01",
+        "winter, -0.12, -0.10"
     })
     void bundledSeasonAdjustmentsMatchTheTemperateReference(String name, double temperature, double humidity)
         throws URISyntaxException {
@@ -164,14 +171,15 @@ class PluginResourcesTest {
 
     @ParameterizedTest
     @CsvSource({
-        "WHEAT,    0.52, 0.64, 0.60, 0.68, 1.00, 0.96, 0.98, 0.90, 1.02, 1.00, 1.00, 0.96",
-        "CARROTS,  0.55, 0.64, 0.60, 0.68, 1.00, 0.94, 1.00, 0.90, 1.02, 0.98, 1.02, 0.95",
-        "POTATOES, 0.58, 0.63, 0.60, 0.75, 1.00, 0.92, 0.98, 0.88, 1.02, 0.96, 1.00, 0.94",
-        "BEETROOT, 0.55, 0.64, 0.55, 0.68, 1.00, 0.95, 1.00, 0.90, 1.02, 0.98, 1.02, 0.95"
+        "WHEAT,    0.60, 0.68, 0.56, 0.74, 0.99, 1.15, 1.00, 0.98, 1.00, 0.96, 1.02, 0.99, 1.01, 0.98",
+        "CARROTS,  0.61, 0.69, 0.54, 0.73, 1.00, 1.14, 1.00, 0.96, 1.00, 0.97, 1.02, 0.98, 1.02, 0.98",
+        "POTATOES, 0.63, 0.70, 0.56, 0.77, 1.00, 1.16, 1.00, 0.95, 0.99, 0.96, 1.02, 0.97, 1.00, 0.98",
+        "BEETROOT, 0.59, 0.68, 0.54, 0.74, 0.99, 1.15, 1.00, 0.97, 1.00, 0.97, 1.01, 0.99, 1.02, 0.98"
     })
     void bundledCropRulesCoverAllSeasonsAndKeepForestAndPlainsProductive(
         CropKind crop, double humidity, double temperature, double solar, double fertility,
-        double springGrowth, double summerGrowth, double autumnGrowth, double winterGrowth,
+        double yieldMin, double yieldMax, double springGrowth, double summerGrowth, double autumnGrowth,
+        double winterGrowth,
         double springYield, double summerYield, double autumnYield, double winterYield
     ) throws IOException, URISyntaxException {
         var growthPolicies = new YamlCropGrowthPolicyProvider(resourcePath("crop-growth.yml"), () -> 0.5);
@@ -183,7 +191,7 @@ class PluginResourcesTest {
         );
         var preferences = cropProfiles.profileFor(crop);
         assertEquals(0.50, preferences.preferredWindSpeed().normalized());
-        assertEquals(0.50, preferences.preferredRainStrength().normalized());
+        assertEquals(0.70, preferences.preferredRainStrength().normalized());
         assertEquals(humidity, preferences.preferredHumidity().normalized());
         assertEquals(temperature, preferences.preferredTemperature().normalized());
         assertEquals(solar, preferences.preferredSolarIncidence().normalized());
@@ -197,70 +205,94 @@ class PluginResourcesTest {
         double[] growthFactors = {springGrowth, summerGrowth, autumnGrowth, winterGrowth};
         double[] yieldFactors = {springYield, summerYield, autumnYield, winterYield};
         for (String biome : List.of("forest", "plains")) {
-            BiomeResolver resolver = bundledBiome(biome);
-            for (int i = 0; i < SEASONS.size(); i++) {
-                SeasonId season = SEASONS.get(i);
-                String context = crop + " in " + biome + " during " + season.value();
-                var inspection = new CropInspectionService(
-                    resolver, growthPolicies, () -> season, performance, yieldPolicies
-                );
-                var conditions = inspection.inspect(POSITION, crop).conditions().orElseThrow();
-                var growth = conditions.growth().orElseThrow();
-                var harvest = conditions.harvest().orElseThrow();
+            for (var storm : WEATHER) {
+                BiomeResolver resolver = bundledBiome(biome, storm);
+                for (int i = 0; i < SEASONS.size(); i++) {
+                    SeasonId season = SEASONS.get(i);
+                    String context = crop + " in " + biome + " during " + season.value() + " (" + stormContext(storm) + ")";
+                    var inspection = new CropInspectionService(
+                        resolver, growthPolicies, () -> season, performance, yieldPolicies
+                    );
+                    var conditions = inspection.inspect(POSITION, crop).conditions().orElseThrow();
+                    var growth = conditions.growth().orElseThrow();
+                    var harvest = conditions.harvest().orElseThrow();
 
-                assertEquals(1.00, growth.policy().configuredChance().value(), context);
-                assertEquals(growthFactors[i], growth.policy().seasonalFactorFor(season).orElseThrow().factor(), context);
-                assertEquals(new CropYieldMultiplierRange(0.98, 1.12), harvest.configuredRange(), context);
-                assertEquals(yieldFactors[i], harvest.seasonalFactor(), context);
-
-                assertTrue(growth.advanceChance().value() >= 0.74,
-                    () -> context + " growth chance was " + growth.advanceChance().value());
-                // The uniform multiplier and unbiased quantity rounding preserve this mean.
-                double expectedHarvest = (harvest.effectiveMinimum() + harvest.effectiveMaximum()) / 2;
-                assertTrue(expectedHarvest >= 0.90, () -> context + " expected harvest was " + expectedHarvest);
+                    assertEquals(1.00, growth.policy().configuredChance().value(), context);
+                    assertEquals(growthFactors[i], growth.policy().seasonalFactorFor(season).orElseThrow().factor(),
+                        context);
+                    assertEquals(new CropYieldMultiplierRange(yieldMin, yieldMax), harvest.configuredRange(), context);
+                    assertEquals(yieldFactors[i], harvest.seasonalFactor(), context);
+                    assertTrue(growth.advanceChance().value() >= 0.74,
+                        () -> context + " growth chance was " + growth.advanceChance().value());
+                    // Uniform multiplier rolls and unbiased quantity rounding preserve this mean.
+                    double expectedHarvest = (harvest.effectiveMinimum() + harvest.effectiveMaximum()) / 2;
+                    assertTrue(expectedHarvest >= 0.90, () -> context + " expected harvest was " + expectedHarvest);
+                }
             }
         }
     }
 
-    @Test
-    void bundledColdBiomeKeepsAllFourAnimalsBreedableInWinter() throws URISyntaxException {
+    @ParameterizedTest
+    @CsvSource({
+        "COW,     0.7396, 0.8999, 0.7469, 0.5670",
+        "SHEEP,   0.6656, 0.8071, 0.7545, 0.5556",
+        "PIG,     0.7322, 0.8814, 0.7545, 0.5670",
+        "CHICKEN, 0.7248, 0.9278, 0.7167, 0.5212"
+    })
+    void bundledSnowyPlainsBreedingCombinesClimateAndEachSeasonalBaseChance(
+        AnimalKind animal, double spring, double summer, double autumn, double winter
+    ) throws URISyntaxException {
         var policies = new YamlAnimalBreedingPolicyProvider(resourcePath("animal-breeding.yml"));
         var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
-        var climate = new AnimalClimateService(bundledBiome("snowy_plains"), seasonProfiles);
-        var inspection = new AnimalInspectionService(policies, () -> new SeasonId("minecraft:winter"), climate);
+        var climate = new AnimalClimateService(bundledBiome("snowy_plains", CLEAR), seasonProfiles);
+        double[] expected = {spring, summer, autumn, winter};
 
-        for (AnimalKind animal : AnimalKind.values()) {
-            double chance = inspection.inspect(animal, POSITION).breeding().effective();
-            assertTrue(chance >= 0.45, () -> animal + " breeding chance was " + chance);
+        for (int i = 0; i < SEASONS.size(); i++) {
+            SeasonId season = SEASONS.get(i);
+            var inspection = new AnimalInspectionService(policies, () -> season, climate);
+            assertEquals(expected[i], inspection.inspect(animal, POSITION).breeding().effective(), 0.00005,
+                season.value());
         }
+
+        var inspection = new AnimalInspectionService(policies, () -> new SeasonId("minecraft:winter"), climate);
+        double chance = inspection.inspect(animal, POSITION).breeding().effective();
+        assertTrue(chance >= 0.45, () -> animal + " winter breeding chance was " + chance);
     }
 
     @Test
     void bundledClimateKeepsForestAndPlainsTemperateAndRetainsExtremeDamage() throws URISyntaxException {
         var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
         for (String biome : List.of("forest", "plains")) {
-            var climate = new AnimalClimateService(bundledBiome(biome), seasonProfiles);
-            for (SeasonId season : SEASONS) {
-                var temperature = climate.climateAt(POSITION, season).orElseThrow().temperature();
-                assertTrue(AnimalTemperatureStress.risk(temperature).isEmpty(), biome + " during " + season.value());
+            for (var storm : WEATHER) {
+                var climate = new AnimalClimateService(bundledBiome(biome, storm), seasonProfiles);
+                for (SeasonId season : SEASONS) {
+                    var temperature = climate.climateAt(POSITION, season).orElseThrow().temperature();
+                    assertTrue(AnimalTemperatureStress.risk(temperature).isEmpty(),
+                        biome + " during " + season.value() + " (" + stormContext(storm) + ")");
+                }
             }
         }
 
-        var mountain = new AnimalClimateService(bundledBiome("snowy_slopes"), seasonProfiles);
+        var mountain = new AnimalClimateService(bundledBiome("snowy_slopes", CLEAR), seasonProfiles);
         var winter = mountain.climateAt(POSITION, new SeasonId("minecraft:winter")).orElseThrow();
         assertEquals(AnimalTemperatureStress.Kind.COLD,
             AnimalTemperatureStress.risk(winter.temperature()).orElseThrow().kind());
 
-        var desert = new AnimalClimateService(bundledBiome("desert"), seasonProfiles);
+        var desert = new AnimalClimateService(bundledBiome("desert", CLEAR), seasonProfiles);
         var summer = desert.climateAt(POSITION, new SeasonId("minecraft:summer")).orElseThrow();
         assertEquals(AnimalTemperatureStress.Kind.HEAT,
             AnimalTemperatureStress.risk(summer.temperature()).orElseThrow().kind());
     }
 
-    private static BiomeResolver bundledBiome(String name) throws URISyntaxException {
+    private static String stormContext(Optional<StormIntensity> storm) {
+        return storm.map(intensity -> "storm intensity " + intensity.normalized()).orElse("clear");
+    }
+
+    private static BiomeResolver bundledBiome(String name, Optional<StormIntensity> storm)
+        throws URISyntaxException {
         var id = new BiomeId("minecraft:" + name);
         var profile = new YamlBiomeProfileProvider(resourcePath("biome-profiles.yml")).load().profileFor(id);
-        return ignored -> new BiomeContext(id, profile);
+        return ignored -> new BiomeContext(id, profile, Optional.empty(), storm);
     }
 
     private static Path resourcePath(String name) throws URISyntaxException {

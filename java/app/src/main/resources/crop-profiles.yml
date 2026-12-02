@@ -4,32 +4,32 @@ profiles:
   wheat:
     preferences:
       wind-speed: 0.50
-      rain-strength: 0.50
-      humidity: 0.52
-      temperature: 0.64
-      solar-incidence: 0.60
-      soil-fertility: 0.68
+      rain-strength: 0.70
+      humidity: 0.60
+      temperature: 0.68
+      solar-incidence: 0.56
+      soil-fertility: 0.74
   carrots:
     preferences:
       wind-speed: 0.50
-      rain-strength: 0.50
-      humidity: 0.55
-      temperature: 0.64
-      solar-incidence: 0.60
-      soil-fertility: 0.68
+      rain-strength: 0.70
+      humidity: 0.61
+      temperature: 0.69
+      solar-incidence: 0.54
+      soil-fertility: 0.73
   potatoes:
     preferences:
       wind-speed: 0.50
-      rain-strength: 0.50
-      humidity: 0.58
-      temperature: 0.63
-      solar-incidence: 0.60
-      soil-fertility: 0.75
+      rain-strength: 0.70
+      humidity: 0.63
+      temperature: 0.70
+      solar-incidence: 0.56
+      soil-fertility: 0.77
   beetroot:
     preferences:
       wind-speed: 0.50
-      rain-strength: 0.50
-      humidity: 0.55
-      temperature: 0.64
-      solar-incidence: 0.55
-      soil-fertility: 0.68
+      rain-strength: 0.70
+      humidity: 0.59
+      temperature: 0.68
+      solar-incidence: 0.54
+      soil-fertility: 0.74

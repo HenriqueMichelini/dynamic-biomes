@@ -79,10 +79,10 @@ class YamlAnimalBreedingPolicyProviderTest {
 
     @ParameterizedTest
     @CsvSource({
-        "COW,     1.00, 0.96, 1.00, 0.98",
-        "SHEEP,   0.92, 0.90, 1.00, 0.98",
-        "PIG,     1.00, 0.95, 0.97, 1.00",
-        "CHICKEN, 1.00, 1.00, 0.97, 0.92"
+        "COW,     1.00, 0.97, 0.99, 0.99",
+        "SHEEP,   0.90, 0.87, 1.00, 0.97",
+        "PIG,     0.99, 0.95, 1.00, 0.99",
+        "CHICKEN, 0.98, 1.00, 0.95, 0.91"
     })
     void bundledPolicyDefinesAllFourSeasonalChances(
         AnimalKind animal, double spring, double summer, double autumn, double winter

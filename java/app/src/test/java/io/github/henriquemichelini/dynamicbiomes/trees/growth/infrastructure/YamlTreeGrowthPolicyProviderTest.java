@@ -68,9 +68,9 @@ class YamlTreeGrowthPolicyProviderTest {
 
         TreeGrowthPolicy forest = provider.policyFor(FOREST);
         assertEquals(new TreeGrowthChance(1.0), forest.effectiveChanceFor(new SeasonId("minecraft:spring")));
-        assertEquals(new TreeGrowthChance(0.95), forest.effectiveChanceFor(SUMMER));
-        assertEquals(new TreeGrowthChance(0.85), forest.effectiveChanceFor(new SeasonId("minecraft:autumn")));
-        assertEquals(new TreeGrowthChance(0.70), forest.effectiveChanceFor(WINTER));
+        assertEquals(new TreeGrowthChance(0.97), forest.effectiveChanceFor(SUMMER));
+        assertEquals(new TreeGrowthChance(0.86), forest.effectiveChanceFor(new SeasonId("minecraft:autumn")));
+        assertEquals(new TreeGrowthChance(0.74), forest.effectiveChanceFor(WINTER));
         assertThrows(UnsupportedTreeGrowthPolicyException.class, () -> provider.policyFor(PLAINS));
     }
 

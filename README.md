@@ -73,10 +73,10 @@ files before applying a reload and keeps the active configuration if validation 
 | `biome-profiles.yml` | Normalized temperature, humidity, and soil fertility for all 54 Minecraft 1.21.4 Overworld biomes, including oceans and caves. |
 | `season-cycle.yml` | Ordered calendar and optional automatic season advancement. Advancement is disabled by default. The initial delay and interval each default to 168,000 ticks, or seven Minecraft days (2 hours and 20 minutes at 20 TPS). |
 | `season-profiles.yml` | Climate adjustments for each season in the calendar. |
-| `ore-drops.yml` | All 16 ores in the 54 listed biomes use a `1.00` multiplier. Forest specifies each range explicitly and the other biomes inherit the shared range. |
+| `ore-drops.yml` | All 16 ores in 54 listed biomes have effective rules. Selected biome–ore pairs use ranges from `0.94` to `1.10`. Other pairs inherit `1.00`. |
 | `crop-profiles.yml` | Environmental preferences for wheat, carrots, potatoes, and beetroot. |
-| `crop-growth.yml`, `crop-yields.yml` | All four crops start with a base growth chance of `1.00` and a yield range of `0.98–1.12`, with crop-specific seasonal factors. |
-| `tree-growth.yml` | Eligible forest trees grow at 100% in spring, 95% in summer, 85% in autumn, and 70% in winter. |
+| `crop-growth.yml`, `crop-yields.yml` | All four crops start with a base growth chance of `1.00`. Crop-specific harvest ranges have midpoints of `1.07–1.08` before season and performance are applied. |
+| `tree-growth.yml` | Eligible forest trees grow at 100% in spring, 97% in summer, 86% in autumn, and 74% in winter. |
 | `animal-breeding.yml` | Seasonal base probabilities for cows, sheep, pigs, and chickens under `animals → <animal> → seasonal-chances → <season>`. Omitted animals and seasons use a base chance of 1.0 before applying local climate. |
 
 The `ore-origin-writer` section of `config.yml` accepts positive integers for
@@ -137,8 +137,9 @@ Crop rain strength ranges from `0.60–0.90` during an exposed storm and uses
 
 Breeding for cows, sheep, pigs, and chickens uses the mother's location. With
 the bundled defaults in clear weather, breeding chances in snowy plains in
-winter range from about 46% to 50% across the four species. In plains in
-spring, a successful attempt has a 50% chance of producing an extra baby.
+winter range from about 52% to 57% across the four species. An exposed
+winter storm can lower those chances. In plains in spring in clear weather,
+a successful attempt has a 45% chance of producing an extra baby.
 A base chance of zero always blocks breeding. Death drops
 use the animal's location and scale the meat, leather, wool, and feathers
 already rolled by Paper. This also applies to cooked meat and Looting-adjusted
@@ -156,8 +157,9 @@ chunk. About every 30 seconds at normal tick speed, each animal gets an
 independent chance of taking damage if its effective temperature
 is below 0.30 or above 0.90 on the normalized 0–1 scale. More extreme
 temperatures make hits more likely and more severe, up to a 50% chance and
-two hearts per check. Repeated exposure can kill. With the bundled profiles,
-this can happen on snowy slopes in winter and in deserts in summer.
+two hearts per check. Repeated exposure can kill. With the bundled profiles
+in clear weather, this can happen on snowy slopes in winter and in deserts
+in summer.
 
 A successful reload preserves the current season and restarts the configured
 advancement countdown. The countdown uses active Paper server ticks and pauses
@@ -183,28 +185,7 @@ is evaluated after feeding, so a failed breeding attempt still uses the food.
 
 ## Sources for the bundled defaults
 
-- **Biomes.** Observed climate normals in Phoenix and Hilo anchor the hot, dry
-  and humid tropical analogues. Köppen–Geiger climate classes guide the order
-  of warmth and wetness. The normalized biome values are gameplay estimates.
-  FAO soil descriptions guide relative crop support, with deep grassland and
-  alluvial soils scoring higher than sandy, shallow, saline, and waterlogged
-  soils. Oceans, caves, and fictional biomes use physical analogues and
-  Minecraft's biome descriptions. [Köppen–Geiger climate classification](https://doi.org/10.1038/s41597-023-02549-6) · [NOAA Phoenix normals](https://www.weather.gov/psr/19912020Normals) · [NOAA Hilo normals](https://www.ncei.noaa.gov/access/services/data/v1?dataset=normals-monthly-1991-2020&format=pdf&stations=USW00021504) · [FAO world soils](https://www.fao.org/4/y1899e/y1899e00.htm) · [NOAA ocean temperature](https://oceanexplorer.noaa.gov/ocean-fact/temp-vary/) · [NPS cave conditions](https://www.nps.gov/maca/faqs.htm) · [Mojang biome descriptions](https://help.minecraft.net/hc/en-us/articles/360046470431-Minecraft-Types-of-Biomes)
-- **Seasons.** The Minneapolis–St. Paul 1991–2020 station normals supply
-  observed temperature and precipitation inputs. The temperature adjustment
-  scales each season's mean departure from the annual mean in degrees Celsius
-  by `0.35 × 0.014 / 0.526`. The humidity adjustment uses precipitation as a
-  proxy for wetness. It scales each season's relative departure from one
-  quarter of annual precipitation by `0.20` and caps it at `±0.10`. Both
-  adjustments are rounded to two decimals. [Minnesota DNR climate normals](https://www.dnr.state.mn.us/climate/journal/twin-cities-normals-1991-2020-compared-1981-2010.html) · [NOAA station normals](https://www.ncei.noaa.gov/access/services/data/v1?dataset=normals-monthly-1991-2020&endDate=9996-12-31&format=pdf&startDate=0001-01-01&stations=USW00014922)
-- **Crops and trees.** Cool growing temperatures, moisture needs, and light
-  preferences guide the crop settings. Spring growth and winter dormancy
-  guide the forest tree chances. The normalized preferences and seasonal
-  factors are gameplay estimates. [University of Minnesota wheat guidance](https://blog-crop-news.extension.umn.edu/2021/06/heat-stress-on-small-grains.html) · [Virginia Tech carrot and beet guidance](https://www.pubs.ext.vt.edu/426/426-422/426-422.html) · [FAO potato guidance](https://www.fao.org/4/i2800e/i2800e07.pdf#page=99) · [USDA Forest Service tree phenology](https://www.fs.usda.gov/pnw/pubs/journals/pnw_2016_harrington001.pdf)
-- **Animals.** Autumn breeding in sheep, heat stress in cattle and pigs,
-  and daylight-related reproduction in chickens guide the seasonal base
-  chances. The probabilities are gameplay estimates and local climate
-  further adjusts them. [Ontario sheep reproduction guidance](https://www.ontario.ca/page/sheep-reproduction-basics-and-conception-rates) · [University of Minnesota dairy heat stress](https://extension.umn.edu/agriculture/animals-and-livestock/dairy/heat-stress-in-dairy-cattle) · [University of Minnesota swine heat stress](https://extension.umn.edu/agriculture/animals-and-livestock/swine/heat-stress-in-swine-affects-production) · [Penn State poultry lighting guidance](https://extension.psu.edu/artificial-lighting-for-winter-egg-production)
-- **Ores.** Mineral deposit models describe where resources concentrate.
-  The bundled rules preserve vanilla yield per ore block and use Minecraft's
-  existing world generation to determine abundance. [USGS mineral deposit models](https://pubs.usgs.gov/publication/ds64) · [Mojang ore distribution](https://feedback.minecraft.net/hc/en-us/articles/4415128577293-Minecraft-Java-Edition-1-18)
+The [bundled gameplay calibration](docs/bundled-gameplay-calibration.md) records
+the station normals, soil and geological analogues, agronomy and livestock
+references, and how those sources translate into normalized gameplay values.
+It includes the reviewed biome aliases, seasonal cadence, and ore ranges.

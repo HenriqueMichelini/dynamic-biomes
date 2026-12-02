@@ -7,6 +7,6 @@ biomes:
     growth-chance: 1.00
     seasonal-factors:
       minecraft:spring: 1.00
-      minecraft:summer: 0.95
-      minecraft:autumn: 0.85
-      minecraft:winter: 0.70
+      minecraft:summer: 0.97
+      minecraft:autumn: 0.86
+      minecraft:winter: 0.74

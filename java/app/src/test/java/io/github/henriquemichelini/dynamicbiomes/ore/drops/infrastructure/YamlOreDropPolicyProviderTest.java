@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
+import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropMultiplierCalculator;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropMultiplierRange;
+import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropQuantityCalculator;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicy;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.UnsupportedOreDropConfigurationException;
@@ -20,6 +22,7 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -74,29 +77,66 @@ class YamlOreDropPolicyProviderTest {
         for (var biomeEntry : bundledPolicies.entrySet()) {
             BiomeId biomeId = new BiomeId((String) biomeEntry.getKey());
             OreDropPolicy policy = policies.policyFor(biomeId);
-            Map<?, ?> biomePolicy = (Map<?, ?>) biomeEntry.getValue();
-            if (biomeId.equals(FOREST)) {
-                Map<?, ?> oreRules = (Map<?, ?>) biomePolicy.get("ores");
-                assertEquals(supportedOres, oreRules.keySet());
-                supportedOres.forEach(ore ->
-                    assertEquals(Map.of("multiplier", Map.of("min", 1.0, "max", 1.0)), oreRules.get(ore), ore));
-            } else {
-                assertTrue(biomePolicy.isEmpty(), biomeId.value());
-            }
-
+            Map<String, OreDropMultiplierRange> overrides = expectedBundledOverrides(biomeId);
             for (String oreKey : supportedOres) {
                 String rulePath = biomeId.value() + ".ores." + oreKey;
-                assertEquals(
-                    new OreDropMultiplierRange(1.0, 1.0),
-                    policy.multiplierRangeFor(new OreKind(oreKey)),
-                    rulePath
-                );
+                String ore = oreKey.substring("minecraft:".length()).replaceFirst("^deepslate_", "");
+                assertEquals(overrides.getOrDefault(ore, new OreDropMultiplierRange(1.0, 1.0)),
+                    policy.multiplierRangeFor(new OreKind(oreKey)), rulePath);
                 for (String season : Set.of("spring", "summer", "autumn", "winter")) {
                     assertEquals(1.0, policy.seasonalMultiplierFactorFor(new OreKind(oreKey),
                         new SeasonId("minecraft:" + season)), rulePath);
                 }
             }
         }
+    }
+
+    private static Map<String, OreDropMultiplierRange> expectedBundledOverrides(BiomeId biome) {
+        return switch (biome.value()) {
+            case "minecraft:jagged_peaks", "minecraft:frozen_peaks", "minecraft:stony_peaks" -> Map.of(
+                "iron_ore", new OreDropMultiplierRange(1.02, 1.06),
+                "emerald_ore", new OreDropMultiplierRange(1.01, 1.05)
+            );
+            case "minecraft:badlands", "minecraft:wooded_badlands", "minecraft:eroded_badlands" -> Map.of(
+                "coal_ore", new OreDropMultiplierRange(0.94, 1.00),
+                "copper_ore", new OreDropMultiplierRange(1.03, 1.09)
+            );
+            case "minecraft:swamp" -> Map.of("coal_ore", new OreDropMultiplierRange(1.04, 1.10));
+            case "minecraft:mangrove_swamp" -> Map.of("coal_ore", new OreDropMultiplierRange(1.01, 1.05));
+            case "minecraft:river", "minecraft:frozen_river" -> Map.of(
+                "gold_ore", new OreDropMultiplierRange(1.02, 1.06)
+            );
+            case "minecraft:dripstone_caves" -> Map.of(
+                "lapis_ore", new OreDropMultiplierRange(1.04, 1.10),
+                "redstone_ore", new OreDropMultiplierRange(1.02, 1.06)
+            );
+            default -> Map.of();
+        };
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "swamp, coal_ore, 1.07",
+        "badlands, deepslate_coal_ore, 0.97",
+        "badlands, gold_ore, 1.00",
+        "dripstone_caves, deepslate_copper_ore, 1.00",
+        "dripstone_caves, lapis_ore, 1.07",
+        "forest, iron_ore, 1.00"
+    })
+    void bundledRangesProduceTheirExpectedQuantityPerVanillaItem(String biome, String ore, double expected)
+        throws URISyntaxException {
+        var policies = new YamlOreDropPolicyProvider(bundledResourcePath("ore-drops.yml")).load();
+        var range = policies.policyFor(new BiomeId("minecraft:" + biome))
+            .multiplierRangeFor(new OreKind("minecraft:" + ore));
+
+        double meanMultiplier = new OreDropMultiplierCalculator(() -> 0.5).calculate(range);
+        // Each range stays in one integer rounding interval for a one-item drop.
+        // Rounding the midpoint across evenly spaced rolls preserves the mean for the range.
+        double meanQuantity = IntStream.range(0, 100).map(roll ->
+            new OreDropQuantityCalculator(() -> (roll + 0.5) / 100).calculate(1, meanMultiplier)
+        ).average().orElseThrow();
+
+        assertEquals(expected, meanQuantity, 1e-12);
     }
 
     @Test

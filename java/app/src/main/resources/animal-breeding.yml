@@ -5,24 +5,24 @@ animals:
   cow:
     seasonal-chances:
       minecraft:spring: 1.00
-      minecraft:summer: 0.96
-      minecraft:autumn: 1.00
-      minecraft:winter: 0.98
+      minecraft:summer: 0.97
+      minecraft:autumn: 0.99
+      minecraft:winter: 0.99
   sheep:
     seasonal-chances:
-      minecraft:spring: 0.92
-      minecraft:summer: 0.90
+      minecraft:spring: 0.90
+      minecraft:summer: 0.87
       minecraft:autumn: 1.00
-      minecraft:winter: 0.98
+      minecraft:winter: 0.97
   pig:
     seasonal-chances:
-      minecraft:spring: 1.00
+      minecraft:spring: 0.99
       minecraft:summer: 0.95
-      minecraft:autumn: 0.97
-      minecraft:winter: 1.00
+      minecraft:autumn: 1.00
+      minecraft:winter: 0.99
   chicken:
     seasonal-chances:
-      minecraft:spring: 1.00
+      minecraft:spring: 0.98
       minecraft:summer: 1.00
-      minecraft:autumn: 0.97
-      minecraft:winter: 0.92
+      minecraft:autumn: 0.95
+      minecraft:winter: 0.91

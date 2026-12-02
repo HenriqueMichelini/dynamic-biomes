@@ -7,6 +7,7 @@ calendar:
   - minecraft:winter
 
 # Delays are whole server ticks. Use a non-negative initial delay and a positive interval.
+# Each bundled delay is seven Minecraft days at 24,000 active ticks per day.
 # Set enabled to false to advance only by command.
 advancement:
   enabled: false
