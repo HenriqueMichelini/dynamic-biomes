@@ -3,6 +3,7 @@ package io.github.henriquemichelini.dynamicbiomes.crops.identity.infrastructure;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.bukkit.Material;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.BlockData;
@@ -57,13 +58,41 @@ public final class PaperCropMaterialMapper {
         return Optional.ofNullable(HARVEST_PRODUCE.get(cropKind));
     }
 
-    public static boolean isReadyForHarvest(CropKind cropKind, BlockData data) {
-        if (FRUIT_CROPS.containsValue(cropKind)) {
-            return true;
-        }
+    public static Optional<CropBlock> classify(Material material, Supplier<BlockData> blockData) {
+        return cropKindFor(material).map(kind -> {
+            if (FRUIT_CROPS.containsKey(material)) {
+                return new CropBlock(kind, CropStage.HARVESTABLE);
+            }
+            return new CropBlock(kind, stageFor(kind, blockData.get()));
+        });
+    }
+
+    private static CropStage stageFor(CropKind kind, BlockData data) {
         if (!(data instanceof Ageable age)) {
-            return false;
+            return CropStage.GROWING;
         }
-        return cropKind == CropKind.SWEET_BERRY_BUSH ? age.getAge() >= 2 : age.getAge() == age.getMaximumAge();
+        boolean mature = kind == CropKind.SWEET_BERRY_BUSH
+            ? age.getAge() >= 2
+            : age.getAge() == age.getMaximumAge();
+        if (!mature) {
+            return CropStage.GROWING;
+        }
+        return HARVEST_PRODUCE.containsKey(kind) ? CropStage.HARVESTABLE : CropStage.MATURE_GROWTH_ONLY;
+    }
+
+    public enum CropStage {
+        GROWING,
+        MATURE_GROWTH_ONLY,
+        HARVESTABLE
+    }
+
+    public record CropBlock(CropKind kind, CropStage stage) {
+        public Optional<Material> harvestProduce() {
+            return stage == CropStage.HARVESTABLE ? harvestProduceFor(kind) : Optional.empty();
+        }
+
+        public Optional<Material> pickedProduce() {
+            return kind == CropKind.SWEET_BERRY_BUSH ? harvestProduce() : Optional.empty();
+        }
     }
 }

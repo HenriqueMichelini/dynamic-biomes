@@ -720,6 +720,39 @@ class DynamicBiomesPluginTest {
             .append(Component.text(" · Cold stress · " + breeding + " breeding chance")), bar.name());
     }
 
+    @Test
+    void hudLabelsMatureStemsAsGrowthOnly() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        InspectWorld world = inspectWorld();
+        world.setBiome(0, 64, 0, Biome.PLAINS);
+        world.setBiome(0, 64, 2, Biome.PLAINS);
+        world.setBiome(0, 64, 3, Biome.PLAINS);
+        Ageable mature = paperEventProxy(Ageable.class, Map.of("getAge", 7, "getMaximumAge", 7));
+        Block melonStem = paperEventProxy(Block.class, Map.of(
+            "getType", Material.MELON_STEM, "getWorld", world, "getX", 0, "getY", 64, "getZ", 2,
+            "getBlockData", mature
+        ));
+        Block pumpkinStem = paperEventProxy(Block.class, Map.of(
+            "getType", Material.PUMPKIN_STEM, "getWorld", world, "getX", 0, "getY", 64, "getZ", 3,
+            "getBlockData", mature
+        ));
+        PlayerMock player = inspector(world, melonStem);
+        server.addPlayer(player);
+        player.teleport(new Location(world, 0.5, 64, 0.5));
+        server.execute("db", player, "hud", "on");
+        var bar = player.getBossBars().iterator().next();
+
+        server.getScheduler().performTicks(8);
+        assertEquals(Component.translatable(Material.MELON_STEM.translationKey())
+            .append(Component.text(" · Mature · Growth only")), bar.name());
+
+        world.target = pumpkinStem;
+        server.getScheduler().performTicks(8);
+        assertEquals(Component.translatable(Material.PUMPKIN_STEM.translationKey())
+            .append(Component.text(" · Mature · Growth only")), bar.name());
+    }
+
     private static Component wheatHud(String status) {
         return Component.translatable(Material.WHEAT.translationKey()).append(Component.text(" · " + status));
     }

@@ -139,8 +139,10 @@ apply edits during reload.
 The bundled season cycle starts with advancement disabled and sets both
 timers to 168,000 active ticks. Bundled growth rules cover nine crops in all
 four seasons. Bundled yield rules cover nine crops, using `melon` and `pumpkin`
-for fruit harvest. Player-picked sweet berries use the same yield rule as bush
-breaks. See the crop section of `ARCHITECTURE.md` for fruit drop limits.
+for fruit harvest. Keep harvest and HUD crop classification in
+`PaperCropMaterialMapper`, including the growth-only state for mature stems.
+Player-picked sweet berries use the same yield rule as bush breaks. Keep
+fruit yield limits in `crops/yield/domain`. See `ARCHITECTURE.md` Section 18.4.
 Bundled animal rules cover four farm animals in all four seasons. Winter breeding
 in snowy plains stays at or above 45% for all four animals at maximum storm intensity.
 Bundled tree growth covers forest at 100%, 97%, 86%, and 74% in calendar order.

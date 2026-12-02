@@ -1,8 +1,10 @@
 package io.github.henriquemichelini.dynamicbiomes.crops.yield.domain;
 
+import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import lombok.NonNull;
 
 public final class CropYieldQuantityCalculator {
+    private static final int SLICES_PER_MELON_BLOCK = 9;
     private final CropYieldQuantityVariationSource variationSource;
 
     public CropYieldQuantityCalculator(
@@ -27,13 +29,18 @@ public final class CropYieldQuantityCalculator {
         return roundQuantity(multipliedQuantity);
     }
 
-    public int calculateWithinLimit(int vanillaProduceQuantity, double multiplier, int maximumQuantity) {
-        if (vanillaProduceQuantity < 0 || maximumQuantity < vanillaProduceQuantity) {
+    public int calculateForHarvest(CropKind cropKind, int capturedQuantity, double multiplier, int stackCapacity) {
+        if (capturedQuantity < 0 || stackCapacity < capturedQuantity) {
             throw new IllegalArgumentException("Crop yield limit must accommodate the vanilla produce quantity");
         }
-        double multipliedQuantity = vanillaProduceQuantity * multiplier;
+        int maximumQuantity = stackCapacity;
+        if (cropKind == CropKind.MELON) {
+            // Nine slices craft a placeable melon. Preserve a larger count already captured by Paper.
+            maximumQuantity = Math.min(stackCapacity, Math.max(capturedQuantity, SLICES_PER_MELON_BLOCK));
+        }
+        double multipliedQuantity = capturedQuantity * multiplier;
         if (!Double.isFinite(multipliedQuantity) || multipliedQuantity < 0.0 || multipliedQuantity > maximumQuantity) {
-            return vanillaProduceQuantity;
+            return capturedQuantity;
         }
         return roundQuantity(multipliedQuantity);
     }

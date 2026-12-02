@@ -8,6 +8,8 @@ import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class CropYieldDomainTest {
     private static final BiomeId FOREST = new BiomeId("minecraft:forest");
@@ -58,6 +60,39 @@ class CropYieldDomainTest {
         assertThrows(IllegalArgumentException.class, () -> calculator.calculate(-1, 1.0));
         assertThrows(IllegalArgumentException.class, () -> calculator.calculate(1, Double.NaN));
         assertThrows(IllegalArgumentException.class, () -> calculator.calculate(Integer.MAX_VALUE, 2.0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "MELON, 4, 2.0, 64, 8",
+        "MELON, 6, 1.5, 64, 9",
+        "MELON, 5, 1.9, 64, 5",
+        "MELON, 9, 2.0, 64, 9",
+        "MELON, 12, 2.0, 64, 12",
+        "MELON, 12, 0.5, 64, 6",
+        "MELON, 6, 1.5, 8, 6",
+        "WHEAT, 6, 2.0, 11, 6"
+    })
+    void keepsCapturedProduceWhenHarvestExceedsEitherLimit(
+        CropKind crop, int capturedQuantity, double multiplier, int stackCapacity, int expected
+    ) {
+        var calculator = new CropYieldQuantityCalculator(() -> {
+            throw new AssertionError("Exact or over-limit quantities need no variation");
+        });
+
+        assertEquals(expected, calculator.calculateForHarvest(crop, capturedQuantity, multiplier, stackCapacity));
+    }
+
+    @Test
+    void capsPumpkinMultiplierAfterSeasonAndPerformanceAdjustments() {
+        var rule = new CropYieldCropRule(
+            new CropYieldMultiplierRange(1.5, 1.5),
+            Map.of(SPRING, new CropYieldSeasonalFactor(2.0))
+        );
+
+        assertEquals(1.0, rule.effectiveMultiplier(CropKind.PUMPKIN, 1.5, SPRING, 0.5));
+        assertEquals(0.75, rule.effectiveMultiplier(CropKind.PUMPKIN, 1.5, WINTER, 0.5));
+        assertEquals(1.5, rule.effectiveMultiplier(CropKind.WHEAT, 1.5, SPRING, 0.5));
     }
 
     @Test

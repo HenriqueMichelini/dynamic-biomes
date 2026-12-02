@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.Optional;
 import lombok.NonNull;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
@@ -46,16 +47,18 @@ public final class CropGrowthInspectDiagnostic {
     }
 
     public Optional<Component> hudSummary(Block targetBlock) {
-        return reportFor(targetBlock).map(report -> {
-            boolean mature = PaperCropMaterialMapper.isReadyForHarvest(report.crop(), targetBlock.getBlockData());
-            String status = mature
-                ? "Ready · " + report.conditions().flatMap(Conditions::harvest)
-                    .map(CropGrowthInspectDiagnostic::yieldSummary).orElse("Vanilla yield")
-                : "Growing · " + report.conditions().flatMap(Conditions::growth)
+        Material material = targetBlock.getType();
+        return PaperCropMaterialMapper.classify(material, targetBlock::getBlockData).map(crop -> {
+            Report report = inspection.inspect(positionOf(targetBlock), crop.kind());
+            String status = switch (crop.stage()) {
+                case HARVESTABLE -> "Ready · " + report.conditions().flatMap(Conditions::harvest)
+                    .map(CropGrowthInspectDiagnostic::yieldSummary).orElse("Vanilla yield");
+                case GROWING -> "Growing · " + report.conditions().flatMap(Conditions::growth)
                     .map(growth -> String.format(Locale.ROOT, "%.2f%% chance to advance",
                         growth.advanceChance().value() * 100.0)).orElse("Vanilla growth");
-            return Component.translatable(targetBlock.getType().translationKey())
-                .append(Component.text(" · " + status));
+                case MATURE_GROWTH_ONLY -> "Mature · Growth only";
+            };
+            return Component.translatable(material.translationKey()).append(Component.text(" · " + status));
         });
     }
 

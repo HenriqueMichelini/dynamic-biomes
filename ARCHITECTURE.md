@@ -917,22 +917,28 @@ rules. Multistage bone-meal proposals use vanilla behavior.
 Melon and pumpkin rules apply to the stem's age changes. An adjacent fruit
 placement uses a different block and keeps vanilla behavior.
 
-Harvest yield applies to player breaks of mature crops and fruit blocks.
-Sweet berry bushes at ages 2 and 3 also use the yield rule for player picking
-through `PlayerHarvestBlockEvent`. Paper takes the modified item stacks and
-resets the bush when it completes the pick. The listener scales captured
-produce by the selected policy multiplier, optional season factor, and
-performance harvest quantity factor. The quantity calculator rounds
-probabilistically. Captured seeds and other items stay in the event. The
-listener can fill existing produce stacks and add up to 16 stacks per event.
-A result above that capacity preserves the captured drops.
+The harvest listener and inspection HUD share the crop block classification
+from `PaperCropMaterialMapper`. It distinguishes growing crops, harvestable
+crops and fruit, and mature growth-only stems. The HUD shows mature melon
+and pumpkin stems as growth-only. Harvest yield applies to player breaks of
+harvestable crops and fruit blocks. Sweet berry bushes at ages 2 and 3 also
+use the yield rule for player picking through `PlayerHarvestBlockEvent`.
+Paper takes the modified item stacks and resets the bush when it completes
+the pick.
+
+The yield domain scales captured produce by the selected policy multiplier,
+optional season factor, and performance harvest quantity factor, and rounds
+probabilistically. Paper supplies the captured quantity and total stack
+capacity, which accounts for existing produce stacks and up to 16 additional
+stacks per event. A result above that capacity preserves the captured drops.
+Captured seeds and other items stay in the event.
 
 Melon yield scales the slice roll and leaves a captured Silk Touch melon
-block alone. It keeps the captured slice count if scaling would exceed nine
-slices or an already higher captured count. Nine slices craft a placeable
-melon. The pumpkin rule caps its effective multiplier at one because the
-drop can be placed as the same fruit. These limits apply to custom rules as
-well as bundled defaults.
+block alone. The quantity calculator keeps the captured slice count if
+scaling would exceed nine slices or an already higher captured count. Nine
+slices craft a placeable melon. The pumpkin rule caps its effective
+multiplier at one because the drop can be placed as the same fruit. These
+domain limits apply to custom rules as well as bundled defaults.
 
 Feedback reports the adjustment when the produce total at `MONITOR` matches
 the adjusted total. Paper attempts to spawn the resulting items after the event.

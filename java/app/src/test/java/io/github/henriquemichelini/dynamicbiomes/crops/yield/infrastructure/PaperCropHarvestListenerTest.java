@@ -99,6 +99,8 @@ class PaperCropHarvestListenerTest {
         "NETHER_WART, nether_wart, NETHER_WART, 3, 3, 5, 2.0, 10",
         "SWEET_BERRY_BUSH, sweet_berry_bush, SWEET_BERRIES, 2, 3, 2, 2.0, 4",
         "MELON, melon, MELON_SLICE, 0, 0, 4, 2.0, 8",
+        "MELON, melon, MELON_SLICE, 0, 0, 6, 1.5, 9",
+        "MELON, melon, MELON_SLICE, 0, 0, 12, 0.5, 6",
         "PUMPKIN, pumpkin, PUMPKIN, 0, 0, 1, 0.0, 0"
     })
     void scalesCapturedProduceForNewHarvests(Material block, String rule, Material produce,
@@ -120,7 +122,12 @@ class PaperCropHarvestListenerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"MELON, melon, MELON_SLICE, 9", "PUMPKIN, pumpkin, PUMPKIN, 1"})
+    @CsvSource({
+        "MELON, melon, MELON_SLICE, 5",
+        "MELON, melon, MELON_SLICE, 9",
+        "MELON, melon, MELON_SLICE, 12",
+        "PUMPKIN, pumpkin, PUMPKIN, 1"
+    })
     void fruitDoesNotCreateExtraPlaceableBlocks(Material block, String rule, Material produce, int vanilla) {
         PaperCropHarvestListener listener = listener(rule, 2.0);
         BlockDropItemEvent event = eventFor(block, 0, 0, List.of(new FakeItemStack(produce, vanilla)));

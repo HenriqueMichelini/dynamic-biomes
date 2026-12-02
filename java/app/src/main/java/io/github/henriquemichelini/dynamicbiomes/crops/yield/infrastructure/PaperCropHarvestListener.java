@@ -2,6 +2,7 @@ package io.github.henriquemichelini.dynamicbiomes.crops.yield.infrastructure;
 
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.infrastructure.PaperCropMaterialMapper;
+import io.github.henriquemichelini.dynamicbiomes.crops.identity.infrastructure.PaperCropMaterialMapper.CropBlock;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.application.CropYieldService;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
@@ -30,7 +31,6 @@ import org.bukkit.inventory.ItemStack;
 
 public final class PaperCropHarvestListener implements Listener {
     private static final int MAX_ADDITIONAL_STACKS = 16;
-    private static final int MAX_MELON_SLICES = 9;
     private static final TextColor POSITIVE_DELTA_COLOR = TextColor.color(
         0x90EE90
     );
@@ -61,14 +61,14 @@ public final class PaperCropHarvestListener implements Listener {
         }
 
         BlockState harvestedState = event.getBlockState();
-        CropKind cropKind = PaperCropMaterialMapper
-            .cropKindFor(harvestedState.getType())
+        CropBlock crop = PaperCropMaterialMapper
+            .classify(harvestedState.getType(), harvestedState::getBlockData)
             .orElse(null);
-        if (cropKind == null) {
+        if (crop == null) {
             return;
         }
-        Material produceMaterial = PaperCropMaterialMapper.harvestProduceFor(cropKind).orElse(null);
-        if (produceMaterial == null || !PaperCropMaterialMapper.isReadyForHarvest(cropKind, harvestedState.getBlockData())) {
+        Material produceMaterial = crop.harvestProduce().orElse(null);
+        if (produceMaterial == null) {
             return;
         }
 
@@ -76,7 +76,7 @@ public final class PaperCropHarvestListener implements Listener {
         List<Item> produceDrops = capturedDrops.stream()
             .filter(drop -> drop.getItemStack().getType() == produceMaterial)
             .toList();
-        YieldDelta change = yieldChange(event.getBlock(), cropKind, produceMaterial,
+        YieldDelta change = yieldChange(event.getBlock(), crop.kind(), produceMaterial,
             produceDrops.stream().map(Item::getItemStack).toList());
         if (change == null) {
             return;
@@ -92,23 +92,31 @@ public final class PaperCropHarvestListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerHarvest(PlayerHarvestBlockEvent event) {
+        if (event.isCancelled()) {
+            return;
+        }
+
         Block block = event.getHarvestedBlock();
-        if (event.isCancelled() || block.getType() != Material.SWEET_BERRY_BUSH
-            || !PaperCropMaterialMapper.isReadyForHarvest(CropKind.SWEET_BERRY_BUSH, block.getBlockData())) {
+        CropBlock crop = PaperCropMaterialMapper.classify(block.getType(), block::getBlockData).orElse(null);
+        if (crop == null) {
+            return;
+        }
+        Material produceMaterial = crop.pickedProduce().orElse(null);
+        if (produceMaterial == null) {
             return;
         }
 
         List<ItemStack> drops = event.getItemsHarvested();
-        List<ItemStack> berries = drops.stream().filter(stack -> stack.getType() == Material.SWEET_BERRIES).toList();
-        YieldDelta change = yieldChange(block, CropKind.SWEET_BERRY_BUSH, Material.SWEET_BERRIES, berries);
+        List<ItemStack> produceDrops = drops.stream().filter(stack -> stack.getType() == produceMaterial).toList();
+        YieldDelta change = yieldChange(block, crop.kind(), produceMaterial, produceDrops);
         if (change == null) {
             return;
         }
 
         if (change.amount() > 0) {
-            addPickedBerries(drops, berries, change.amount());
+            addPickedProduce(drops, produceDrops, change.amount());
         } else {
-            removePickedBerries(drops, -change.amount());
+            removePickedProduce(drops, produceMaterial, -change.amount());
         }
         pendingFeedback.put(event, change);
     }
@@ -117,21 +125,17 @@ public final class PaperCropHarvestListener implements Listener {
         if (stacks.isEmpty()) {
             return null;
         }
-        long vanillaQuantity = 0;
+        long capturedQuantity = 0;
         long capacity = (long) MAX_ADDITIONAL_STACKS * stacks.getFirst().getMaxStackSize();
         for (ItemStack stack : stacks) {
-            vanillaQuantity += stack.getAmount();
+            capturedQuantity += stack.getAmount();
             capacity += Math.max(stack.getAmount(), stack.getMaxStackSize());
         }
-        if (vanillaQuantity <= 0 || vanillaQuantity > Integer.MAX_VALUE) {
+        if (capturedQuantity <= 0 || capturedQuantity > Integer.MAX_VALUE) {
             return null;
         }
 
-        int vanillaProduceQuantity = (int) vanillaQuantity;
-        if (cropKind == CropKind.MELON) {
-            // Nine slices craft a placeable melon, so the rule may not produce a surplus over that recipe.
-            capacity = Math.min(capacity, Math.max(vanillaProduceQuantity, MAX_MELON_SLICES));
-        }
+        int capturedProduceQuantity = (int) capturedQuantity;
         int adjustedProduceQuantity = cropYieldService.calculateProduceQuantity(
             new BlockPosition(
                 new WorldReference(block.getWorld().getUID()),
@@ -140,10 +144,10 @@ public final class PaperCropHarvestListener implements Listener {
                 block.getZ()
             ),
             cropKind,
-            vanillaProduceQuantity,
+            capturedProduceQuantity,
             (int) Math.min(capacity, Integer.MAX_VALUE)
         );
-        int delta = adjustedProduceQuantity - vanillaProduceQuantity;
+        int delta = adjustedProduceQuantity - capturedProduceQuantity;
         return delta == 0 ? null : new YieldDelta(delta, produceMaterial, adjustedProduceQuantity);
     }
 
@@ -178,8 +182,8 @@ public final class PaperCropHarvestListener implements Listener {
         );
     }
 
-    private static void addPickedBerries(List<ItemStack> drops, List<ItemStack> berries, int remaining) {
-        for (ItemStack stack : berries) {
+    private static void addPickedProduce(List<ItemStack> drops, List<ItemStack> produceDrops, int remaining) {
+        for (ItemStack stack : produceDrops) {
             int added = Math.max(0, Math.min(remaining, stack.getMaxStackSize() - stack.getAmount()));
             if (added > 0) {
                 stack.setAmount(stack.getAmount() + added);
@@ -190,7 +194,7 @@ public final class PaperCropHarvestListener implements Listener {
             }
         }
 
-        ItemStack template = berries.getFirst();
+        ItemStack template = produceDrops.getFirst();
         int maximumStackSize = template.getMaxStackSize();
         while (remaining > 0) {
             ItemStack stack = template.clone();
@@ -200,11 +204,11 @@ public final class PaperCropHarvestListener implements Listener {
         }
     }
 
-    private static void removePickedBerries(List<ItemStack> drops, int remaining) {
+    private static void removePickedProduce(List<ItemStack> drops, Material material, int remaining) {
         ListIterator<ItemStack> iterator = drops.listIterator(drops.size());
         while (remaining > 0 && iterator.hasPrevious()) {
             ItemStack stack = iterator.previous();
-            if (stack.getType() != Material.SWEET_BERRIES) {
+            if (stack.getType() != material) {
                 continue;
             }
             int removed = Math.min(remaining, stack.getAmount());

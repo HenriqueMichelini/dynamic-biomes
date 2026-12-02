@@ -43,16 +43,16 @@ public final class CropYieldService {
     public int calculateProduceQuantity(
         @NonNull BlockPosition position,
         @NonNull CropKind cropKind,
-        int vanillaProduceQuantity
+        int capturedProduceQuantity
     ) {
-        return calculateProduceQuantity(position, cropKind, vanillaProduceQuantity, Integer.MAX_VALUE);
+        return calculateProduceQuantity(position, cropKind, capturedProduceQuantity, Integer.MAX_VALUE);
     }
 
     public int calculateProduceQuantity(
         @NonNull BlockPosition position,
         @NonNull CropKind cropKind,
-        int vanillaProduceQuantity,
-        int maximumQuantity
+        int capturedProduceQuantity,
+        int stackCapacity
     ) {
         try {
             BiomeContext biomeContext = biomeResolver.resolveClimate(position);
@@ -66,16 +66,14 @@ public final class CropYieldService {
                 cropKind, selectedMultiplier, currentSeason, cropPerformance.harvestQuantityFactor()
             );
 
-            return quantityCalculator.calculateWithinLimit(
-                vanillaProduceQuantity,
-                effectiveMultiplier,
-                maximumQuantity
+            return quantityCalculator.calculateForHarvest(
+                cropKind, capturedProduceQuantity, effectiveMultiplier, stackCapacity
             );
         } catch (
             UnsupportedBiomeException
             | UnsupportedCropYieldPolicyException e
         ) {
-            return vanillaProduceQuantity;
+            return capturedProduceQuantity;
         }
     }
 }
