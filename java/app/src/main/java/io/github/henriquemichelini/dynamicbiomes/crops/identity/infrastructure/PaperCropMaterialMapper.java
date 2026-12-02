@@ -4,9 +4,11 @@ import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import java.util.Map;
 import java.util.Optional;
 import org.bukkit.Material;
+import org.bukkit.block.data.Ageable;
+import org.bukkit.block.data.BlockData;
 
 public final class PaperCropMaterialMapper {
-    private static final Map<Material, CropKind> CROP_KINDS = Map.of(
+    private static final Map<Material, CropKind> GROWTH_CROPS = Map.of(
         Material.WHEAT, CropKind.WHEAT,
         Material.CARROTS, CropKind.CARROTS,
         Material.POTATOES, CropKind.POTATOES,
@@ -17,24 +19,51 @@ public final class PaperCropMaterialMapper {
         Material.PUMPKIN_STEM, CropKind.PUMPKIN_STEM,
         Material.NETHER_WART, CropKind.NETHER_WART
     );
+    private static final Map<Material, CropKind> FRUIT_CROPS = Map.of(
+        Material.MELON, CropKind.MELON,
+        Material.PUMPKIN, CropKind.PUMPKIN
+    );
     private static final Map<CropKind, Material> HARVEST_PRODUCE = Map.of(
         CropKind.WHEAT, Material.WHEAT,
         CropKind.CARROTS, Material.CARROT,
         CropKind.POTATOES, Material.POTATO,
-        CropKind.BEETROOT, Material.BEETROOT
+        CropKind.BEETROOT, Material.BEETROOT,
+        CropKind.COCOA, Material.COCOA_BEANS,
+        CropKind.SWEET_BERRY_BUSH, Material.SWEET_BERRIES,
+        CropKind.NETHER_WART, Material.NETHER_WART,
+        CropKind.MELON, Material.MELON_SLICE,
+        CropKind.PUMPKIN, Material.PUMPKIN
     );
 
     private PaperCropMaterialMapper() {}
 
     public static Optional<CropKind> cropKindFor(Material material) {
-        return Optional.ofNullable(CROP_KINDS.get(material));
+        return growthCropKindFor(material).or(() -> Optional.ofNullable(FRUIT_CROPS.get(material)));
+    }
+
+    public static Optional<CropKind> growthCropKindFor(Material material) {
+        return Optional.ofNullable(GROWTH_CROPS.get(material));
+    }
+
+    public static boolean supportsGrowth(CropKind cropKind) {
+        return GROWTH_CROPS.containsValue(cropKind);
     }
 
     public static boolean isSupportedCrop(Material material) {
-        return CROP_KINDS.containsKey(material);
+        return GROWTH_CROPS.containsKey(material) || FRUIT_CROPS.containsKey(material);
     }
 
     public static Optional<Material> harvestProduceFor(CropKind cropKind) {
         return Optional.ofNullable(HARVEST_PRODUCE.get(cropKind));
+    }
+
+    public static boolean isReadyForHarvest(CropKind cropKind, BlockData data) {
+        if (FRUIT_CROPS.containsValue(cropKind)) {
+            return true;
+        }
+        if (!(data instanceof Ageable age)) {
+            return false;
+        }
+        return cropKind == CropKind.SWEET_BERRY_BUSH ? age.getAge() >= 2 : age.getAge() == age.getMaximumAge();
     }
 }

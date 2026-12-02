@@ -11,7 +11,9 @@ public enum CropKind {
     SWEET_BERRY_BUSH("sweet_berry_bush"),
     MELON_STEM("melon_stem"),
     PUMPKIN_STEM("pumpkin_stem"),
-    NETHER_WART("nether_wart");
+    NETHER_WART("nether_wart"),
+    MELON("melon"),
+    PUMPKIN("pumpkin");
 
     private final String policyKey;
 

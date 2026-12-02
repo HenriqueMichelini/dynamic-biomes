@@ -29,7 +29,7 @@ public final class PaperCropGrowthListener implements Listener {
 
         Block block = event.getBlock();
         CropKind cropKind = PaperCropMaterialMapper
-            .cropKindFor(block.getType())
+            .growthCropKindFor(block.getType())
             .orElse(null);
         if (cropKind == null) {
             return;

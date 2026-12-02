@@ -62,7 +62,7 @@ public final class CropInspectionService {
                 season,
                 assessment,
                 growthPolicy.map(policy -> growth(policy, season, assessment.performance())),
-                yieldRule.map(rule -> harvest(rule, season, assessment.performance().harvestQuantityFactor()))
+                yieldRule.map(rule -> harvest(crop, rule, season, assessment.performance().harvestQuantityFactor()))
             ));
         }
         return new Report(crop, Optional.of(biome.biomeId()), Optional.of(biome.profile()), conditions);
@@ -92,13 +92,13 @@ public final class CropInspectionService {
         );
     }
 
-    private static Harvest harvest(CropYieldCropRule rule, SeasonId season, double quantityFactor) {
+    private static Harvest harvest(CropKind crop, CropYieldCropRule rule, SeasonId season, double quantityFactor) {
         CropYieldMultiplierRange range = rule.multiplierRange();
         return new Harvest(
             range,
             rule.seasonalFactorFor(season),
-            rule.effectiveMultiplier(range.minimum(), season, quantityFactor),
-            rule.effectiveMultiplier(range.maximum(), season, quantityFactor)
+            rule.effectiveMultiplier(crop, range.minimum(), season, quantityFactor),
+            rule.effectiveMultiplier(crop, range.maximum(), season, quantityFactor)
         );
     }
 

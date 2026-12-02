@@ -31,7 +31,9 @@ class YamlCropYieldPolicyProviderTest {
             defaultResourcePath()
         );
 
-        for (CropKind cropKind : List.of(CropKind.WHEAT, CropKind.CARROTS, CropKind.POTATOES, CropKind.BEETROOT)) {
+        for (String key : List.of("wheat", "carrots", "potatoes", "beetroot", "cocoa", "sweet_berry_bush",
+            "nether_wart", "melon", "pumpkin")) {
+            CropKind cropKind = CropKind.fromPolicyKey(key).orElseThrow();
             assertTrue(
                 provider.policyFor(FOREST).multiplierRangeFor(cropKind).minimum() >= 0.0
             );
@@ -311,7 +313,7 @@ class YamlCropYieldPolicyProviderTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"cocoa", "sweet_berry_bush", "melon_stem", "pumpkin_stem", "nether_wart"})
+    @ValueSource(strings = {"melon_stem", "pumpkin_stem", "cactus"})
     void rejectsGrowthOnlyCropKeysInYieldFiles(String cropKey) {
         var exception = assertThrows(IllegalArgumentException.class, () -> providerFor("""
             crops:

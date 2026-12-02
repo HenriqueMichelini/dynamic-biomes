@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.stream.Stream;
 import lombok.NonNull;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -17,24 +18,26 @@ import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
-import org.bukkit.block.data.Ageable;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.inventory.ItemStack;
 
 public final class PaperCropHarvestListener implements Listener {
     private static final int MAX_ADDITIONAL_STACKS = 16;
+    private static final int MAX_MELON_SLICES = 9;
     private static final TextColor POSITIVE_DELTA_COLOR = TextColor.color(
         0x90EE90
     );
     private static final TextColor NEGATIVE_DELTA_COLOR = NamedTextColor.RED;
     private final CropYieldService cropYieldService;
     private final CropYieldActionBarNotifier actionBarNotifier;
-    private final Map<BlockDropItemEvent, YieldDelta> pendingFeedback = new WeakHashMap<>();
+    private final Map<Cancellable, YieldDelta> pendingFeedback = new WeakHashMap<>();
 
     public PaperCropHarvestListener(@NonNull CropYieldService cropYieldService) {
         this(cropYieldService, (player, message, color, tone) -> {
@@ -65,7 +68,7 @@ public final class PaperCropHarvestListener implements Listener {
             return;
         }
         Material produceMaterial = PaperCropMaterialMapper.harvestProduceFor(cropKind).orElse(null);
-        if (produceMaterial == null || !isMature(harvestedState)) {
+        if (produceMaterial == null || !PaperCropMaterialMapper.isReadyForHarvest(cropKind, harvestedState.getBlockData())) {
             return;
         }
 
@@ -73,22 +76,62 @@ public final class PaperCropHarvestListener implements Listener {
         List<Item> produceDrops = capturedDrops.stream()
             .filter(drop -> drop.getItemStack().getType() == produceMaterial)
             .toList();
-        if (produceDrops.isEmpty()) {
+        YieldDelta change = yieldChange(event.getBlock(), cropKind, produceMaterial,
+            produceDrops.stream().map(Item::getItemStack).toList());
+        if (change == null) {
             return;
         }
+
+        if (change.amount() > 0) {
+            addProduce(capturedDrops, produceDrops, change.amount());
+        } else {
+            removeProduce(capturedDrops, produceMaterial, -change.amount());
+        }
+        pendingFeedback.put(event, change);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerHarvest(PlayerHarvestBlockEvent event) {
+        Block block = event.getHarvestedBlock();
+        if (event.isCancelled() || block.getType() != Material.SWEET_BERRY_BUSH
+            || !PaperCropMaterialMapper.isReadyForHarvest(CropKind.SWEET_BERRY_BUSH, block.getBlockData())) {
+            return;
+        }
+
+        List<ItemStack> drops = event.getItemsHarvested();
+        List<ItemStack> berries = drops.stream().filter(stack -> stack.getType() == Material.SWEET_BERRIES).toList();
+        YieldDelta change = yieldChange(block, CropKind.SWEET_BERRY_BUSH, Material.SWEET_BERRIES, berries);
+        if (change == null) {
+            return;
+        }
+
+        if (change.amount() > 0) {
+            addPickedBerries(drops, berries, change.amount());
+        } else {
+            removePickedBerries(drops, -change.amount());
+        }
+        pendingFeedback.put(event, change);
+    }
+
+    private YieldDelta yieldChange(Block block, CropKind cropKind, Material produceMaterial, List<ItemStack> stacks) {
+        if (stacks.isEmpty()) {
+            return null;
+        }
         long vanillaQuantity = 0;
-        long capacity = (long) MAX_ADDITIONAL_STACKS * produceDrops.getFirst().getItemStack().getMaxStackSize();
-        for (Item drop : produceDrops) {
-            ItemStack stack = drop.getItemStack();
+        long capacity = (long) MAX_ADDITIONAL_STACKS * stacks.getFirst().getMaxStackSize();
+        for (ItemStack stack : stacks) {
             vanillaQuantity += stack.getAmount();
             capacity += Math.max(stack.getAmount(), stack.getMaxStackSize());
         }
         if (vanillaQuantity <= 0 || vanillaQuantity > Integer.MAX_VALUE) {
-            return;
+            return null;
         }
 
         int vanillaProduceQuantity = (int) vanillaQuantity;
-        Block block = event.getBlock();
+        if (cropKind == CropKind.MELON) {
+            // Nine slices craft a placeable melon, so the rule may not produce a surplus over that recipe.
+            capacity = Math.min(capacity, Math.max(vanillaProduceQuantity, MAX_MELON_SLICES));
+        }
         int adjustedProduceQuantity = cropYieldService.calculateProduceQuantity(
             new BlockPosition(
                 new WorldReference(block.getWorld().getUID()),
@@ -101,26 +144,25 @@ public final class PaperCropHarvestListener implements Listener {
             (int) Math.min(capacity, Integer.MAX_VALUE)
         );
         int delta = adjustedProduceQuantity - vanillaProduceQuantity;
-        if (delta == 0) {
-            return;
-        }
-
-        if (delta > 0) {
-            addProduce(capturedDrops, produceDrops, delta);
-        } else {
-            removeProduce(capturedDrops, produceMaterial, -delta);
-        }
-        pendingFeedback.put(event, new YieldDelta(delta, produceMaterial, adjustedProduceQuantity));
+        return delta == 0 ? null : new YieldDelta(delta, produceMaterial, adjustedProduceQuantity);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void reportYieldDelta(BlockDropItemEvent event) {
+        reportYieldDelta(event, event.getPlayer(), event.getItems().stream().map(Item::getItemStack));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void reportYieldDelta(PlayerHarvestBlockEvent event) {
+        reportYieldDelta(event, event.getPlayer(), event.getItemsHarvested().stream());
+    }
+
+    private void reportYieldDelta(Cancellable event, Player player, Stream<ItemStack> drops) {
         YieldDelta change = pendingFeedback.remove(event);
         if (change == null || event.isCancelled()) {
             return;
         }
-        long capturedProduceQuantity = event.getItems().stream()
-            .map(Item::getItemStack)
+        long capturedProduceQuantity = drops
             .filter(stack -> stack.getType() == change.material())
             .mapToLong(ItemStack::getAmount)
             .sum();
@@ -129,16 +171,50 @@ public final class PaperCropHarvestListener implements Listener {
         }
         int delta = change.amount();
         actionBarNotifier.send(
-            event.getPlayer(),
+            player,
             formatDeltaMessage(delta, change.material()),
             deltaColor(delta),
             deltaTone(delta)
         );
     }
 
-    private static boolean isMature(BlockState state) {
-        return state.getBlockData() instanceof Ageable ageable &&
-            ageable.getAge() == ageable.getMaximumAge();
+    private static void addPickedBerries(List<ItemStack> drops, List<ItemStack> berries, int remaining) {
+        for (ItemStack stack : berries) {
+            int added = Math.max(0, Math.min(remaining, stack.getMaxStackSize() - stack.getAmount()));
+            if (added > 0) {
+                stack.setAmount(stack.getAmount() + added);
+                remaining -= added;
+            }
+            if (remaining == 0) {
+                return;
+            }
+        }
+
+        ItemStack template = berries.getFirst();
+        int maximumStackSize = template.getMaxStackSize();
+        while (remaining > 0) {
+            ItemStack stack = template.clone();
+            stack.setAmount(Math.min(remaining, maximumStackSize));
+            drops.add(stack);
+            remaining -= stack.getAmount();
+        }
+    }
+
+    private static void removePickedBerries(List<ItemStack> drops, int remaining) {
+        ListIterator<ItemStack> iterator = drops.listIterator(drops.size());
+        while (remaining > 0 && iterator.hasPrevious()) {
+            ItemStack stack = iterator.previous();
+            if (stack.getType() != Material.SWEET_BERRIES) {
+                continue;
+            }
+            int removed = Math.min(remaining, stack.getAmount());
+            if (removed == stack.getAmount()) {
+                iterator.remove();
+            } else {
+                stack.setAmount(stack.getAmount() - removed);
+            }
+            remaining -= removed;
+        }
     }
 
     private static void addProduce(List<Item> drops, List<Item> produceDrops, int remaining) {

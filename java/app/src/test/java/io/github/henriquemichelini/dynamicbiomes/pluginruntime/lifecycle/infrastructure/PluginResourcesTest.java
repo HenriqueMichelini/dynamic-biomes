@@ -270,9 +270,48 @@ class PluginResourcesTest {
                     assertEquals(1.00, growth.policy().configuredChance().value(), context);
                     assertEquals(factors[i], growth.policy().seasonalFactorFor(season).orElseThrow().factor(), context);
                     assertEquals(hasPreferences, conditions.assessment().preferences().isPresent(), context);
-                    assertTrue(conditions.harvest().isEmpty(), context);
+                    assertEquals(!cropKey.endsWith("_stem"), conditions.harvest().isPresent(), context);
                     assertTrue(growth.advanceChance().value() >= 0.74,
                         () -> context + " growth chance was " + growth.advanceChance().value());
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "cocoa,            1.00, 1.15, 1.00, 1.02, 1.00, 0.98",
+        "sweet_berry_bush, 0.99, 1.15, 1.01, 1.02, 1.00, 0.98",
+        "nether_wart,      1.00, 1.00, 1.00, 1.00, 1.00, 1.00",
+        "melon,            0.99, 1.15, 1.00, 1.02, 1.00, 0.99",
+        "pumpkin,          1.00, 1.14, 1.00, 1.01, 1.01, 0.99"
+    })
+    void bundledNewHarvestsHaveGentleSeasonalRanges(String cropKey, double minimum, double maximum,
+        double spring, double summer, double autumn, double winter) throws URISyntaxException {
+        CropKind crop = CropKind.fromPolicyKey(cropKey).orElseThrow();
+        var growthPolicies = new YamlCropGrowthPolicyProvider(resourcePath("crop-growth.yml"), () -> 0.5);
+        var yieldPolicies = new YamlCropYieldPolicyProvider(resourcePath("crop-yields.yml"));
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var cropProfiles = new YamlCropPerformanceProfileProvider(resourcePath("crop-profiles.yml"));
+        var performance = new CropPerformanceService(
+            seasonProfiles, new CropEnvironmentalStateComposer(), cropProfiles, new CropPerformanceCalculator()
+        );
+        double[] factors = {spring, summer, autumn, winter};
+        for (String biome : List.of("forest", "plains")) {
+            for (var storm : WEATHER) {
+                var resolver = bundledBiome(biome, storm);
+                for (int i = 0; i < SEASONS.size(); i++) {
+                    SeasonId season = SEASONS.get(i);
+                    String context = crop + " in " + biome + " during " + season.value() + " (" + stormContext(storm) + ")";
+                    var inspection = new CropInspectionService(resolver, growthPolicies, () -> season, performance,
+                        yieldPolicies);
+                    var harvest = inspection.inspect(POSITION, crop).conditions().orElseThrow().harvest().orElseThrow();
+                    assertEquals(new CropYieldMultiplierRange(minimum, maximum), harvest.configuredRange(), context);
+                    assertEquals(factors[i], harvest.seasonalFactor(), context);
+                    // Limiting fruit bonuses to vanilla quantity gives a conservative lower bound on yield.
+                    double expectedFloor = (Math.min(1.0, harvest.effectiveMinimum())
+                        + Math.min(1.0, harvest.effectiveMaximum())) / 2;
+                    assertTrue(expectedFloor >= 0.90, () -> context + " expected harvest was at least " + expectedFloor);
                 }
             }
         }

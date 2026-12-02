@@ -49,7 +49,7 @@ profiles:
       temperature: 0.55
       solar-incidence: 0.53
       soil-fertility: 0.60
-  melon_stem:
+  melon_stem: &melon_profile
     preferences:
       wind-speed: 0.50
       rain-strength: 0.70
@@ -57,7 +57,8 @@ profiles:
       temperature: 0.73
       solar-incidence: 0.55
       soil-fertility: 0.75
-  pumpkin_stem:
+  melon: *melon_profile
+  pumpkin_stem: &pumpkin_profile
     preferences:
       wind-speed: 0.50
       rain-strength: 0.70
@@ -65,3 +66,4 @@ profiles:
       temperature: 0.72
       solar-incidence: 0.56
       soil-fertility: 0.75
+  pumpkin: *pumpkin_profile

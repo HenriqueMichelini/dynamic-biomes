@@ -75,8 +75,8 @@ files before applying a reload and keeps the active configuration if validation 
 | `season-profiles.yml` | Climate adjustments for each season in the calendar. |
 | `ore-drops.yml` | All 16 ores in 54 listed biomes have effective rules. Selected biome–ore pairs use ranges from `0.94` to `1.10`. Other pairs inherit `1.00`. |
 | `crop-growth.yml` | Seasonal growth rules for wheat, carrots, potatoes, beetroot, cocoa, sweet berry bushes, melon stems, pumpkin stems, and nether wart. All nine have a base growth chance of `1.00`. |
-| `crop-profiles.yml` | Environmental preferences for those crops, with neutral performance for nether wart by default. |
-| `crop-yields.yml` | Harvest rules for wheat, carrots, potatoes, and beetroot. Configured ranges have midpoints of `1.07–1.08` before season and performance are applied. |
+| `crop-profiles.yml` | Environmental preferences for crops, with shared profiles for each fruit and its stem and neutral performance for nether wart by default. |
+| `crop-yields.yml` | Seasonal harvest rules for wheat, carrots, potatoes, beetroot, cocoa, sweet berries, nether wart, melon slices, and pumpkins. |
 | `tree-growth.yml` | Eligible forest trees grow at 100% in spring, 97% in summer, 86% in autumn, and 74% in winter. |
 | `animal-breeding.yml` | Seasonal base probabilities for cows, sheep, pigs, and chickens under `animals → <animal> → seasonal-chances → <season>`. Omitted animals and seasons use a base chance of 1.0 before applying local climate. |
 
@@ -126,10 +126,11 @@ bundled tree rules cover forest. Silk Touch and player-placed ore retain vanilla
 drops. For eligible natural ore, multipliers apply to the quantity Paper
 already computed with Fortune.
 
-The melon and pumpkin rules apply while their stems mature. Mature stems spawn
-fruit as usual. The five additional crops use vanilla harvest drops. Nether wart
-has a neutral bundled growth rule, and the bundled biome profiles cover the
-Overworld. Servers can tune wart in a biome with a configured profile.
+The growth rules apply while melon and pumpkin stems mature. Mature stems spawn
+fruit as usual. Use `melon` and `pumpkin` in `crop-yields.yml` for the fruit
+blocks. Nether wart has neutral bundled growth and yield. Servers can tune it
+in a biome with a configured profile. The bundled biome profiles cover the
+Overworld.
 
 Crops and farm animals use biome temperature and humidity adjusted by the
 current season and local storm conditions. During a storm in a world with
@@ -181,8 +182,13 @@ shutdown gives the writer the configured timeout to drain and logs pending
 changes if the deadline expires. A hard crash can lose uncommitted origin
 changes.
 
-Crop yield rules apply to captured drops from players breaking mature crops.
-Villager harvests and water-driven harvests use vanilla yield.
+Crop yield rules scale captured produce when players break mature crops or
+fruit blocks. Players also get the berry yield adjustment when picking or
+breaking a bush with berries at either harvestable stage. Paper handles the
+bush reset after picking. Melon rules scale slices after Fortune and keep the
+whole melon from Silk Touch. The plugin adds no slices above nine per melon
+and no extra placeable pumpkins. A pumpkin rule can reduce its yield.
+Villager, fox, and water-driven harvests use vanilla yield.
 
 Paper 1.21.4 can report dispenser bone meal as natural tree growth. A crop
 growth event can also look the same when bone meal advances just one stage.

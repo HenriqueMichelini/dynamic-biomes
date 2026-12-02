@@ -63,7 +63,7 @@ public final class CropYieldService {
                 biomeContext, currentSeason, cropKind
             );
             double effectiveMultiplier = rule.effectiveMultiplier(
-                selectedMultiplier, currentSeason, cropPerformance.harvestQuantityFactor()
+                cropKind, selectedMultiplier, currentSeason, cropPerformance.harvestQuantityFactor()
             );
 
             return quantityCalculator.calculateWithinLimit(

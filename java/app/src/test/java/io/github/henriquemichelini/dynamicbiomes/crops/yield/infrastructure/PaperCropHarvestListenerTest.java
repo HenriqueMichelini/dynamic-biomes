@@ -1,6 +1,7 @@
 package io.github.henriquemichelini.dynamicbiomes.crops.yield.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -48,6 +49,8 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.event.player.PlayerHarvestBlockEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
@@ -73,11 +76,10 @@ class PaperCropHarvestListenerTest {
     @ParameterizedTest
     @CsvSource({
         "STONE, COBBLESTONE",
-        "COCOA, COCOA_BEANS",
-        "SWEET_BERRY_BUSH, SWEET_BERRIES",
         "MELON_STEM, MELON_SEEDS",
         "PUMPKIN_STEM, PUMPKIN_SEEDS",
-        "NETHER_WART, NETHER_WART"
+        "CARVED_PUMPKIN, CARVED_PUMPKIN",
+        "MELON, MELON"
     })
     void ignoresBlocksWithoutHarvestYieldSupport(Material block, Material drop) {
         PaperCropHarvestListener listener = listener(2.0);
@@ -91,13 +93,100 @@ class PaperCropHarvestListenerTest {
         assertNull(resolvedPosition);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "COCOA, cocoa, COCOA_BEANS, 2, 2, 3, 2.0, 6",
+        "NETHER_WART, nether_wart, NETHER_WART, 3, 3, 5, 2.0, 10",
+        "SWEET_BERRY_BUSH, sweet_berry_bush, SWEET_BERRIES, 2, 3, 2, 2.0, 4",
+        "MELON, melon, MELON_SLICE, 0, 0, 4, 2.0, 8",
+        "PUMPKIN, pumpkin, PUMPKIN, 0, 0, 1, 0.0, 0"
+    })
+    void scalesCapturedProduceForNewHarvests(Material block, String rule, Material produce,
+        int age, int maxAge, int vanilla, double multiplier, int expected) {
+        PaperCropHarvestListener listener = listener(rule, multiplier);
+        BlockDropItemEvent event = eventFor(block, age, maxAge, List.of(
+            new FakeItemStack(produce, vanilla), new FakeItemStack(Material.STICK, 1)
+        ));
+        Item otherDrop = event.getItems().getLast();
+
+        listener.onBlockDrop(event);
+        listener.reportYieldDelta(event);
+
+        assertEquals(POSITION, resolvedPosition);
+        assertEquals(expected, event.getItems().stream().map(Item::getItemStack)
+            .filter(stack -> stack.getType() == produce).mapToInt(ItemStack::getAmount).sum());
+        assertSame(otherDrop, event.getItems().getLast());
+        assertEquals(1, notifier.notifications.size());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MELON, melon, MELON_SLICE, 9", "PUMPKIN, pumpkin, PUMPKIN, 1"})
+    void fruitDoesNotCreateExtraPlaceableBlocks(Material block, String rule, Material produce, int vanilla) {
+        PaperCropHarvestListener listener = listener(rule, 2.0);
+        BlockDropItemEvent event = eventFor(block, 0, 0, List.of(new FakeItemStack(produce, vanilla)));
+
+        listener.onBlockDrop(event);
+        listener.reportYieldDelta(event);
+
+        assertEquals(POSITION, resolvedPosition);
+        assertEquals(List.of(vanilla), droppedAmounts(event));
+        assertEquals(List.of(), notifier.notifications);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2, 2.0, 4", "3, 0.5, 1"})
+    void adjustsPickedBerriesFromBothHarvestableStages(int age, double multiplier, int expected) {
+        var listener = listener("sweet_berry_bush", multiplier);
+        ItemStack otherDrop = new FakeItemStack(Material.STICK, 1);
+        var event = berryHarvest(age, new FakeItemStack(Material.SWEET_BERRIES, 2), otherDrop);
+
+        listener.onPlayerHarvest(event);
+        listener.reportYieldDelta(event);
+
+        assertFalse(event.isCancelled());
+        assertEquals(POSITION, resolvedPosition);
+        assertEquals(expected, event.getItemsHarvested().getFirst().getAmount());
+        assertSame(otherDrop, event.getItemsHarvested().getLast());
+        assertEquals(1, notifier.notifications.size());
+    }
+
     @Test
-    void ignoresImmatureCrops() {
-        PaperCropHarvestListener listener = listener(2.0);
+    void splitsBonusBerriesIntoValidStacks() {
+        var listener = listener("sweet_berry_bush", 2.0);
+        var event = berryHarvest(3, new FakeItemStack(Material.SWEET_BERRIES, 40));
+
+        listener.onPlayerHarvest(event);
+
+        assertEquals(List.of(64, 16), event.getItemsHarvested().stream().map(ItemStack::getAmount).toList());
+    }
+
+    @Test
+    void ignoresCancelledBerryPicking() {
+        var listener = listener("sweet_berry_bush", 2.0);
+        ItemStack berries = new FakeItemStack(Material.SWEET_BERRIES, 2);
+        var event = berryHarvest(3, berries);
+        event.setCancelled(true);
+
+        listener.onPlayerHarvest(event);
+        listener.reportYieldDelta(event);
+
+        assertNull(resolvedPosition);
+        assertEquals(List.of(berries), event.getItemsHarvested());
+        assertEquals(2, berries.getAmount());
+        assertEquals(List.of(), notifier.notifications);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "WHEAT, wheat, WHEAT, 3, 7",
+        "COCOA, cocoa, COCOA_BEANS, 1, 2",
+        "NETHER_WART, nether_wart, NETHER_WART, 2, 3",
+        "SWEET_BERRY_BUSH, sweet_berry_bush, SWEET_BERRIES, 1, 3"
+    })
+    void ignoresImmatureCrops(Material block, String rule, Material produce, int age, int maxAge) {
+        PaperCropHarvestListener listener = listener(rule, 2.0);
         BlockDropItemEvent event = eventFor(
-            Material.WHEAT,
-            false,
-            List.of(new FakeItemStack(Material.WHEAT, 1))
+            block, age, maxAge, List.of(new FakeItemStack(produce, 1))
         );
 
         listener.onBlockDrop(event);
@@ -373,6 +462,13 @@ class PaperCropHarvestListenerTest {
         ));
     }
 
+    private PaperCropHarvestListener listener(String policyKey, double multiplier) {
+        return listener(biomeId -> new CropYieldPolicy(biomeId, Map.of(
+            CropKind.fromPolicyKey(policyKey).orElseThrow(),
+            new CropYieldCropRule(new CropYieldMultiplierRange(multiplier, multiplier), Map.of())
+        )));
+    }
+
     private PaperCropHarvestListener listener(CropYieldPolicyProvider policyProvider) {
         BiomeContext forestContext = new BiomeContext(
             FOREST,
@@ -406,6 +502,10 @@ class PaperCropHarvestListenerTest {
         boolean mature,
         List<ItemStack> drops
     ) {
+        return eventFor(material, mature ? 7 : 3, 7, drops);
+    }
+
+    private static BlockDropItemEvent eventFor(Material material, int age, int maxAge, List<ItemStack> drops) {
         World world = world();
         Player player = proxy(Player.class, Map.of());
         Block block = proxy(
@@ -418,10 +518,8 @@ class PaperCropHarvestListenerTest {
                 "getZ", POSITION.z()
             )
         );
-        BlockState harvestedState = proxy(
-            BlockState.class,
-            Map.of("getType", material, "getBlockData", ageable(mature))
-        );
+        BlockData data = maxAge == 0 ? proxy(BlockData.class, Map.of()) : ageable(age, maxAge);
+        BlockState harvestedState = proxy(BlockState.class, Map.of("getType", material, "getBlockData", data));
         Location location = new Location(world, POSITION.x(), POSITION.y(), POSITION.z());
         List<Item> capturedItems = new ArrayList<>();
         for (ItemStack drop : drops) {
@@ -430,12 +528,21 @@ class PaperCropHarvestListenerTest {
         return new BlockDropItemEvent(block, harvestedState, player, capturedItems);
     }
 
-    private static BlockData ageable(boolean mature) {
+    private static PlayerHarvestBlockEvent berryHarvest(int age, ItemStack... drops) {
+        Block bush = proxy(Block.class, Map.of(
+            "getType", Material.SWEET_BERRY_BUSH, "getBlockData", ageable(age, 3), "getWorld", world(),
+            "getX", POSITION.x(), "getY", POSITION.y(), "getZ", POSITION.z()
+        ));
+        return new PlayerHarvestBlockEvent(proxy(Player.class, Map.of()), bush, EquipmentSlot.HAND,
+            new ArrayList<>(List.of(drops)));
+    }
+
+    private static BlockData ageable(int age, int maximumAge) {
         return proxy(
             Ageable.class,
             Map.of(
-                "getAge", mature ? 7 : 3,
-                "getMaximumAge", 7
+                "getAge", age,
+                "getMaximumAge", maximumAge
             )
         );
     }

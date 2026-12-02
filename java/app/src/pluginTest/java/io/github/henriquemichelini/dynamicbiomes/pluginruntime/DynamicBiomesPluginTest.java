@@ -47,13 +47,16 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.weather.WeatherChangeEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
@@ -514,7 +517,9 @@ class DynamicBiomesPluginTest {
             block.setType(material);
             List<String> report = inspectionReport(inspector);
             assertTrue(report.contains(crop + " growth policy: supported"), report::toString);
-            assertTrue(report.contains(crop + " yield policy: unsupported"), report::toString);
+            String yieldStatus = material == Material.MELON_STEM || material == Material.PUMPKIN_STEM
+                ? "unsupported" : "supported";
+            assertTrue(report.contains(crop + " yield policy: " + yieldStatus), report::toString);
         });
 
         Path growth = plugin.getDataFolder().toPath().resolve("crop-growth.yml");
@@ -523,6 +528,51 @@ class DynamicBiomesPluginTest {
             server.executeConsole("db", "reload").getSender().nextMessage());
         block.setType(Material.COCOA);
         assertTrue(inspectionReport(inspector).contains("Effective cocoa chance to advance at least one stage: 0.0"));
+    }
+
+    @Test
+    void packagedHarvestUsesReloadedRulesForFruitBreaksAndBerryPicking() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        InspectWorld world = inspectWorld();
+        Block target = world.getBlockAt(0, 64, 2);
+        world.setBiome(0, 64, 2, Biome.PLAINS);
+        PlayerMock player = inspector(world, target);
+
+        for (var entry : Map.of(Material.MELON, "Melon", Material.PUMPKIN, "Pumpkin").entrySet()) {
+            target.setType(entry.getKey());
+            List<String> report = inspectionReport(player);
+            assertTrue(report.contains(entry.getValue() + " yield policy: supported"), report::toString);
+        }
+
+        Files.writeString(plugin.getDataFolder().toPath().resolve("crop-yields.yml"), """
+            crops:
+              melon: {multiplier: {min: 0.0, max: 0.0}}
+              pumpkin: {multiplier: {min: 0.0, max: 0.0}}
+              sweet_berry_bush: {multiplier: {min: 0.0, max: 0.0}}
+            """);
+        assertEquals("DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage());
+
+        for (var entry : Map.of(Material.MELON, Material.MELON_SLICE, Material.PUMPKIN, Material.PUMPKIN).entrySet()) {
+            target.setType(entry.getKey());
+            var source = new ItemStack(entry.getValue());
+            var drop = paperEventProxy(org.bukkit.entity.Item.class, Map.of("getItemStack", source));
+            var event = new BlockDropItemEvent(target, target.getState(), player, new ArrayList<>(List.of(drop)));
+            server.getPluginManager().callEvent(event);
+            assertTrue(event.getItems().isEmpty(), () -> "Kept produce for " + entry.getKey());
+        }
+
+        Ageable berryAge = paperEventProxy(Ageable.class, Map.of("getAge", 2, "getMaximumAge", 3));
+        Block berryBush = paperEventProxy(Block.class, Map.of("getType", Material.SWEET_BERRY_BUSH,
+            "getWorld", world, "getX", 0, "getY", 64, "getZ", 2, "getBlockData", berryAge));
+        var berries = new ItemStack(Material.SWEET_BERRIES, 2);
+        var otherDrop = new ItemStack(Material.STICK);
+        var picked = new PlayerHarvestBlockEvent(player, berryBush, EquipmentSlot.HAND,
+            new ArrayList<>(List.of(berries, otherDrop)));
+        server.getPluginManager().callEvent(picked);
+        assertFalse(picked.isCancelled());
+        assertEquals(List.of(otherDrop), picked.getItemsHarvested());
     }
 
     private List<String> inspectionReport(PlayerMock inspector) {

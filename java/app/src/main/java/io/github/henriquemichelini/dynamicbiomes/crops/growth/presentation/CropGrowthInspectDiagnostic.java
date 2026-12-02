@@ -29,7 +29,6 @@ import lombok.NonNull;
 import net.kyori.adventure.text.Component;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.block.data.Ageable;
 import org.bukkit.command.CommandSender;
 
 public final class CropGrowthInspectDiagnostic {
@@ -48,8 +47,7 @@ public final class CropGrowthInspectDiagnostic {
 
     public Optional<Component> hudSummary(Block targetBlock) {
         return reportFor(targetBlock).map(report -> {
-            boolean mature = targetBlock.getBlockData() instanceof Ageable age
-                && age.getAge() == age.getMaximumAge();
+            boolean mature = PaperCropMaterialMapper.isReadyForHarvest(report.crop(), targetBlock.getBlockData());
             String status = mature
                 ? "Ready · " + report.conditions().flatMap(Conditions::harvest)
                     .map(CropGrowthInspectDiagnostic::yieldSummary).orElse("Vanilla yield")

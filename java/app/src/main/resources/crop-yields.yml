@@ -2,6 +2,7 @@
 # Seasonal factors are positive, with 1.0 for an omitted season.
 # A biome override replaces the entire crop rule. Other crops use their global rules.
 # A crop with no applicable rule uses vanilla yield.
+# Melon slices are limited to nine per fruit. Pumpkin yield cannot exceed the captured count.
 crops:
   wheat:
     multiplier:
@@ -39,6 +40,51 @@ crops:
       minecraft:summer: 0.99
       minecraft:autumn: 1.02
       minecraft:winter: 0.98
+  cocoa:
+    multiplier:
+      min: 1.00
+      max: 1.15
+    seasonal-factors:
+      minecraft:spring: 1.00
+      minecraft:summer: 1.02
+      minecraft:autumn: 1.00
+      minecraft:winter: 0.98
+  sweet_berry_bush:
+    multiplier:
+      min: 0.99
+      max: 1.15
+    seasonal-factors:
+      minecraft:spring: 1.01
+      minecraft:summer: 1.02
+      minecraft:autumn: 1.00
+      minecraft:winter: 0.98
+  nether_wart:
+    multiplier:
+      min: 1.00
+      max: 1.00
+    seasonal-factors:
+      minecraft:spring: 1.00
+      minecraft:summer: 1.00
+      minecraft:autumn: 1.00
+      minecraft:winter: 1.00
+  melon:
+    multiplier:
+      min: 0.99
+      max: 1.15
+    seasonal-factors:
+      minecraft:spring: 1.00
+      minecraft:summer: 1.02
+      minecraft:autumn: 1.00
+      minecraft:winter: 0.99
+  pumpkin:
+    multiplier:
+      min: 1.00
+      max: 1.14
+    seasonal-factors:
+      minecraft:spring: 1.00
+      minecraft:summer: 1.01
+      minecraft:autumn: 1.01
+      minecraft:winter: 0.99
 
 # Uncomment this example to customize wheat in forest.
 # biomes:

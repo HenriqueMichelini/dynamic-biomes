@@ -72,7 +72,11 @@ class YamlCropGrowthPolicyProviderTest {
         );
 
         for (CropKind crop : CropKind.values()) {
-            assertEquals(1.00, provider.policyFor(FOREST, crop).configuredChance().value(), crop.policyKey());
+            if (crop == CropKind.MELON || crop == CropKind.PUMPKIN) {
+                assertThrows(UnsupportedCropGrowthPolicyException.class, () -> provider.policyFor(FOREST, crop));
+            } else {
+                assertEquals(1.00, provider.policyFor(FOREST, crop).configuredChance().value(), crop.policyKey());
+            }
         }
     }
 
@@ -172,6 +176,8 @@ class YamlCropGrowthPolicyProviderTest {
         "{crops: {}, extra: {}}",
         "{crops: []}",
         "{crops: {cactus: {growth-chance: 0.5}}}",
+        "{crops: {melon: {growth-chance: 0.5}}}",
+        "{crops: {pumpkin: {growth-chance: 0.5}}}",
         "{crops: {wheat: {growth-chance: 0.5, growth-chance: 0.7}}}",
         "{crops: {wheat: {growth-chance: '0.5'}}}",
         "{crops: {wheat: {growth-chance: 0.5, seasonal-factors: null}}}"

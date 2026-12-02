@@ -8,6 +8,7 @@ import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthP
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthSeasonalFactor;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.UnsupportedCropGrowthPolicyException;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
+import io.github.henriquemichelini.dynamicbiomes.crops.identity.infrastructure.PaperCropMaterialMapper;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import java.io.IOException;
 import java.io.Reader;
@@ -114,11 +115,11 @@ public final class YamlCropGrowthPolicyProvider
         Map<CropKind, CropGrowthPolicy> policies = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : crops.entrySet()) {
             String cropKey = requiredKey(entry.getKey(), policyPath + " crop key");
-            CropKind cropKind = CropKind.fromPolicyKey(cropKey).orElseThrow(() ->
-                new IllegalArgumentException(
+            CropKind cropKind = CropKind.fromPolicyKey(cropKey)
+                .filter(PaperCropMaterialMapper::supportsGrowth)
+                .orElseThrow(() -> new IllegalArgumentException(
                     "Unsupported crop growth policy key in " + policyPath + ": " + cropKey
-                )
-            );
+                ));
             String cropPath = policyPath + "." + cropKey;
             Map<?, ?> cropPolicy = requiredMapValue(entry.getValue(), cropPath);
             rejectUnknownKeys(cropPolicy, Set.of(GROWTH_CHANCE_KEY, SEASONAL_FACTORS_KEY), cropPath);
