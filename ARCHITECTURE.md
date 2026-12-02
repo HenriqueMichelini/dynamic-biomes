@@ -819,10 +819,13 @@ code points so it can read snapshots larger than the YAML library's default.
 
 Drop eligibility uses one set lookup. Ore placement and pistons moving ore
 reserve write capacity at `HIGHEST` or cancel if capacity is exhausted.
-`MONITOR` releases the slot for a cancelled event and applies the changes for
-an accepted event. Unchanged membership produces no write. Pistons read all
-source markers first, then enqueue the net movement as one change. SQLite
-applies removals before additions in the same transaction.
+Each reservation owns one slot and rejects repeated completion before planning
+or changing the live index. At `MONITOR`, accepted events plan against the
+current live membership so changes from nested events are included.
+Cancellation, unchanged membership, and a planning failure each release the
+slot without enqueuing a write. Pistons read all source markers first, then
+enqueue the net movement as one change. SQLite applies removals before additions
+in the same transaction.
 
 `PaperOreRemovalListener` defers tracked player breaks so their origins remain
 available through the captured drop event. On the next server tick, the shared

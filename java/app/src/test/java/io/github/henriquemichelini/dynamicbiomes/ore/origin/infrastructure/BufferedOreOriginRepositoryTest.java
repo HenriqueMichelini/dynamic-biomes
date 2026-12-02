@@ -2,9 +2,12 @@ package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository.Write;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.nio.file.Path;
@@ -24,6 +27,63 @@ class BufferedOreOriginRepositoryTest {
     Path directory;
 
     private final WorldReference world = new WorldReference(UUID.randomUUID());
+
+    @Test
+    void duplicateCompletionCannotUseAnotherEventsSlotOrChangeTheLiveIndex() {
+        var repository = new BufferedOreOriginRepository(
+            directory.resolve("ore-origins.sqlite"), directory.resolve("ore-origins.yml"), ONE_SLOT
+        );
+        var tracking = new OreOriginTrackingService(repository);
+        var first = new BlockPosition(world, 1, 64, 0);
+        var second = new BlockPosition(world, 2, 64, 0);
+
+        try {
+            var cancelled = tracking.reservePlayerPlacement(first).orElseThrow();
+            cancelled.finish(false);
+            var pending = tracking.reservePlayerPlacement(second).orElseThrow();
+
+            assertThrows(IllegalStateException.class, () -> cancelled.finish(true));
+            assertThrows(IllegalStateException.class, () -> cancelled.finish(false));
+            assertTrue(tracking.isEligibleForBiomeMultiplier(first));
+            assertTrue(tracking.reservePlayerPlacement(first).isEmpty());
+            pending.finish(true);
+            assertFalse(tracking.isEligibleForBiomeMultiplier(second));
+        } finally {
+            repository.stop();
+        }
+    }
+
+    @Test
+    void failedPlanningAndEmptyWritesEachReleaseOneSlot() {
+        var repository = new BufferedOreOriginRepository(
+            directory.resolve("ore-origins.sqlite"), directory.resolve("ore-origins.yml"), ONE_SLOT
+        );
+
+        try {
+            var failed = repository.reserveWrite().orElseThrow();
+            var failure = new IllegalArgumentException("Could not plan origin change");
+            assertSame(failure, assertThrows(IllegalArgumentException.class, () -> failed.finish(() -> {
+                throw failure;
+            })));
+
+            var empty = repository.reserveWrite().orElseThrow();
+            assertThrows(IllegalStateException.class, failed::cancel);
+            assertTrue(repository.reserveWrite().isEmpty());
+            empty.finish(() -> Write.NONE);
+
+            var next = repository.reserveWrite().orElseThrow();
+            assertThrows(IllegalStateException.class, () -> empty.finish(() -> {
+                throw new AssertionError("A completed reservation must not plan again");
+            }));
+            assertTrue(repository.reserveWrite().isEmpty());
+            next.cancel();
+            assertEquals(0, repository.diagnostics().pendingChanges());
+            assertEquals(0, repository.diagnostics().trackedOrigins());
+            assertEquals(0, repository.diagnostics().writeAttempts());
+        } finally {
+            repository.stop();
+        }
+    }
 
     @Test
     void retriesTheFailedHeadBeforeDeferredCleanupAndReplacement() throws Exception {
@@ -110,7 +170,10 @@ class BufferedOreOriginRepositoryTest {
             tracking.reservePlayerPlacement(replacement).orElseThrow().finish(true);
             await(() -> repository.diagnostics().pendingChanges() == 0);
             var reservation = tracking.reserveMovements(Map.of(original, replacement)).orElseThrow();
+            assertTrue(tracking.reservePlayerPlacement(replacement).isEmpty());
+            assertTrue(tracking.reserveMovements(Map.of(replacement, original)).isEmpty());
             tracking.clearTrackedOrigins(Set.of(replacement));
+            assertTrue(tracking.isEligibleForBiomeMultiplier(replacement));
             assertEquals(1, repository.diagnostics().deferredRemovals());
             reservation.finish(true);
         } finally {

@@ -2,6 +2,7 @@ package io.github.henriquemichelini.dynamicbiomes.ore.origin.application;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository.Write;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import java.util.ArrayList;
@@ -40,30 +41,27 @@ public final class OreOriginTrackingService {
 
     public Optional<PendingChange> reservePlayerPlacement(BlockPosition position) {
         return reserve(() -> repository.isPlayerPlaced(position)
-            ? Changes.NONE
-            : new Changes(Set.of(), List.of(new OreOrigin(position, OreOriginType.PLAYER_PLACED))));
+            ? Write.NONE
+            : new Write(Set.of(), List.of(new OreOrigin(position, OreOriginType.PLAYER_PLACED))));
     }
 
     public Optional<PendingChange> reserveMovements(Map<BlockPosition, BlockPosition> movements) {
-        if (movements.isEmpty()) return Optional.of(PendingChange.NONE);
         Map<BlockPosition, BlockPosition> snapshot = Map.copyOf(movements);
         return reserve(() -> planMovements(snapshot));
     }
 
-    private Optional<PendingChange> reserve(Supplier<Changes> plan) {
+    private Optional<PendingChange> reserve(Supplier<Write> plan) {
         // A nested server event can change membership before this event reaches MONITOR.
-        if (!repository.reserveWrite()) return Optional.empty();
-        return Optional.of(accepted -> {
+        return repository.reserveWrite().map(reservation -> accepted -> {
             if (accepted) {
-                Changes changes = plan.get();
-                repository.finishReservedWrite(changes.removals(), changes.additions());
+                reservation.finish(plan);
             } else {
-                repository.cancelReservedWrite();
+                reservation.cancel();
             }
         });
     }
 
-    private Changes planMovements(Map<BlockPosition, BlockPosition> movements) {
+    private Write planMovements(Map<BlockPosition, BlockPosition> movements) {
         Set<BlockPosition> affectedPositions = new HashSet<>(movements.keySet());
         affectedPositions.addAll(movements.values());
 
@@ -80,17 +78,11 @@ public final class OreOriginTrackingService {
             if (previous != null) removals.add(position);
             if (next != null) additions.add(next);
         }
-        return new Changes(removals, additions);
+        return new Write(removals, additions);
     }
 
     @FunctionalInterface
     public interface PendingChange {
-        PendingChange NONE = accepted -> {};
-
         void finish(boolean accepted);
-    }
-
-    private record Changes(Set<BlockPosition> removals, List<OreOrigin> additions) {
-        private static final Changes NONE = new Changes(Set.of(), List.of());
     }
 }

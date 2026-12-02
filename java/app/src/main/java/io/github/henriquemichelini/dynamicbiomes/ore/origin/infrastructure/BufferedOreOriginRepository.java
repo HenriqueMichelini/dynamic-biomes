@@ -43,24 +43,15 @@ public final class BufferedOreOriginRepository implements OreOriginRepository {
     }
 
     @Override
-    public boolean reserveWrite() {
-        return writer.reserve();
+    public Optional<WriteReservation> reserveWrite() {
+        return writer.reserve(this::applyToIndex);
     }
 
-    @Override
-    public void finishReservedWrite(Collection<BlockPosition> removedPositions, Collection<OreOrigin> savedOrigins) {
-        writer.finishReservation(closed ? OreOriginChange.NONE : applyToIndex(removedPositions, savedOrigins));
-    }
-
-    @Override
-    public void cancelReservedWrite() {
-        writer.finishReservation(OreOriginChange.NONE);
-    }
-
-    private OreOriginChange applyToIndex(Collection<BlockPosition> removedPositions, Collection<OreOrigin> savedOrigins) {
-        Set<BlockPosition> removals = removeFromIndex(removedPositions);
+    private OreOriginChange applyToIndex(Write write) {
+        if (closed) return OreOriginChange.NONE;
+        Set<BlockPosition> removals = removeFromIndex(write.removals());
         Set<BlockPosition> additions = new HashSet<>();
-        for (OreOrigin origin : savedOrigins) {
+        for (OreOrigin origin : write.additions()) {
             if (origin.type() == OreOriginType.PLAYER_PLACED && playerPlaced.add(origin.position())) {
                 if (!removals.remove(origin.position())) additions.add(origin.position());
             }

@@ -2,6 +2,8 @@ package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginChange;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginPersistenceException;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository.Write;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository.WriteReservation;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -14,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 final class OreOriginWriter {
     private final OreOriginWriterSettings settings;
@@ -44,13 +47,20 @@ final class OreOriginWriter {
         }
     }
 
-    synchronized boolean reserve() {
-        if (stopping || full()) return false;
+    synchronized Optional<WriteReservation> reserve(Function<Write, OreOriginChange> applyToIndex) {
+        if (stopping || full()) return Optional.empty();
         reserved++;
-        return true;
+        return Optional.of(new WriteReservation(write -> {
+            OreOriginChange change = OreOriginChange.NONE;
+            try {
+                if (!write.isEmpty()) change = applyToIndex.apply(write);
+            } finally {
+                finishReservation(change);
+            }
+        }));
     }
 
-    synchronized void finishReservation(OreOriginChange change) {
+    private synchronized void finishReservation(OreOriginChange change) {
         reserved--;
         if (!change.isEmpty()) {
             if (deferredRemovals.isEmpty()) {

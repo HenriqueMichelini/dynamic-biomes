@@ -219,11 +219,15 @@ class PaperOreRemovalListenerTest {
 
         @Override
         public void clearTrackedOrigins(Collection<BlockPosition> positions) {
-            finishReservedWrite(positions, List.of());
+            applyChange(positions, List.of());
         }
 
         @Override
-        public void finishReservedWrite(Collection<BlockPosition> removals, Collection<OreOrigin> additions) {
+        public Optional<WriteReservation> reserveWrite() {
+            return Optional.of(new WriteReservation(write -> applyChange(write.removals(), write.additions())));
+        }
+
+        private void applyChange(Collection<BlockPosition> removals, Collection<OreOrigin> additions) {
             if (removals.isEmpty() && additions.isEmpty()) return;
             changes++;
             if (!removals.isEmpty()) removalBatches.add(List.copyOf(removals));

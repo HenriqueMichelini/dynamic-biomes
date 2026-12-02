@@ -426,12 +426,11 @@ class PaperOreBreakListenerTest {
         }
 
         @Override
-        public void finishReservedWrite(
-            Collection<BlockPosition> removedPositions,
-            Collection<OreOrigin> savedOrigins
-        ) {
-            removedPositions.forEach(this::removeByPosition);
-            savedOrigins.forEach(this::save);
+        public Optional<WriteReservation> reserveWrite() {
+            return Optional.of(new WriteReservation(write -> {
+                write.removals().forEach(this::removeByPosition);
+                write.additions().forEach(this::save);
+            }));
         }
     }
 

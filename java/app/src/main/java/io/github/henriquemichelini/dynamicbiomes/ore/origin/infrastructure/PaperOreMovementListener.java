@@ -62,6 +62,7 @@ public final class PaperOreMovementListener implements Listener {
             ));
         }
 
+        if (movements.isEmpty()) return;
         originTracking.reserveMovements(movements).ifPresentOrElse(
             change -> pending.put(event, change), () -> event.setCancelled(true)
         );

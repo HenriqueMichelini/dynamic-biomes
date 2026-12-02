@@ -262,11 +262,6 @@ class PaperOreMovementListenerTest {
         private final Map<BlockPosition, OreOrigin> origins = new HashMap<>();
         private boolean failWrites;
 
-        @Override
-        public boolean reserveWrite() {
-            return !failWrites;
-        }
-
         private void save(OreOrigin origin) {
             origins.put(origin.position(), origin);
         }
@@ -286,12 +281,12 @@ class PaperOreMovementListenerTest {
         }
 
         @Override
-        public void finishReservedWrite(
-            Collection<BlockPosition> removedPositions,
-            Collection<OreOrigin> savedOrigins
-        ) {
-            removedPositions.forEach(this::removeByPosition);
-            savedOrigins.forEach(this::save);
+        public Optional<WriteReservation> reserveWrite() {
+            if (failWrites) return Optional.empty();
+            return Optional.of(new WriteReservation(write -> {
+                write.removals().forEach(this::removeByPosition);
+                write.additions().forEach(this::save);
+            }));
         }
     }
 }

@@ -135,11 +135,8 @@ class OreInspectionServiceTest {
         }
 
         @Override
-        public void finishReservedWrite(
-            Collection<BlockPosition> removedPositions,
-            Collection<OreOrigin> savedOrigins
-        ) {
-            throw new AssertionError("Inspection must not change origins");
+        public Optional<WriteReservation> reserveWrite() {
+            throw new AssertionError("Inspection must not reserve writes");
         }
     }
 }
