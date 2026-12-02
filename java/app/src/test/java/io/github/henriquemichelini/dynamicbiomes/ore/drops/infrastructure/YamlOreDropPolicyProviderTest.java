@@ -43,7 +43,7 @@ class YamlOreDropPolicyProviderTest {
     void bundledPoliciesCoverTheMinecraft1214OverworldBiomes()
         throws IOException, URISyntaxException {
         Path policyPath = bundledResourcePath("ore-drops.yml");
-        OreDropPolicyProvider policies = new YamlOreDropPolicyProvider(policyPath).load();
+        OreDropPolicyProvider policies = new YamlOreDropPolicyProvider(policyPath);
         Yaml yaml = new Yaml();
         Map<?, ?> oreRoot = yaml.load(Files.readString(policyPath));
         assertEquals(Set.of("defaults", "biomes"), oreRoot.keySet());
@@ -125,7 +125,7 @@ class YamlOreDropPolicyProviderTest {
     })
     void bundledRangesProduceTheirExpectedQuantityPerVanillaItem(String biome, String ore, double expected)
         throws URISyntaxException {
-        var policies = new YamlOreDropPolicyProvider(bundledResourcePath("ore-drops.yml")).load();
+        var policies = new YamlOreDropPolicyProvider(bundledResourcePath("ore-drops.yml"));
         var range = policies.policyFor(new BiomeId("minecraft:" + biome))
             .multiplierRangeFor(new OreKind("minecraft:" + ore));
 
@@ -161,8 +161,9 @@ class YamlOreDropPolicyProviderTest {
             """);
         Set<BiomeId> configuredBiomes = new HashSet<>();
         Set<SeasonId> configuredSeasons = new HashSet<>();
-        OreDropPolicyProvider provider = new YamlOreDropPolicyProvider(policyFile)
-            .load(configuredBiomes::add, configuredSeasons::add);
+        OreDropPolicyProvider provider = new YamlOreDropPolicyProvider(
+            policyFile, configuredBiomes::add, configuredSeasons::add
+        );
         var desert = new BiomeId("minecraft:desert");
         var plains = new BiomeId("minecraft:plains");
         var inherited = new OreDropMultiplierRange(0.8, 1.0);
@@ -190,7 +191,7 @@ class YamlOreDropPolicyProviderTest {
                 min: 1.0
                 max: 1.0
             biomes: {}
-            """)).load();
+            """));
 
         assertThrows(UnsupportedOreDropConfigurationException.class, () -> provider.policyFor(FOREST));
     }
@@ -205,7 +206,7 @@ class YamlOreDropPolicyProviderTest {
                     multiplier:
                       min: 1.1
                       max: 1.2
-            """)).load();
+            """));
 
         assertEquals(new OreDropMultiplierRange(1.1, 1.2), provider.policyFor(FOREST).multiplierRangeFor(IRON_ORE));
         assertThrows(UnsupportedOreDropConfigurationException.class,
@@ -228,8 +229,8 @@ class YamlOreDropPolicyProviderTest {
         "biomes: {}\ndefaults: {multiplier: {min: 1, min: 2, max: 2}}"
     })
     void rejectsInvalidCanonicalLayouts(String yaml) throws IOException {
-        var provider = new YamlOreDropPolicyProvider(writePolicy(yaml));
-        assertThrows(IllegalArgumentException.class, provider::load);
+        Path policyFile = writePolicy(yaml);
+        assertThrows(IllegalArgumentException.class, () -> new YamlOreDropPolicyProvider(policyFile));
     }
 
     @ParameterizedTest
@@ -242,13 +243,13 @@ class YamlOreDropPolicyProviderTest {
         "seasonal-factors: {}, seasonal-adjustments: {}"
     })
     void rejectsInvalidCanonicalSeasonalFactors(String seasonalFields) throws IOException {
-        var provider = new YamlOreDropPolicyProvider(writePolicy("""
+        Path policyFile = writePolicy("""
             biomes:
               minecraft:forest:
                 ores:
                   minecraft:iron_ore: {multiplier: {min: 1, max: 1}, %s}
-            """.formatted(seasonalFields)));
-        assertThrows(IllegalArgumentException.class, provider::load);
+            """.formatted(seasonalFields));
+        assertThrows(IllegalArgumentException.class, () -> new YamlOreDropPolicyProvider(policyFile));
     }
 
     private static Path bundledResourcePath(String name) throws URISyntaxException {
@@ -280,9 +281,8 @@ class YamlOreDropPolicyProviderTest {
     }
 
     @Test
-    void loadsAnIndependentSnapshotOfAllPolicies() throws IOException {
-        Path policyFile = writePolicy(
-            """
+    void keepsTheLoadedPoliciesWhileAFreshProviderSeesEdits() throws IOException {
+        String yaml = """
             minecraft:forest:
               ores:
                 minecraft:iron_ore:
@@ -293,30 +293,32 @@ class YamlOreDropPolicyProviderTest {
                 minecraft:iron_ore:
                   min: 0.8
                   max: 1.0
-            """
-        );
+            """;
+        Path policyFile = writePolicy(yaml);
         YamlOreDropPolicyProvider provider = new YamlOreDropPolicyProvider(policyFile);
-        OreDropPolicyProvider snapshot = provider.load();
 
-        Files.delete(policyFile);
+        Files.writeString(policyFile, yaml.replace("max: 1.2", "max: 1.5"));
 
         assertEquals(
             new OreDropMultiplierRange(1.0, 1.2),
-            snapshot.policyFor(FOREST).multiplierRangeFor(IRON_ORE)
+            provider.policyFor(FOREST).multiplierRangeFor(IRON_ORE)
         );
         assertEquals(
             new OreDropMultiplierRange(0.8, 1.0),
-            snapshot.policyFor(new BiomeId("minecraft:desert")).multiplierRangeFor(IRON_ORE)
+            provider.policyFor(new BiomeId("minecraft:desert")).multiplierRangeFor(IRON_ORE)
         );
         assertThrows(
             UnsupportedOreDropConfigurationException.class,
-            () -> snapshot.policyFor(new BiomeId("minecraft:ocean"))
+            () -> provider.policyFor(new BiomeId("minecraft:ocean"))
         );
-        assertThrows(IllegalArgumentException.class, () -> provider.policyFor(FOREST));
+        assertEquals(
+            new OreDropMultiplierRange(1.0, 1.5),
+            new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST).multiplierRangeFor(IRON_ORE)
+        );
     }
 
     @Test
-    void eagerLoadValidatesEveryBiomePolicy() throws IOException {
+    void constructionValidatesEveryBiomePolicy() throws IOException {
         Path policyFile = writePolicy(
             """
             minecraft:forest:
@@ -334,7 +336,7 @@ class YamlOreDropPolicyProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).load()
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
     }
 
@@ -352,7 +354,7 @@ class YamlOreDropPolicyProviderTest {
         Path policyFile = writePolicy("minecraft:forest: {" + policy + "}\n");
 
         IllegalArgumentException failure = assertThrows(
-            IllegalArgumentException.class, () -> new YamlOreDropPolicyProvider(policyFile).load()
+            IllegalArgumentException.class, () -> new YamlOreDropPolicyProvider(policyFile)
         );
 
         assertTrue(failure.getMessage().contains("minecraft:forest"), failure.getMessage());
@@ -439,7 +441,7 @@ class YamlOreDropPolicyProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
     }
 
@@ -460,7 +462,7 @@ class YamlOreDropPolicyProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
 
         assertTrue(exception.getMessage().contains("finite positive"));
@@ -483,7 +485,7 @@ class YamlOreDropPolicyProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
 
         assertTrue(exception.getMessage().contains("multiplier-factor"));
@@ -502,7 +504,7 @@ class YamlOreDropPolicyProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
 
         assertTrue(exception.getMessage().contains("max"));
@@ -543,7 +545,7 @@ class YamlOreDropPolicyProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
     }
 
@@ -561,7 +563,7 @@ class YamlOreDropPolicyProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
     }
 
@@ -582,7 +584,7 @@ class YamlOreDropPolicyProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
     }
 
@@ -605,7 +607,7 @@ class YamlOreDropPolicyProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
     }
 
@@ -626,7 +628,7 @@ class YamlOreDropPolicyProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
     }
 
@@ -649,7 +651,7 @@ class YamlOreDropPolicyProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlOreDropPolicyProvider(policyFile).policyFor(FOREST)
+            () -> new YamlOreDropPolicyProvider(policyFile)
         );
     }
 

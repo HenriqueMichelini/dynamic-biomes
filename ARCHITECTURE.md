@@ -804,6 +804,9 @@ The loader accepts the legacy root-level biome map, flat bounds, and
 `seasonal-adjustments` with `multiplier-factor` entries. Mixed root layouts,
 mixed bounds or season formats in a rule, unknown fields, and unsupported
 ore materials fail configuration validation.
+`YamlOreDropPolicyProvider` reads and validates the entire file when constructed
+and reports configured biome and season IDs for cross-file checks. Lookups
+use the resulting immutable policies. A new provider reads edits during reload.
 
 Ore modification uses configured biome and ore rules and optional seasonal
 factors. The listener adjusts the matching ore product in Paper's captured

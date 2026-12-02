@@ -35,23 +35,18 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
     private static final String SEASONAL_ADJUSTMENTS_KEY = "seasonal-adjustments";
     private static final String MULTIPLIER_FACTOR_KEY = "multiplier-factor";
 
-    private final Path policyFile;
+    private final Map<BiomeId, OreDropPolicy> policies;
 
     public YamlOreDropPolicyProvider(Path policyFile) {
-        this.policyFile = policyFile;
+        this(policyFile, biomeId -> {}, seasonId -> {});
     }
 
-    @Override
-    public OreDropPolicy policyFor(BiomeId biomeId) {
-        return load().policyFor(biomeId);
-    }
-
-    public OreDropPolicyProvider load() {
-        return load(biomeId -> {}, seasonId -> {});
-    }
-
-    public OreDropPolicyProvider load(Consumer<BiomeId> configuredBiome, Consumer<SeasonId> configuredSeason) {
-        Map<?, ?> root = loadRoot();
+    public YamlOreDropPolicyProvider(
+        Path policyFile,
+        Consumer<BiomeId> configuredBiome,
+        Consumer<SeasonId> configuredSeason
+    ) {
+        Map<?, ?> root = loadRoot(policyFile);
         Map<?, ?> biomes = root;
         Map<OreKind, OreDropOreRule> defaultRules = Map.of();
         if (root.containsKey(BIOMES_KEY) || root.containsKey(DEFAULTS_KEY)) {
@@ -78,14 +73,11 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
             }
         }
 
-        Map<BiomeId, OreDropPolicy> snapshot = Map.copyOf(policies);
-        return biomeId -> policyFrom(snapshot, biomeId);
+        this.policies = Map.copyOf(policies);
     }
 
-    private static OreDropPolicy policyFrom(
-        Map<BiomeId, OreDropPolicy> policies,
-        BiomeId biomeId
-    ) {
+    @Override
+    public OreDropPolicy policyFor(BiomeId biomeId) {
         OreDropPolicy policy = policies.get(biomeId);
         if (policy == null) {
             throw new UnsupportedOreDropConfigurationException(
@@ -218,7 +210,7 @@ public final class YamlOreDropPolicyProvider implements OreDropPolicyProvider {
         return result;
     }
 
-    private Map<?, ?> loadRoot() {
+    private static Map<?, ?> loadRoot(Path policyFile) {
         LoaderOptions loaderOptions = new LoaderOptions();
         loaderOptions.setAllowDuplicateKeys(false);
         Yaml yaml = new Yaml(new SafeConstructor(loaderOptions));

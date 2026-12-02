@@ -202,8 +202,10 @@ public final class DynamicBiomes extends JavaPlugin {
         );
 
         OreDropPolicyProvider oreDropPolicyProvider = new YamlOreDropPolicyProvider(
-            dataPath.resolve("ore-drops.yml")
-        ).load(references.biomesIn("ore-drops.yml"), references.seasonsIn("ore-drops.yml"));
+            dataPath.resolve("ore-drops.yml"),
+            references.biomesIn("ore-drops.yml"),
+            references.seasonsIn("ore-drops.yml")
+        );
 
         CropGrowthPolicyProvider cropGrowthPolicyProvider =
             new YamlCropGrowthPolicyProvider(

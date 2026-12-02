@@ -100,6 +100,8 @@ Additional runtime rules:
 - `ore/drops` may consume origin eligibility but must not own origin tracking.
 - `PaperOrePlaceListener` belongs in `ore/origin/infrastructure`.
 - `PaperOreBreakListener` belongs in `ore/drops/infrastructure`.
+- Construct `YamlOreDropPolicyProvider` to validate and snapshot `ore-drops.yml`.
+  Construct a fresh provider during reload to read edits.
 
 ## Configuration and Persistence Rules
 
