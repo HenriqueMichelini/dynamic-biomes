@@ -20,7 +20,7 @@ public final class CachedCurrentSeasonQuery implements CurrentSeasonQuery {
         return currentSeason;
     }
 
-    public void updateCurrentSeason(SeasonId seasonId) {
+    void updateCurrentSeason(SeasonId seasonId) {
         if (seasonId == null) {
             throw new IllegalArgumentException(
                 "Updated current season must not be null"

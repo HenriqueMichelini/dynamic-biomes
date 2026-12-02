@@ -797,8 +797,10 @@ Startup restores the persisted season or initializes the first calendar entry.
 A reload that excludes the current season is rejected. Administrators with
 `dynamicbiomes.admin.season` can use `/db season set <namespaced-id>` to select a
 calendar entry. Manual and scheduled transitions atomically persist the new
-season before updating the cached query. Scheduled advancement skips the write
-when the calendar contains only the current season.
+season before `SeasonAdvancementService` updates the cached query. The cache
+update method is package-private to `seasons/cycle/application`. Consumers read
+the current season through `CurrentSeasonQuery`. Scheduled advancement skips
+the write when the calendar contains only the current season.
 
 ### 18.3 Ores
 
