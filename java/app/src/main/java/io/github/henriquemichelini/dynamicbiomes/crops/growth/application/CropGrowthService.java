@@ -49,14 +49,14 @@ public final class CropGrowthService {
         int remainingStages
     ) {
         try {
-            BiomeContext biomeContext = biomeResolver.resolve(position);
+            BiomeContext biomeContext = biomeResolver.resolveClimate(position);
             CropGrowthPolicy policy = policyProvider.policyFor(
                 biomeContext.biomeId(),
                 cropKind
             );
             SeasonId currentSeason = currentSeasonQuery.currentSeason();
             CropPerformanceResult cropPerformance = cropPerformanceQuery.performanceFor(
-                biomeContext.profile(), currentSeason, cropKind
+                biomeContext, currentSeason, cropKind
             );
             CropGrowthChance performanceAdjustedChance =
                 policy.performanceAdjustedChanceFor(currentSeason, cropPerformance.growthChanceFactor());

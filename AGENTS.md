@@ -77,6 +77,7 @@ Operational reminders not restated in `ARCHITECTURE.md`:
 - `pluginruntime` may import contexts only for startup/composition.
 - No package outside `pluginruntime` may import `pluginruntime`.
 - The inspect command and HUD share targeting in `pluginruntime`. Capability-owned inspection services calculate the reports used by both displays.
+- Crops, animals, and `/db biome` resolve effective climate through `BiomeResolver.resolveClimate`. Use `resolve` for biome-only consumers.
 - Do not add `ModuleComposer` or runtime wiring unless the task explicitly requires it.
 - Listener registration is not added unless the task explicitly requires runtime wiring.
 - Runtime ore drop modification must not be shipped unless anti-exploit origin tracking is present in the runtime path.
@@ -143,6 +144,11 @@ See the runtime configuration rules in `ARCHITECTURE.md` for supported forms.
 `ore/origin` owns runtime state in `ore-origins.sqlite`. The legacy
 `ore-origins.yml` is a one-time migration source retained for recovery. See
 `ARCHITECTURE.md` Section 18.3 for event admission, cleanup, and shutdown.
+
+`biome/dynamics` owns the active storm seed in Paper's world persistent
+data. Read it and check local exposure on the Paper thread. Keep the storm
+listener for the plugin lifecycle so a configuration reload preserves the
+current episode. See `ARCHITECTURE.md` Section 18.2.
 
 Additional rules:
 

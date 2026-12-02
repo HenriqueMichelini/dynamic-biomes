@@ -14,6 +14,10 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperatur
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
+import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.lang.reflect.Proxy;
@@ -41,7 +45,7 @@ class BiomeCommandExecutorTest {
                 profileFor(new BiomeId("minecraft:forest"))
             )
         );
-        BiomeCommandExecutor command = new BiomeCommandExecutor(resolver);
+        BiomeCommandExecutor command = commandWith(resolver);
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -57,7 +61,9 @@ class BiomeCommandExecutorTest {
                 "DynamicBiomes profile: supported",
                 "Biome temperature: 0.6",
                 "Biome humidity: 0.4",
-                "Biome soil fertility: 0.8"
+                "Biome soil fertility: 0.8",
+                "Effective temperature: 0.6",
+                "Effective humidity: 0.4"
             ),
             sender.messages
         );
@@ -68,7 +74,7 @@ class BiomeCommandExecutorTest {
     void reportsRegionAndWorldConditionsWhenAvailable() {
         RecordingSender sender = RecordingSender.playerAt(128.0, 64.0, -3.0);
         BiomeId forest = new BiomeId("minecraft:forest");
-        BiomeCommandExecutor command = new BiomeCommandExecutor(
+        BiomeCommandExecutor command = commandWith(
             position -> new BiomeContext(
                 forest,
                 profileFor(forest),
@@ -88,7 +94,10 @@ class BiomeCommandExecutorTest {
                 "Biome soil fertility: 0.8",
                 "Ecological region: 1, -1",
                 "World weather: storm",
-                "World day phase: night"
+                "World day phase: night",
+                "Effective temperature: 0.6",
+                "Effective humidity: 0.4",
+                "Local storm effect: none"
             ),
             sender.messages
         );
@@ -106,7 +115,7 @@ class BiomeCommandExecutorTest {
                 );
             }
         );
-        BiomeCommandExecutor command = new BiomeCommandExecutor(resolver);
+        BiomeCommandExecutor command = commandWith(resolver);
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -130,7 +139,7 @@ class BiomeCommandExecutorTest {
     void rejectsConsoleSendersWithoutResolvingBiome() {
         RecordingSender sender = RecordingSender.console();
         CountingBiomeResolver resolver = new CountingBiomeResolver();
-        BiomeCommandExecutor command = new BiomeCommandExecutor(resolver);
+        BiomeCommandExecutor command = commandWith(resolver);
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -145,6 +154,13 @@ class BiomeCommandExecutorTest {
             sender.messages
         );
         assertEquals(0, resolver.resolveCount);
+    }
+
+    private static BiomeCommandExecutor commandWith(BiomeResolver resolver) {
+        SeasonId spring = new SeasonId("minecraft:spring");
+        SeasonalAdjustment neutral = new SeasonalAdjustment(0.0);
+        return new BiomeCommandExecutor(resolver, () -> spring,
+            season -> new SeasonProfile(season, new SeasonClimateAdjustment(neutral, neutral)));
     }
 
     private static BiomeProfile profileFor(BiomeId biomeId) {

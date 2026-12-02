@@ -1,10 +1,11 @@
 package io.github.henriquemichelini.dynamicbiomes.crops.performance.application;
 
-import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.StormIntensity;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.NormalizedEnvironmentalValue;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
-import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import lombok.NonNull;
 
 public final class CropEnvironmentalStateComposer implements EnvironmentalStateComposer {
@@ -14,58 +15,24 @@ public final class CropEnvironmentalStateComposer implements EnvironmentalStateC
 
     @Override
     public CropEnvironmentalState compose(
-        @NonNull BiomeProfile biomeProfile,
+        @NonNull BiomeContext biome,
         @NonNull SeasonClimateAdjustment seasonClimate
     ) {
-        NormalizedEnvironmentalValue windSpeed = NEUTRAL_ENVIRONMENTAL_VALUE;
-        NormalizedEnvironmentalValue rainStrength = NEUTRAL_ENVIRONMENTAL_VALUE;
-
-        NormalizedEnvironmentalValue humidity =
-            seasonAdjustedEnvironmentalValue(
-                biomeProfile.climate().humidity().normalized(),
-                seasonClimate.humidity()
-            );
-
-        NormalizedEnvironmentalValue temperature =
-            seasonAdjustedEnvironmentalValue(
-                biomeProfile.climate().temperature().normalized(),
-                seasonClimate.temperature()
-            );
-
-        NormalizedEnvironmentalValue solarIncidence =
-            NEUTRAL_ENVIRONMENTAL_VALUE;
-
-        NormalizedEnvironmentalValue soilFertility = environmentalValue(
-            biomeProfile.fertility().normalized()
+        ClimateProfile climate = biome.effectiveClimate(
+            seasonClimate.humidity().factor(), seasonClimate.temperature().factor()
         );
+        NormalizedEnvironmentalValue rainStrength = biome.stormIntensity()
+            .map(StormIntensity::rainStrength)
+            .map(NormalizedEnvironmentalValue::new)
+            .orElse(NEUTRAL_ENVIRONMENTAL_VALUE);
 
         return new CropEnvironmentalState(
-            windSpeed,
+            NEUTRAL_ENVIRONMENTAL_VALUE,
             rainStrength,
-            humidity,
-            temperature,
-            solarIncidence,
-            soilFertility
+            new NormalizedEnvironmentalValue(climate.humidity().normalized()),
+            new NormalizedEnvironmentalValue(climate.temperature().normalized()),
+            NEUTRAL_ENVIRONMENTAL_VALUE,
+            new NormalizedEnvironmentalValue(biome.profile().fertility().normalized())
         );
-    }
-
-    private static NormalizedEnvironmentalValue seasonAdjustedEnvironmentalValue(
-        double biomeNormalizedValue,
-        SeasonalAdjustment seasonAdjustment
-    ) {
-        double seasonAdjustmentFactor = 1.0 + seasonAdjustment.normalized();
-        double adjustedValue = biomeNormalizedValue * seasonAdjustmentFactor;
-
-        return environmentalValue(clamp01(adjustedValue));
-    }
-
-    private static NormalizedEnvironmentalValue environmentalValue(
-        double normalizedValue
-    ) {
-        return new NormalizedEnvironmentalValue(normalizedValue);
-    }
-
-    private static double clamp01(double value) {
-        return Math.max(0.0, Math.min(1.0, value));
     }
 }

@@ -11,6 +11,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceCalculator;
@@ -28,11 +29,10 @@ import org.junit.jupiter.api.Test;
 
 class CropPerformanceServiceTest {
 
-    private static final BiomeProfile BIOME = new BiomeProfile(
-        new BiomeId("minecraft:forest"),
-        new ClimateProfile(new Humidity(0.4), new Temperature(0.7)),
-        new Fertility(0.5)
-    );
+    private static final BiomeId FOREST = new BiomeId("minecraft:forest");
+    private static final BiomeContext BIOME = new BiomeContext(FOREST, new BiomeProfile(
+        FOREST, new ClimateProfile(new Humidity(0.4), new Temperature(0.7)), new Fertility(0.5)
+    ));
     private static final SeasonId SPRING = new SeasonId("minecraft:spring");
     private static final SeasonClimateAdjustment CLIMATE = new SeasonClimateAdjustment(
         new SeasonalAdjustment(0.1), new SeasonalAdjustment(-0.2)
@@ -194,7 +194,7 @@ class CropPerformanceServiceTest {
 
     private static final class RecordingComposer implements EnvironmentalStateComposer {
         private final CropEnvironmentalState state;
-        private BiomeProfile requestedBiome;
+        private BiomeContext requestedBiome;
         private SeasonClimateAdjustment requestedClimate;
 
         private RecordingComposer(CropEnvironmentalState state) {
@@ -202,7 +202,7 @@ class CropPerformanceServiceTest {
         }
 
         @Override
-        public CropEnvironmentalState compose(BiomeProfile biome, SeasonClimateAdjustment climate) {
+        public CropEnvironmentalState compose(BiomeContext biome, SeasonClimateAdjustment climate) {
             requestedBiome = biome;
             requestedClimate = climate;
             return state;

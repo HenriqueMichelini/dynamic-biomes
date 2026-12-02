@@ -1,11 +1,16 @@
 package io.github.henriquemichelini.dynamicbiomes.biome.resolution.presentation;
 
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState;
+import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState.SkyWeather;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
+import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.EcologicalRegionId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
@@ -26,9 +31,17 @@ public final class BiomeCommandExecutor implements CommandExecutor {
     private static final String USAGE = "Usage: /dynamicbiomes biome";
 
     private final BiomeResolver biomeResolver;
+    private final CurrentSeasonQuery currentSeason;
+    private final SeasonProfileProvider seasonProfiles;
 
-    public BiomeCommandExecutor(@NonNull BiomeResolver biomeResolver) {
+    public BiomeCommandExecutor(
+        @NonNull BiomeResolver biomeResolver,
+        @NonNull CurrentSeasonQuery currentSeason,
+        @NonNull SeasonProfileProvider seasonProfiles
+    ) {
         this.biomeResolver = biomeResolver;
+        this.currentSeason = currentSeason;
+        this.seasonProfiles = seasonProfiles;
     }
 
     @Override
@@ -49,10 +62,11 @@ public final class BiomeCommandExecutor implements CommandExecutor {
         }
 
         try {
-            BiomeContext context = biomeResolver.resolve(positionOf(player));
+            BiomeContext context = biomeResolver.resolveClimate(positionOf(player));
             sendStatus(sender, context.biomeId().value(), "supported");
             sendProfile(sender, context.profile());
             context.ecologicalState().ifPresent(state -> sendEcologicalState(sender, state));
+            sendEffectiveClimate(sender, context);
         } catch (UnsupportedBiomeException exception) {
             String biomeId = exception
                 .biomeId()
@@ -102,6 +116,18 @@ public final class BiomeCommandExecutor implements CommandExecutor {
             "Biome humidity: " + profile.climate().humidity().normalized()
         );
         sender.sendMessage("Biome soil fertility: " + profile.fertility().normalized());
+    }
+
+    private void sendEffectiveClimate(CommandSender sender, BiomeContext context) {
+        SeasonClimateAdjustment season = seasonProfiles.profileFor(currentSeason.currentSeason()).climateAdjustment();
+        ClimateProfile effective = context.effectiveClimate(season.humidity().factor(), season.temperature().factor());
+        sender.sendMessage("Effective temperature: " + effective.temperature().normalized());
+        sender.sendMessage("Effective humidity: " + effective.humidity().normalized());
+        if (context.stormIntensity().isPresent()) {
+            sender.sendMessage("Local storm intensity: " + context.stormIntensity().get().normalized());
+        } else if (context.ecologicalState().filter(state -> state.weather() != SkyWeather.CLEAR).isPresent()) {
+            sender.sendMessage("Local storm effect: none");
+        }
     }
 
     private static void sendEcologicalState(

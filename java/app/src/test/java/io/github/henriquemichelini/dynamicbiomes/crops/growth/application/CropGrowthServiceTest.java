@@ -231,7 +231,7 @@ class CropGrowthServiceTest {
             CropGrowthDecision.CANCEL_GROWTH,
             service.decideNaturalGrowth(POSITION, CropKind.WHEAT)
         );
-        assertEquals(FOREST_CONTEXT.profile(), performanceQuery.requestedBiome);
+        assertEquals(FOREST_CONTEXT, performanceQuery.requestedBiome);
         assertEquals(SPRING, performanceQuery.requestedSeason);
         assertEquals(CropKind.WHEAT, performanceQuery.requestedCropKind);
     }
@@ -580,7 +580,7 @@ class CropGrowthServiceTest {
         implements CropPerformanceQuery {
 
         private final double growthChanceFactor;
-        private BiomeProfile requestedBiome;
+        private BiomeContext requestedBiome;
         private SeasonId requestedSeason;
         private CropKind requestedCropKind;
         private int queryCount;
@@ -590,7 +590,7 @@ class CropGrowthServiceTest {
         }
 
         @Override
-        public CropPerformanceResult performanceFor(BiomeProfile biome, SeasonId season, CropKind cropKind) {
+        public CropPerformanceResult performanceFor(BiomeContext biome, SeasonId season, CropKind cropKind) {
             requestedBiome = biome;
             requestedSeason = season;
             requestedCropKind = cropKind;

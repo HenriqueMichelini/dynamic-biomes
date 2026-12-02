@@ -33,6 +33,7 @@ class ArchitectureTest {
         ROOT + ".biome.dynamics.domain.EcologicalRegionState",
         ROOT + ".biome.dynamics.domain.EcologicalRegionState$SkyWeather",
         ROOT + ".biome.dynamics.domain.EcologicalRegionState$DayPhase",
+        ROOT + ".biome.dynamics.domain.StormIntensity",
         ROOT + ".biome.identity.domain.BiomeId",
         ROOT + ".biome.resolution.domain.BiomeContext",
         ROOT + ".biome.resolution.domain.BiomeResolver",

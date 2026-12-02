@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState.DayPhase;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState.SkyWeather;
+import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.infrastructure.PaperStormClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
@@ -27,6 +28,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,9 @@ class BukkitBiomeResolverTest {
     private static final BlockPosition POSITION = new BlockPosition(
         new WorldReference(new UUID(0, 1)), -128, 64, 128
     );
+
+    private static final PaperStormClimate STORM_CLIMATE =
+        new PaperStormClimate(new NamespacedKey("dynamicbiomes", "storm-seed"));
 
     @TempDir
     Path temporaryDirectory;
@@ -63,13 +68,14 @@ class BukkitBiomeResolverTest {
         YamlBiomeProfileProvider profileProvider = new YamlBiomeProfileProvider(profileFile);
         BukkitBiomeResolver resolver = new BukkitBiomeResolver(
             fakeServer(),
-            profileProvider
+            profileProvider,
+            STORM_CLIMATE
         );
 
         UnsupportedBiomeException exception = assertThrows(
             UnsupportedBiomeException.class,
             () -> resolver.resolveContext(
-                new BiomeId("minecraft:dripstone_caves"), null, POSITION
+                new BiomeId("minecraft:dripstone_caves"), null, POSITION, false
             )
         );
 
@@ -89,10 +95,10 @@ class BukkitBiomeResolverTest {
         SkyWeather expectedWeather,
         DayPhase expectedDayPhase
     ) {
-        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE);
+        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE);
         World world = fakeWorld(World.Environment.NORMAL, storm, thunder, () -> time);
 
-        BiomeContext context = resolver.resolveContext(FOREST, world, POSITION);
+        BiomeContext context = resolver.resolveContext(FOREST, world, POSITION, false);
 
         assertEquals(
             Optional.of(
@@ -109,17 +115,17 @@ class BukkitBiomeResolverTest {
 
     @Test
     void observesClockChangesOnTheNextResolutionInTheSameRegion() {
-        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE);
+        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE);
         AtomicLong clock = new AtomicLong(6000);
         World world = fakeWorld(World.Environment.NORMAL, false, false, clock::get);
 
         EcologicalRegionState day = resolver
-            .resolveContext(FOREST, world, POSITION)
+            .resolveContext(FOREST, world, POSITION, false)
             .ecologicalState()
             .orElseThrow();
         clock.set(14000);
         EcologicalRegionState night = resolver
-            .resolveContext(FOREST, world, POSITION)
+            .resolveContext(FOREST, world, POSITION, false)
             .ecologicalState()
             .orElseThrow();
 
@@ -130,10 +136,10 @@ class BukkitBiomeResolverTest {
 
     @Test
     void doesNotReadSkyConditionsInNonOverworldDimensions() {
-        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE);
+        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE);
         World world = fakeWorld(World.Environment.NETHER, false, false, () -> 0);
 
-        BiomeContext context = resolver.resolveContext(FOREST, world, POSITION);
+        BiomeContext context = resolver.resolveContext(FOREST, world, POSITION, false);
 
         assertEquals(Optional.empty(), context.ecologicalState());
         assertEquals(FOREST_PROFILE, context.profile());

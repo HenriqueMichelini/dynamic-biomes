@@ -9,6 +9,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimatePro
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
@@ -21,7 +22,7 @@ class CropEnvironmentalStateComposerTest {
     @Test
     void composesHumidityAndTemperatureFromBiomeVariablesAndSeasonFactors() {
         CropEnvironmentalState state = composer.compose(
-            biomeProfile(0.80, 0.40, 0.65),
+            biome(0.80, 0.40, 0.65),
             climate(-0.50, 0.50)
         );
 
@@ -34,7 +35,7 @@ class CropEnvironmentalStateComposerTest {
     @Test
     void usesBiomeFertilityOnlyForSoilFertility() {
         CropEnvironmentalState state = composer.compose(
-            biomeProfile(0.30, 0.30, 0.70),
+            biome(0.30, 0.30, 0.70),
             climate(1.00, 1.00)
         );
 
@@ -44,7 +45,7 @@ class CropEnvironmentalStateComposerTest {
     @Test
     void usesNeutralDefaultsForUnavailableEnvironmentalContracts() {
         CropEnvironmentalState state = composer.compose(
-            biomeProfile(0.30, 0.30, 0.70),
+            biome(0.30, 0.30, 0.70),
             climate(0.00, 0.00)
         );
 
@@ -55,12 +56,13 @@ class CropEnvironmentalStateComposerTest {
         );
     }
 
-    private static BiomeProfile biomeProfile(double humidity, double temperature, double fertility) {
-        return new BiomeProfile(
+    private static BiomeContext biome(double humidity, double temperature, double fertility) {
+        BiomeProfile profile = new BiomeProfile(
             FOREST,
             new ClimateProfile(new Humidity(humidity), new Temperature(temperature)),
             new Fertility(fertility)
         );
+        return new BiomeContext(FOREST, profile);
     }
 
     private static SeasonClimateAdjustment climate(double temperatureAdjustment, double humidityAdjustment) {

@@ -47,7 +47,7 @@ public final class CropInspectionService {
     public Report inspect(BlockPosition position, CropKind crop) {
         BiomeContext biome;
         try {
-            biome = biomeResolver.resolve(position);
+            biome = biomeResolver.resolveClimate(position);
         } catch (UnsupportedBiomeException exception) {
             return new Report(crop, exception.biomeId(), Optional.empty(), Optional.empty());
         }
@@ -57,7 +57,7 @@ public final class CropInspectionService {
         Optional<Conditions> conditions = Optional.empty();
         if (growthPolicy.isPresent() || yieldRule.isPresent()) {
             SeasonId season = currentSeason.currentSeason();
-            Assessment assessment = cropPerformance.assess(biome.profile(), season, crop);
+            Assessment assessment = cropPerformance.assess(biome, season, crop);
             conditions = Optional.of(new Conditions(
                 season,
                 assessment,

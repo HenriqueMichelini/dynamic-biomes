@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState.DayPhase;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState.SkyWeather;
+import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.StormIntensity;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
@@ -48,6 +49,24 @@ class BiomeContextTest {
 
         assertEquals(Optional.of(observation), context.ecologicalState());
         assertEquals(PLAINS_PROFILE, context.profile());
+    }
+
+    @Test
+    void appliesTheStormAfterSeasonalClimateAndKeepsTheProfileIntact() {
+        BiomeContext clear = new BiomeContext(PLAINS, PLAINS_PROFILE);
+        BiomeContext exposed = new BiomeContext(
+            PLAINS, PLAINS_PROFILE, Optional.empty(), Optional.of(new StormIntensity(0.5))
+        );
+
+        assertEquals(new ClimateProfile(new Humidity(0.55), new Temperature(0.45)),
+            clear.effectiveClimate(1.1, 0.9));
+        ClimateProfile effective = exposed.effectiveClimate(1.1, 0.9);
+        assertEquals(0.70, effective.humidity().normalized(), 1e-12);
+        assertEquals(0.34, effective.temperature().normalized(), 1e-12);
+        assertEquals(0.89, exposed.effectiveClimate(1.0, 3.0).temperature().normalized(), 1e-12);
+        assertEquals(1.0, exposed.effectiveClimate(1.8, 1.0).humidity().normalized());
+        assertEquals(0.0, exposed.effectiveClimate(1.0, 0.1).temperature().normalized());
+        assertEquals(PLAINS_PROFILE, exposed.profile());
     }
 
     @Test

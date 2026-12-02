@@ -2,11 +2,13 @@ package io.github.henriquemichelini.dynamicbiomes.animals.climate.application;
 
 import io.github.henriquemichelini.dynamicbiomes.animals.climate.domain.AnimalClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.MissingSeasonProfileException;
+import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import java.util.Objects;
@@ -32,16 +34,18 @@ public final class AnimalClimateService {
     public Assessment assessAt(BlockPosition position, SeasonId season) {
         BiomeContext biome;
         try {
-            biome = biomeResolver.resolve(position);
+            biome = biomeResolver.resolveClimate(position);
         } catch (UnsupportedBiomeException exception) {
             return new Assessment(exception.biomeId(), Optional.empty());
         }
 
         Optional<BiomeId> biomeId = Optional.of(biome.biomeId());
         try {
-            AnimalClimate climate = AnimalClimate.from(
-                biome.profile().climate(), seasonProfiles.profileFor(season).climateAdjustment()
+            SeasonClimateAdjustment seasonClimate = seasonProfiles.profileFor(season).climateAdjustment();
+            ClimateProfile effective = biome.effectiveClimate(
+                seasonClimate.humidity().factor(), seasonClimate.temperature().factor()
             );
+            AnimalClimate climate = new AnimalClimate(effective.temperature(), effective.humidity());
             return new Assessment(biomeId, Optional.of(climate));
         } catch (MissingSeasonProfileException exception) {
             return new Assessment(biomeId, Optional.empty());

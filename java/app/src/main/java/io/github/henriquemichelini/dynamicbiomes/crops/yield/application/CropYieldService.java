@@ -55,12 +55,12 @@ public final class CropYieldService {
         int maximumQuantity
     ) {
         try {
-            BiomeContext biomeContext = biomeResolver.resolve(position);
+            BiomeContext biomeContext = biomeResolver.resolveClimate(position);
             CropYieldCropRule rule = policyProvider.policyFor(biomeContext.biomeId()).ruleFor(cropKind);
             double selectedMultiplier = multiplierCalculator.calculate(rule.multiplierRange());
             SeasonId currentSeason = currentSeasonQuery.currentSeason();
             CropPerformanceResult cropPerformance = cropPerformanceQuery.performanceFor(
-                biomeContext.profile(), currentSeason, cropKind
+                biomeContext, currentSeason, cropKind
             );
             double effectiveMultiplier = rule.effectiveMultiplier(
                 selectedMultiplier, currentSeason, cropPerformance.harvestQuantityFactor()

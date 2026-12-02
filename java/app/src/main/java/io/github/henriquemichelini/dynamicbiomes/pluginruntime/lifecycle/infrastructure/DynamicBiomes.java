@@ -12,6 +12,7 @@ import io.github.henriquemichelini.dynamicbiomes.animals.inspection.application.
 import io.github.henriquemichelini.dynamicbiomes.animals.inspection.presentation.AnimalInspectDiagnostic;
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.application.AnimalTemperatureStressService;
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.infrastructure.PaperAnimalTemperatureListener;
+import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.infrastructure.PaperStormClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.infrastructure.YamlBiomeProfileProvider;
@@ -106,6 +107,7 @@ public final class DynamicBiomes extends JavaPlugin {
     private final InspectionTargetSelector inspectionTargets =
         new InspectionTargetSelector(entity -> PaperAnimalMapper.kind(entity.getType()) != null);
     private PaperInspectionHud inspectionHud;
+    private PaperStormClimate stormClimate;
     private SeasonStateRepository seasonStateRepository;
     private BufferedOreOriginRepository oreOriginRepository;
     private OreOriginTrackingService originTracking;
@@ -147,7 +149,10 @@ public final class DynamicBiomes extends JavaPlugin {
             getServer()::getCurrentTick,
             (task, delay) -> getServer().getScheduler().runTaskLater(this, task, delay)
         );
+        stormClimate = new PaperStormClimate(new NamespacedKey(this, "storm-seed"));
         configureRuntime(dataPath);
+        getServer().getWorlds().forEach(stormClimate::initialize);
+        getServer().getPluginManager().registerEvents(stormClimate, this);
     }
 
     private boolean reloadConfiguration() {
@@ -191,7 +196,8 @@ public final class DynamicBiomes extends JavaPlugin {
 
         BiomeResolver biomeResolver = new BukkitBiomeResolver(
             getServer(),
-            biomeProfileProvider
+            biomeProfileProvider,
+            stormClimate
         );
 
         OreDropPolicyProvider oreDropPolicyProvider = new YamlOreDropPolicyProvider(
@@ -268,7 +274,7 @@ public final class DynamicBiomes extends JavaPlugin {
         );
 
         AnimalClimateService animalClimate = new AnimalClimateService(biomeResolver, seasonProfileProvider);
-        var biomeCommand = new BiomeCommandExecutor(biomeResolver);
+        var biomeCommand = new BiomeCommandExecutor(biomeResolver, seasonQuery, seasonProfileProvider);
         var cropInspection = new CropGrowthInspectDiagnostic(new CropInspectionService(
             biomeResolver, cropGrowthPolicyProvider, seasonQuery, cropPerformanceService, cropYieldPolicyProvider
         ));
@@ -367,6 +373,10 @@ public final class DynamicBiomes extends JavaPlugin {
             inspectionHud = null;
         }
         unregisterRuntime();
+        if (stormClimate != null) {
+            HandlerList.unregisterAll(stormClimate);
+            stormClimate = null;
+        }
         if (oreOriginRepository != null) {
             try {
                 if (oreBreakCleanup != null) oreBreakCleanup.flushConfirmedBreaks();

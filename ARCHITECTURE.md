@@ -60,6 +60,7 @@ Downstream feature contexts must consume only explicitly published upstream cont
 - **Biome identity and resolution**: `BiomeId`, `BiomeContext`, `BiomeResolver` port, `UnsupportedBiomeException`.
 - **Biome static profile**: `BiomeProfile`, `BiomeProfileProvider` port, `ClimateProfile`, `Humidity`, `Temperature`, `Fertility`.
 - **Biome ecological observations**: `EcologicalRegionState`, `SkyWeather`, and `DayPhase`.
+- **Local storm intensity**: `StormIntensity`, available in `BiomeContext` through `BiomeResolver.resolveClimate`.
 - **Season identity and profile**: `SeasonId`, `CurrentSeasonQuery` port, `SeasonProfile`, `SeasonClimateAdjustment`, `SeasonalAdjustment`, `SeasonProfileProvider` port, `MissingSeasonProfileException`.
 - **Ore drops safety contract**: `UnsupportedOreDropConfigurationException` (thrown when a biome has no ore drop policy or an `OreKind` has no configured rule; caught by `ore/drops/application` to preserve vanilla drops).
 - **Spatial vocabulary**: `WorldReference`, `BlockPosition`, `EcologicalRegionId`.
@@ -235,7 +236,10 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   └── presentation/
 │   │       └── BiomeCommandExecutor.java
 │   ├── dynamics/
-│   │   └── domain/EcologicalRegionState.java
+│   │   ├── domain/
+│   │   │   ├── EcologicalRegionState.java
+│   │   │   └── StormIntensity.java
+│   │   └── infrastructure/PaperStormClimate.java
 │   └── profile/
 │       ├── domain/
 │       │   ├── BiomeProfile.java
@@ -453,7 +457,12 @@ It combines:
 
 - `BiomeId` — the identity of the resolved biome.
 - `BiomeProfile` — static or configured ecological properties for that biome type.
-- Optional `EcologicalRegionState` — current world sky weather and clock phase for the target region in normal worlds.
+- Optional `EcologicalRegionState` — current world sky weather and clock phase
+  for the target region. Climate resolution includes this observation in
+  custom worlds with skylight as well as normal worlds.
+- Optional `StormIntensity` — the local intensity for an exposed target during
+  a world storm. Consumers that need effective climate use `resolveClimate`.
+  Other readers use `resolve` and skip exposure and storm data lookups.
 
 There is no separate `ResolvedBiome`. `BiomeResolver` returns `BiomeContext`.
 
@@ -485,18 +494,19 @@ Responsibilities:
 - `CropEnvironmentalState` stores normalized `0.0..1.0` variables for wind
   speed, rain strength, humidity, temperature, solar incidence, and soil
   fertility.
-- V1 crop environmental state composition uses biome profile humidity and
-  temperature, optionally modified by season profile factors. For those
-  season-modified variables, use only:
+- Crop environmental state uses the same effective humidity and temperature
+  as animal gameplay and `/db biome`. `BiomeContext` calculates the season
+  baseline and applies the local storm adjustment:
 
   ```text
-  finalVariable = clamp01(biomeVariable * seasonVariableFactor)
+  seasonBaseline = clamp01(biomeVariable * seasonVariableFactor)
+  effectiveVariable = clamp01(seasonBaseline + signedStormAdjustment)
   ```
 
-- V1 soil fertility comes only from `BiomeProfile.Fertility`. Do not apply
+- Soil fertility comes only from `BiomeProfile.Fertility`. Do not apply
   season or weather factors to soil fertility.
-- V1 wind speed, rain strength, and solar incidence use neutral defaults until
-  upstream weather or solar contracts exist.
+- Wind speed and solar incidence use neutral defaults. Rain strength uses
+  the resolved storm intensity when present and `0.50` otherwise.
 - `crop-profiles.yml` is the crop-owned preference/profile source for crop
   performance.
 - Crop performance output may expose crop behavior factors such as growth speed,
@@ -671,10 +681,11 @@ and commands. Successful startup and reload warn about feature rules whose
 biome or season profile is missing and about biome profiles absent from the
 Paper biome registry. Missing references keep the existing vanilla or default
 behavior. Seasonal policies may refer to defined profiles outside the active
-calendar, and registered custom biomes count as known. Read-only commands expose the current season (`/db season`), the
-configured biome temperature, humidity, and soil fertility and available sky
-observation at the player's position (`/db biome`), and targeted ore, crop, and
-farm animal diagnostics (`/db inspect`).
+calendar, and registered custom biomes count as known. Read-only commands expose
+the current season (`/db season`), the configured biome profile, effective
+temperature and humidity, and available sky and local storm observations at the
+player's position (`/db biome`), and targeted ore, crop, and farm animal
+diagnostics (`/db inspect`).
 
 Player-only inspection and the HUD share a target selector. It uses Paper's
 exact block ray trace and a filtered entity ray trace from the player's eyes,
@@ -725,10 +736,28 @@ the client and displayed in F3 can differ at boundaries.
 
 The biome resolver supplies a configured profile and, in normal worlds, the
 current world-level sky weather and clock phase for the requested ecological
-region. Reading that observation needs no region scan or chunk load. The region
-key describes the target's position and the observations are shared across
-regions in the same world. They do not represent local precipitation, sky
-exposure, or changes to soil fertility.
+region. The region key describes the target's position, and the sky
+observations are shared across regions in the same world.
+
+For climate consumers, an active storm in a world with skylight reaches
+supported biomes under open sky, including dry and snowy biomes. The resolver
+checks the target's loaded block column using Paper's motion-blocking height map. A blocker
+strictly above the target provides cover, including glass, leaves, and cave
+ceilings. The check runs on the Paper thread.
+
+`PaperStormClimate` stores one seed per active storm in the world's Paper
+persistent data. An accepted transition to storm creates a seed, and an
+accepted transition to clear removes it. World load restores the seed for an
+active storm or creates one if absent. Thunder and configuration reload leave
+the seed in place. Paper's normal world saves persist it across an unload or
+clean restart that resumes the storm. Changes after the last world save
+follow Paper's normal rollback behavior.
+
+A stable salt from the resolved biome ID and the storm seed determines an
+intensity from 0 to 1. The intensity sets a humidity boost of `0.10–0.20`, a
+temperature drop of `0.07–0.15`, and rain strength of `0.60–0.90`. The first
+two adjustments apply to season-adjusted climate and each result is clamped
+to 0–1.
 
 `season-cycle.yml` defines an ordered calendar and optional tick-based
 advancement. The initial delay and interval are whole tick counts within the
@@ -838,17 +867,18 @@ policy is unsupported.
 
 The bundled rules give each crop a base growth chance of `1.00`, a yield
 range of `0.98–1.12`, and four explicit seasonal factors for both growth and
-yield. Wind and rain preferences match the engine's fixed `0.50` inputs.
+yield. The bundled wind and rain preferences are `0.50`, which match the
+environmental inputs in clear weather or under cover.
 
 `CropPerformanceService` scores crop-owned preferences from `crop-profiles.yml`
-against a crop environmental state. Humidity and temperature are the biome
-profile fields multiplied by one plus the respective season adjustment and
-clamped to 0–1. Soil fertility comes from the biome profile. Wind speed, rain
-strength, and solar incidence take neutral values. The performance score is an
+against a crop environmental state. Humidity and temperature use the effective
+climate described in Section 18.2. Soil fertility comes from the biome profile.
+Wind speed and solar incidence use neutral values. Rain strength uses the
+storm value when exposed and `0.50` otherwise. The performance score is an
 average of six normalized preference matches. The current calculator uses that
 0–1 score for each factor. Missing crop preference profiles use neutral factors
 of 1.0. Growth and yield each resolve the biome and season once and pass the
-resolved profile and season to crop performance.
+resolved context and season to crop performance.
 
 For same-crop, single-stage proposals, growth applies the configured chance
 and crop season factor, caps that result at one, and applies the performance
@@ -889,10 +919,9 @@ Out-of-range growth chances and seasonal factors report the configuration
 file and the offending biome rule or seasonal factor.
 
 Cows, sheep, pigs, and chickens share an animal climate suitability factor.
-The climate service resolves a biome profile and the current season profile.
-It multiplies the biome's normalized temperature and humidity by one plus the
-respective seasonal adjustment and clamps each to 0–1. A temperature of 0.5
-is neutral and 0.6 is optimal. Below 0.5, the temperature factor falls with the
+The climate service resolves the current season and uses the effective climate
+described in Section 18.2. A temperature of 0.5 is neutral and 0.6 is optimal.
+Below 0.5, the temperature factor falls with the
 square of relative warmth. Above 0.6, the factor falls linearly. Humidity
 outside 0.35–0.65 reduces the result. The final factor ranges from 0.15 to 1.5.
 A missing biome or season profile gives a neutral factor of 1.0.
@@ -949,8 +978,8 @@ from the last successfully installed runtime configuration.
 
 ### 18.6 Deferred Design
 
-Local environmental contributors such as wind, measured rainfall, and soil
-change need separate input models. Crop quality remains outside the crop
+Local environmental contributors such as wind, precipitation amounts, and
+soil change need separate input models. Crop quality remains outside the crop
 performance model. An external plugin API needs a concrete integration before
 implementation.
 

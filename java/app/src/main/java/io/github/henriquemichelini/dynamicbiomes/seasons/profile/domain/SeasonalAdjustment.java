@@ -8,4 +8,8 @@ public record SeasonalAdjustment(double normalized) {
             );
         }
     }
+
+    public double factor() {
+        return 1.0 + normalized;
+    }
 }

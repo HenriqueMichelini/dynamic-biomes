@@ -3,11 +3,13 @@ package io.github.henriquemichelini.dynamicbiomes.animals.climate.domain;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Fertility;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
-import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
-import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import org.junit.jupiter.api.Test;
 
 class AnimalClimateTest {
@@ -31,9 +33,13 @@ class AnimalClimateTest {
     }
 
     private static double suitability(double temperature, double humidity, double warming, double humidifying) {
-        return AnimalClimate.from(
-            new ClimateProfile(new Humidity(humidity), new Temperature(temperature)),
-            new SeasonClimateAdjustment(new SeasonalAdjustment(warming), new SeasonalAdjustment(humidifying))
-        ).suitability();
+        BiomeId biomeId = new BiomeId("minecraft:plains");
+        BiomeProfile profile = new BiomeProfile(
+            biomeId, new ClimateProfile(new Humidity(humidity), new Temperature(temperature)), new Fertility(0.5)
+        );
+        ClimateProfile effective = new BiomeContext(biomeId, profile).effectiveClimate(
+            1.0 + humidifying, 1.0 + warming
+        );
+        return new AnimalClimate(effective.temperature(), effective.humidity()).suitability();
     }
 }

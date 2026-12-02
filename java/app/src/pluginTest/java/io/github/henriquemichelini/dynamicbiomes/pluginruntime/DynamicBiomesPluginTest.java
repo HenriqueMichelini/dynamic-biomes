@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,6 +33,7 @@ import org.bukkit.ExplosionResult;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
@@ -50,8 +52,10 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.weather.WeatherChangeEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.permissions.PermissionDefault;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -357,6 +361,112 @@ class DynamicBiomesPluginTest {
             server.executeConsole("db", "reload").getSender().nextMessage()
         );
         assertEquals(reloaded, inspectionReport(inspector));
+    }
+
+    @Test
+    void exposedStormClimateMatchesCropInspectionAndSurvivesReload() {
+        InspectWorld world = inspectWorld();
+        world.setEnvironment(World.Environment.CUSTOM);
+        int y = 100;
+        Block crop = world.getBlockAt(0, y, 2);
+        crop.setType(Material.WHEAT);
+        world.setBiome(0, y, 2, Biome.DESERT);
+        PlayerMock inspector = inspector(world, crop);
+        inspector.teleport(new Location(world, 0.5, y, 2.5));
+        world.loadChunk(0, 0);
+
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        List<String> clear = biomeReport(inspector);
+        assertEquals(0.82, reading(clear, "Effective temperature: "), 0.001);
+        assertEquals(0.29, reading(clear, "Effective humidity: "), 0.005);
+
+        world.setStorm(true);
+        List<String> storm = biomeReport(inspector);
+        double temperature = reading(storm, "Effective temperature: ");
+        double humidity = reading(storm, "Effective humidity: ");
+        assertTrue(temperature >= 0.67 && temperature <= 0.75);
+        assertTrue(humidity >= 0.38 && humidity <= 0.49);
+        List<String> cropReport = inspectionReport(inspector);
+        assertEquals(temperature, reading(cropReport, "Crop environmental temperature: actual="), 1e-12);
+        assertEquals(humidity, reading(cropReport, "Crop environmental humidity: actual="), 1e-12);
+        double rainStrength = reading(cropReport, "Crop environmental rain strength: actual=");
+        assertTrue(rainStrength >= 0.60 && rainStrength <= 0.90);
+        world.animal = world.spawnEntity(new Location(world, 0.5, y, 2.5), EntityType.COW);
+        List<String> animalReport = inspectionReport(inspector);
+        assertEquals(temperature, reading(animalReport, "Effective temperature: "), 0.005);
+        assertEquals(humidity, reading(animalReport, "Effective humidity: "), 0.005);
+        world.animal = null;
+
+        world.getBlockAt(0, y + 1, 2).setType(Material.GLASS);
+        List<String> sheltered = biomeReport(inspector);
+        assertEquals(0.82, reading(sheltered, "Effective temperature: "), 0.001);
+        assertEquals(0.29, reading(sheltered, "Effective humidity: "), 0.005);
+        assertEquals(0.50, reading(inspectionReport(inspector), "Crop environmental rain strength: actual="));
+        world.getBlockAt(0, y + 1, 2).setType(Material.AIR);
+
+        assertEquals("DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage());
+        List<String> reloaded = biomeReport(inspector);
+        assertEquals(temperature, reading(reloaded, "Effective temperature: "));
+        assertEquals(humidity, reading(reloaded, "Effective humidity: "));
+    }
+
+    @Test
+    void activeStormReusesWorldDataAndCancelledTransitionsKeepItIntact() {
+        InspectWorld world = inspectWorld();
+        world.setStorm(true);
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        NamespacedKey seed = new NamespacedKey(plugin, "storm-seed");
+        var worldData = world.getPersistentDataContainer();
+        worldData.set(seed, PersistentDataType.LONG, 42L);
+        server.getPluginManager().enablePlugin(plugin);
+
+        assertEquals(42L, worldData.get(seed, PersistentDataType.LONG));
+        world.setThundering(true);
+        assertEquals(42L, worldData.get(seed, PersistentDataType.LONG));
+        server.getPluginManager().disablePlugin(plugin);
+        server.getPluginManager().enablePlugin(plugin);
+        assertEquals(42L, worldData.get(seed, PersistentDataType.LONG));
+
+        Listener cancelWeather = new Listener() {};
+        server.getPluginManager().registerEvent(
+            WeatherChangeEvent.class, cancelWeather, EventPriority.HIGH,
+            (listener, event) -> ((WeatherChangeEvent) event).setCancelled(true), plugin
+        );
+        world.setStorm(false);
+        assertTrue(world.hasStorm());
+        assertEquals(42L, worldData.get(seed, PersistentDataType.LONG));
+        HandlerList.unregisterAll(cancelWeather);
+
+        world.setStorm(false);
+        assertNull(worldData.get(seed, PersistentDataType.LONG));
+        server.getPluginManager().registerEvent(
+            WeatherChangeEvent.class, cancelWeather, EventPriority.HIGH,
+            (listener, event) -> ((WeatherChangeEvent) event).setCancelled(true), plugin
+        );
+        world.setStorm(true);
+        assertFalse(world.hasStorm());
+        assertNull(worldData.get(seed, PersistentDataType.LONG));
+        HandlerList.unregisterAll(cancelWeather);
+
+        world.setStorm(true);
+        assertNotNull(worldData.get(seed, PersistentDataType.LONG));
+    }
+
+    private List<String> biomeReport(PlayerMock inspector) {
+        assertTrue(server.execute("db", inspector, "biome").hasSucceeded());
+        List<String> report = new ArrayList<>();
+        for (String line; (line = inspector.nextMessage()) != null;) {
+            report.add(line);
+        }
+        return report;
+    }
+
+    private static double reading(List<String> report, String prefix) {
+        return report.stream().filter(line -> line.startsWith(prefix)).findFirst()
+            .map(line -> Double.parseDouble(line.substring(prefix.length()).split(",", 2)[0]))
+            .orElseThrow(() -> new AssertionError("Missing " + prefix + "in " + report));
     }
 
     @Test
@@ -1246,7 +1356,10 @@ class DynamicBiomesPluginTest {
         var hudListener = initialListeners.stream()
             .filter(listener -> listener.getClass().getSimpleName().equals("PaperInspectionHud"))
             .findFirst().orElseThrow();
-        failingServer.registrationsBeforeFailure = initialListeners.size() - 1;
+        var stormListener = initialListeners.stream()
+            .filter(listener -> listener.getClass().getSimpleName().equals("PaperStormClimate"))
+            .findFirst().orElseThrow();
+        failingServer.registrationsBeforeFailure = initialListeners.size() - 2;
         assertEquals(
             "DynamicBiomes reload failed. See the server log for details.",
             server.executeConsole("db", "reload").getSender().nextMessage()
@@ -1267,7 +1380,8 @@ class DynamicBiomesPluginTest {
             server.executeConsole("db", "reload").getSender().nextMessage()
         );
         assertEquals(initialListeners.size(), listenersFor(plugin).size());
-        assertEquals(List.of(hudListener), listenersFor(plugin).stream().filter(initialListeners::contains).toList());
+        assertEquals(Set.of(hudListener, stormListener),
+            Set.copyOf(listenersFor(plugin).stream().filter(initialListeners::contains).toList()));
         performSeasonTicks(1);
         assertEquals("Current season: minecraft:winter", currentSeason());
     }

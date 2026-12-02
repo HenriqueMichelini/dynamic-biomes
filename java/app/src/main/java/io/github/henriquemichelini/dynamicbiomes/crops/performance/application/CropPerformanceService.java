@@ -1,6 +1,6 @@
 package io.github.henriquemichelini.dynamicbiomes.crops.performance.application;
 
-import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropEnvironmentalState;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceCalculator;
@@ -38,11 +38,11 @@ public final class CropPerformanceService implements CropPerformanceQuery {
     }
 
     @Override
-    public CropPerformanceResult performanceFor(BiomeProfile biome, SeasonId season, CropKind crop) {
+    public CropPerformanceResult performanceFor(BiomeContext biome, SeasonId season, CropKind crop) {
         return assess(biome, season, crop).performance();
     }
 
-    public Assessment assess(@NonNull BiomeProfile biome, @NonNull SeasonId season, @NonNull CropKind crop) {
+    public Assessment assess(@NonNull BiomeContext biome, @NonNull SeasonId season, @NonNull CropKind crop) {
         SeasonClimateAdjustment climate = seasonProfileProvider.profileFor(season).climateAdjustment();
         CropEnvironmentalState environment = environmentalStateComposer.compose(biome, climate);
         CropPerformanceProfile profile;

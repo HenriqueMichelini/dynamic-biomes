@@ -30,7 +30,7 @@ Use `/dynamicbiomes` or its shorter alias `/db`.
 | Command | Behavior |
 | --- | --- |
 | `/db season` | Shows the current season. Works from the console. |
-| `/db biome` | Shows configured biome temperature, humidity, and soil fertility, along with available regional sky observation at the player's position. |
+| `/db biome` | Shows the configured biome profile, effective temperature and humidity, and available sky and local storm conditions at the player's position. |
 | `/db inspect` | Shows a targeted crop’s growth and yield factors, an ore’s drop policy and recorded origin, or a farm animal’s climate, breeding, temperature stress, and death-drop multiplier. |
 | `/db hud [on\|off]` | Shows or changes your inspection HUD setting. |
 | `/db diagnostics` | Shows tracked origins, pending changes, deferred removals, SQLite batch counts, and the latest write failure. Works from the console. Requires `dynamicbiomes.admin.diagnostics`. |
@@ -125,11 +125,21 @@ bundled tree rules cover forest. Silk Touch and player-placed ore retain vanilla
 drops. For eligible natural ore, multipliers apply to the quantity Paper
 already computed with Fortune.
 
-Cows, sheep, pigs, and chickens use biome temperature and humidity adjusted
-by the current season. Breeding uses the mother's location. With the bundled
-defaults, breeding chances in snowy plains in winter range from about 46% to
-50% across the four species. In plains in spring, a successful attempt has a
-50% chance of producing an extra baby. A base chance of zero always blocks breeding. Death drops
+Crops and farm animals use biome temperature and humidity adjusted by the
+current season and local storm conditions. During a storm in a world with
+skylight, humidity rises by `0.10–0.20` and temperature falls by
+`0.07–0.15` under open sky in each supported biome. Both values stay within
+the 0–1 scale. Roofs, leaves, and cave ceilings provide cover. Each biome
+rolls its own intensity for the storm and keeps it
+through thunder, `/db reload`, and a clean restart that resumes the saved storm.
+Crop rain strength ranges from `0.60–0.90` during an exposed storm and uses
+`0.50` in clear weather or under cover.
+
+Breeding for cows, sheep, pigs, and chickens uses the mother's location. With
+the bundled defaults in clear weather, breeding chances in snowy plains in
+winter range from about 46% to 50% across the four species. In plains in
+spring, a successful attempt has a 50% chance of producing an extra baby.
+A base chance of zero always blocks breeding. Death drops
 use the animal's location and scale the meat, leather, wool, and feathers
 already rolled by Paper. This also applies to cooked meat and Looting-adjusted
 quantities. Animal inspection uses the target’s location and reports its biome,
@@ -143,7 +153,7 @@ chance, and temperature stress is skipped.
 
 Those four species can also take temperature damage while ticking in a loaded
 chunk. About every 30 seconds at normal tick speed, each animal gets an
-independent chance of taking damage if its season-adjusted biome temperature
+independent chance of taking damage if its effective temperature
 is below 0.30 or above 0.90 on the normalized 0–1 scale. More extreme
 temperatures make hits more likely and more severe, up to a 50% chance and
 two hearts per check. Repeated exposure can kill. With the bundled profiles,

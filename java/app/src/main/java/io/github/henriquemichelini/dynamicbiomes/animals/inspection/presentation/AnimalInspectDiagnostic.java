@@ -33,9 +33,9 @@ public final class AnimalInspectDiagnostic {
         if (climate.isEmpty()) {
             sender.sendMessage("Animal climate: neutral fallback (missing profile)");
         }
-        sender.sendMessage("Season-adjusted temperature: "
+        sender.sendMessage("Effective temperature: "
             + climate.map(value -> decimal(value.temperature().normalized())).orElse("unavailable"));
-        sender.sendMessage("Season-adjusted humidity: "
+        sender.sendMessage("Effective humidity: "
             + climate.map(value -> decimal(value.humidity().normalized())).orElse("unavailable"));
         String multiplier = decimal(report.suitability()) + "×";
         sender.sendMessage("Climate suitability: " + multiplier);
