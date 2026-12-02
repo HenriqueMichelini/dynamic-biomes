@@ -5,16 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginQuery;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -29,198 +30,121 @@ class OreOriginTrackingServiceTest {
         -20
     );
 
-    @Test
-    void recordingPlayerPlacedOreStoresIneligibleOrigin() {
-        InMemoryOreOriginRepository repository =
-            new InMemoryOreOriginRepository();
-        OreOriginTrackingService service = new OreOriginTrackingService(
-            repository
-        );
+    private final InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
+    private final OreOriginTrackingService service = new OreOriginTrackingService(repository);
 
+    @Test
+    void recordingPlayerPlacedOreStoresItsPosition() {
         service.reservePlayerPlacement(POSITION).orElseThrow().finish(true);
 
-        OreOrigin storedOrigin = repository
-            .findByPosition(POSITION)
-            .orElseThrow();
-        assertAll(
-            () ->
-                assertEquals(
-                    new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED),
-                    storedOrigin
-                ),
-            () -> assertFalse(storedOrigin.isEligibleForBiomeBasedMultiplier())
-        );
+        assertTrue(repository.isPlayerPlaced(POSITION));
     }
 
     @Test
-    void knownPlayerPlacedOreIsNotEligibleForBiomeMultiplier() {
-        InMemoryOreOriginRepository repository =
-            new InMemoryOreOriginRepository();
-        repository.save(new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED));
-        OreOriginTrackingService service = new OreOriginTrackingService(
-            repository
-        );
+    void queryReadsPlayerPlacedOreWithoutChangingRepository() {
+        repository.placed.add(POSITION);
+        OreOriginQuery query = service;
 
-        assertFalse(service.isEligibleForBiomeMultiplier(POSITION));
+        assertEquals(OreOriginType.PLAYER_PLACED, query.originTypeAt(POSITION));
+        assertTrue(repository.isPlayerPlaced(POSITION));
     }
 
     @Test
-    void originAtReadsTrackedOriginWithoutChangingRepository() {
-        InMemoryOreOriginRepository repository =
-            new InMemoryOreOriginRepository();
-        OreOrigin origin = new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED);
-        repository.save(origin);
-        OreOriginTrackingService service = new OreOriginTrackingService(
-            repository
-        );
+    void untrackedOreResolvesAsNatural() {
+        OreOriginQuery query = service;
 
-        assertEquals(Optional.of(origin), service.originAt(POSITION));
-        assertEquals(Optional.of(origin), repository.findByPosition(POSITION));
+        assertEquals(OreOriginType.NATURAL, query.originTypeAt(POSITION));
+        assertFalse(repository.isPlayerPlaced(POSITION));
     }
 
     @Test
-    void unknownOreIsEligibleForBiomeMultiplierByDefault() {
-        OreOriginTrackingService service = new OreOriginTrackingService(
-            new InMemoryOreOriginRepository()
-        );
-
-        assertTrue(service.isEligibleForBiomeMultiplier(POSITION));
-    }
-
-    @Test
-    void knownNaturalOreUsesDomainEligibility() {
-        InMemoryOreOriginRepository repository =
-            new InMemoryOreOriginRepository();
-        repository.save(new OreOrigin(POSITION, OreOriginType.NATURAL));
-        OreOriginTrackingService service = new OreOriginTrackingService(
-            repository
-        );
-
-        assertTrue(service.isEligibleForBiomeMultiplier(POSITION));
-    }
-
-    @Test
-    void clearingTrackedOriginRestoresUnknownOreEligibility() {
-        InMemoryOreOriginRepository repository =
-            new InMemoryOreOriginRepository();
-        OreOriginTrackingService service = new OreOriginTrackingService(
-            repository
-        );
+    void clearingTrackedOriginRestoresNaturalOrigin() {
         service.reservePlayerPlacement(POSITION).orElseThrow().finish(true);
-        assertFalse(service.isEligibleForBiomeMultiplier(POSITION));
+        assertEquals(OreOriginType.PLAYER_PLACED, service.originTypeAt(POSITION));
 
         service.clearTrackedOrigins(List.of(POSITION));
 
-        assertTrue(service.isEligibleForBiomeMultiplier(POSITION));
+        assertEquals(OreOriginType.NATURAL, service.originTypeAt(POSITION));
     }
 
     @Test
     void clearingUnknownOriginIsSafe() {
-        OreOriginTrackingService service = new OreOriginTrackingService(
-            new InMemoryOreOriginRepository()
-        );
-
         service.clearTrackedOrigins(List.of(POSITION));
 
-        assertTrue(service.isEligibleForBiomeMultiplier(POSITION));
+        assertEquals(OreOriginType.NATURAL, service.originTypeAt(POSITION));
     }
 
     @Test
-    void moveTrackedOriginTransfersPlayerPlacedToDestination() {
-        InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
-        repository.save(new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED));
-        OreOriginTrackingService service = new OreOriginTrackingService(repository);
-
+    void movementTransfersPlayerPlacedMarkerToDestination() {
+        repository.placed.add(POSITION);
         BlockPosition destination = new BlockPosition(
             POSITION.world(),
             POSITION.x() + 1,
             POSITION.y(),
             POSITION.z()
         );
+
         service.reserveMovements(Map.of(POSITION, destination)).orElseThrow().finish(true);
 
         assertAll(
-            () -> assertTrue(repository.findByPosition(POSITION).isEmpty()),
-            () -> assertEquals(
-                new OreOrigin(destination, OreOriginType.PLAYER_PLACED),
-                repository.findByPosition(destination).orElseThrow()
-            ),
-            () -> assertFalse(service.isEligibleForBiomeMultiplier(destination))
+            () -> assertFalse(repository.isPlayerPlaced(POSITION)),
+            () -> assertTrue(repository.isPlayerPlaced(destination))
         );
     }
 
     @Test
-    void moveTrackedOriginTransfersNaturalToDestination() {
-        InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
-        repository.save(new OreOrigin(POSITION, OreOriginType.NATURAL));
-        OreOriginTrackingService service = new OreOriginTrackingService(repository);
-
+    void movingNaturalOreToAMarkedDestinationClearsTheMarker() {
         BlockPosition destination = new BlockPosition(
             POSITION.world(),
             POSITION.x(),
             POSITION.y() + 1,
             POSITION.z()
         );
+        repository.placed.add(destination);
+
         service.reserveMovements(Map.of(POSITION, destination)).orElseThrow().finish(true);
 
         assertAll(
-            () -> assertTrue(repository.findByPosition(POSITION).isEmpty()),
-            () -> assertEquals(
-                new OreOrigin(destination, OreOriginType.NATURAL),
-                repository.findByPosition(destination).orElseThrow()
-            ),
-            () -> assertTrue(service.isEligibleForBiomeMultiplier(destination))
+            () -> assertFalse(repository.isPlayerPlaced(POSITION)),
+            () -> assertEquals(OreOriginType.NATURAL, service.originTypeAt(destination))
         );
     }
 
     @Test
-    void moveTrackedOriginForUntrackedOreDoesNothing() {
-        InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
-        OreOriginTrackingService service = new OreOriginTrackingService(repository);
-
+    void movingNaturalOreLeavesBothPositionsUnmarked() {
         BlockPosition destination = new BlockPosition(
             POSITION.world(),
             POSITION.x(),
             POSITION.y(),
             POSITION.z() + 1
         );
+
         service.reserveMovements(Map.of(POSITION, destination)).orElseThrow().finish(true);
 
         assertAll(
-            () -> assertTrue(repository.findByPosition(POSITION).isEmpty()),
-            () -> assertTrue(repository.findByPosition(destination).isEmpty())
+            () -> assertFalse(repository.isPlayerPlaced(POSITION)),
+            () -> assertFalse(repository.isPlayerPlaced(destination))
         );
     }
 
-    private static final class InMemoryOreOriginRepository
-        implements OreOriginRepository
-    {
-
-        private final Map<BlockPosition, OreOrigin> origins = new HashMap<>();
-
-        private void save(OreOrigin origin) {
-            origins.put(origin.position(), origin);
-        }
+    private static final class InMemoryOreOriginRepository implements OreOriginRepository {
+        private final Set<BlockPosition> placed = new HashSet<>();
 
         @Override
-        public Optional<OreOrigin> findByPosition(BlockPosition position) {
-            return Optional.ofNullable(origins.get(position));
-        }
-
-        private void removeByPosition(BlockPosition position) {
-            origins.remove(position);
+        public boolean isPlayerPlaced(BlockPosition position) {
+            return placed.contains(position);
         }
 
         @Override
         public void clearTrackedOrigins(Collection<BlockPosition> positions) {
-            positions.forEach(this::removeByPosition);
+            placed.removeAll(positions);
         }
 
         @Override
         public Optional<WriteReservation> reserveWrite() {
-            return Optional.of(new WriteReservation(write -> {
-                write.removals().forEach(this::removeByPosition);
-                write.additions().forEach(this::save);
+            return Optional.of(new WriteReservation(change -> {
+                placed.removeAll(change.removals());
+                placed.addAll(change.additions());
             }));
         }
     }

@@ -5,18 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -61,15 +62,15 @@ class PaperOreRemovalListenerTest {
         listener.onBlockBreak(breakEvent());
         listener.onBlockBreak(breakEvent(NEARBY, material::get));
 
-        assertFalse(origins.isEligibleForBiomeMultiplier(POSITION));
-        assertFalse(origins.isEligibleForBiomeMultiplier(NEARBY));
+        assertEquals(OreOriginType.PLAYER_PLACED, origins.originTypeAt(POSITION));
+        assertEquals(OreOriginType.PLAYER_PLACED, origins.originTypeAt(NEARBY));
         assertEquals(changesBeforeBreaks, repository.changes);
         material.set(Material.AIR);
         runNextTick();
 
         assertEquals(changesBeforeBreaks + 1, repository.changes);
-        assertTrue(origins.originAt(POSITION).isEmpty());
-        assertTrue(origins.originAt(NEARBY).isEmpty());
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(POSITION));
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(NEARBY));
     }
 
     @Test
@@ -85,7 +86,7 @@ class PaperOreRemovalListenerTest {
         runNextTick();
 
         assertEquals(List.of(List.of(POSITION)), repository.removalBatches);
-        assertTrue(origins.originAt(POSITION).isEmpty());
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(POSITION));
         assertEquals(2, repository.changes);
     }
 
@@ -102,11 +103,11 @@ class PaperOreRemovalListenerTest {
         nearbyMaterial.set(Material.AIR);
         due.run();
 
-        assertTrue(origins.originAt(POSITION).isEmpty());
-        assertTrue(origins.originAt(NEARBY).isPresent());
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(POSITION));
+        assertEquals(OreOriginType.PLAYER_PLACED, origins.originTypeAt(NEARBY));
         assertEquals(3, repository.changes);
         runNextTick();
-        assertTrue(origins.originAt(NEARBY).isEmpty());
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(NEARBY));
         assertEquals(4, repository.changes);
     }
 
@@ -116,11 +117,11 @@ class PaperOreRemovalListenerTest {
         listener.onBlockBreak(breakEvent());
         material.set(Material.AIR);
 
-        assertFalse(origins.isEligibleForBiomeMultiplier(POSITION));
+        assertEquals(OreOriginType.PLAYER_PLACED, origins.originTypeAt(POSITION));
         runNextTick();
 
         assertEquals(Material.DEEPSLATE_DIAMOND_ORE, material.get());
-        assertTrue(origins.isEligibleForBiomeMultiplier(POSITION));
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(POSITION));
         assertEquals(2, repository.changes);
     }
 
@@ -131,10 +132,10 @@ class PaperOreRemovalListenerTest {
         scheduled.removeFirst().task().run();
 
         assertEquals(1L, scheduled.getFirst().delay());
-        assertTrue(origins.originAt(POSITION).isPresent());
+        assertEquals(OreOriginType.PLAYER_PLACED, origins.originTypeAt(POSITION));
         assertEquals(1, repository.changes);
         runNextTick();
-        assertTrue(origins.originAt(POSITION).isEmpty());
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(POSITION));
         assertEquals(2, repository.changes);
     }
 
@@ -144,11 +145,11 @@ class PaperOreRemovalListenerTest {
         event.setDropItems(false);
 
         listener.onBlockBreak(event);
-        assertTrue(origins.originAt(POSITION).isPresent());
+        assertEquals(OreOriginType.PLAYER_PLACED, origins.originTypeAt(POSITION));
         material.set(Material.AIR);
         runNextTick();
 
-        assertTrue(origins.originAt(POSITION).isEmpty());
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(POSITION));
         assertFalse(event.isDropItems());
     }
 
@@ -161,7 +162,7 @@ class PaperOreRemovalListenerTest {
         material.set(Material.AIR);
         runNextTick();
 
-        assertTrue(origins.originAt(POSITION).isPresent());
+        assertEquals(OreOriginType.PLAYER_PLACED, origins.originTypeAt(POSITION));
         assertEquals(1, repository.changes);
     }
 
@@ -173,7 +174,7 @@ class PaperOreRemovalListenerTest {
 
         runNextTick();
 
-        assertTrue(origins.originAt(POSITION).isPresent());
+        assertEquals(OreOriginType.PLAYER_PLACED, origins.originTypeAt(POSITION));
         assertEquals(1, repository.changes);
     }
 
@@ -201,20 +202,19 @@ class PaperOreRemovalListenerTest {
         material.set(Material.AIR);
         material.set(Material.IRON_ORE);
 
-        assertTrue(origins.isEligibleForBiomeMultiplier(POSITION));
-        assertTrue(origins.originAt(POSITION).isEmpty());
-        assertTrue(origins.originAt(NEARBY).isEmpty());
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(POSITION));
+        assertEquals(OreOriginType.NATURAL, origins.originTypeAt(NEARBY));
         assertEquals(List.of(ore, otherOre).size(), event.blockList().size());
     }
 
     private static final class RecordingOriginRepository implements OreOriginRepository {
-        private final Map<BlockPosition, OreOrigin> placed = new HashMap<>();
+        private final Set<BlockPosition> placed = new HashSet<>();
         private final List<List<BlockPosition>> removalBatches = new ArrayList<>();
         private int changes;
 
         @Override
-        public Optional<OreOrigin> findByPosition(BlockPosition position) {
-            return Optional.ofNullable(placed.get(position));
+        public boolean isPlayerPlaced(BlockPosition position) {
+            return placed.contains(position);
         }
 
         @Override
@@ -227,12 +227,12 @@ class PaperOreRemovalListenerTest {
             return Optional.of(new WriteReservation(write -> applyChange(write.removals(), write.additions())));
         }
 
-        private void applyChange(Collection<BlockPosition> removals, Collection<OreOrigin> additions) {
+        private void applyChange(Collection<BlockPosition> removals, Collection<BlockPosition> additions) {
             if (removals.isEmpty() && additions.isEmpty()) return;
             changes++;
             if (!removals.isEmpty()) removalBatches.add(List.copyOf(removals));
-            removals.forEach(placed::remove);
-            additions.forEach(origin -> placed.put(origin.position(), origin));
+            placed.removeAll(removals);
+            placed.addAll(additions);
         }
     }
 

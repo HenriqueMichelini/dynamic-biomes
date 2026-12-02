@@ -2,6 +2,7 @@ package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.infrastructure.PaperOreMaterialMapper;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.util.List;
@@ -29,7 +30,7 @@ public final class PaperOreRemovalListener implements Listener {
         if (!PaperOreMaterialMapper.isSupportedOre(block.getType())) return;
 
         BlockPosition position = positionOf(block);
-        if (originTracking.originAt(position).isEmpty()) return;
+        if (originTracking.originTypeAt(position) != OreOriginType.PLAYER_PLACED) return;
 
         // The captured drop event still needs the original ore origin for this break.
         breakCleanup.defer(event, position);

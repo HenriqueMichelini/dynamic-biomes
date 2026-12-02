@@ -6,7 +6,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.Unsuppo
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.UnsupportedOreDropConfigurationException;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginQuery;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import java.util.Objects;
@@ -15,16 +15,16 @@ import java.util.Optional;
 public final class OreInspectionService {
     private final BiomeResolver biomeResolver;
     private final OreDropPolicyProvider policyProvider;
-    private final OreOriginTrackingService originTracking;
+    private final OreOriginQuery originQuery;
 
     public OreInspectionService(
         BiomeResolver biomeResolver,
         OreDropPolicyProvider policyProvider,
-        OreOriginTrackingService originTracking
+        OreOriginQuery originQuery
     ) {
         this.biomeResolver = Objects.requireNonNull(biomeResolver);
         this.policyProvider = Objects.requireNonNull(policyProvider);
-        this.originTracking = Objects.requireNonNull(originTracking);
+        this.originQuery = Objects.requireNonNull(originQuery);
     }
 
     public Inspection inspect(BlockPosition position, OreKind oreKind) {
@@ -32,11 +32,11 @@ public final class OreInspectionService {
         try {
             biomeId = biomeResolver.resolve(position).biomeId();
         } catch (UnsupportedBiomeException exception) {
-            return new UnsupportedBiome(exception.biomeId(), originTracking.originTypeAt(position));
+            return new UnsupportedBiome(exception.biomeId(), originQuery.originTypeAt(position));
         }
 
         boolean policySupported = hasPolicyRule(biomeId, oreKind);
-        return new SupportedBiome(biomeId, policySupported, originTracking.originTypeAt(position));
+        return new SupportedBiome(biomeId, policySupported, originQuery.originTypeAt(position));
     }
 
     private boolean hasPolicyRule(BiomeId biomeId, OreKind oreKind) {

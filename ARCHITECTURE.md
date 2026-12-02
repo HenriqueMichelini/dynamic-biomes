@@ -289,8 +289,8 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │       └── PaperOreMaterialMapper.java
 │   ├── origin/
 │   │   ├── domain/
-│   │   │   ├── OreOrigin.java
 │   │   │   ├── OreOriginChange.java
+│   │   │   ├── OreOriginQuery.java
 │   │   │   ├── OreOriginRepository.java
 │   │   │   └── OreOriginType.java
 │   │   ├── application/
@@ -476,13 +476,14 @@ Dynamic state must not contain ore, crop, or animal rule results.
 
 ### 8.3 Ore Origin Separate from Ore Drops
 
-- `ore/origin` owns origin state and origin persistence (`OreOrigin`, `OreOriginRepository`).
+- `ore/origin` owns player-placed position markers and their persistence through
+  `OreOriginRepository`.
 - Paper listeners for ore placement, movement, and removal live in `ore/origin/infrastructure`.
-- `ore/drops` consumes ore origin data but does not own origin tracking.
-- `OreOrigin` uses pure domain types only; no Bukkit imports.
-- `OreOriginChange` describes an immutable set of removals and additions.
-  The Paper adapter owns event admission and the repository adapter owns the
-  live index and ordered persistence.
+- `ore/drops` reads origin through the `OreOriginQuery` port. The query resolves
+  unmarked positions as `NATURAL`.
+- `OreOriginChange` describes immutable sets of player-placed marker removals and
+  additions. The Paper adapter owns event admission and the repository adapter
+  owns the live index and ordered persistence.
 
 ### 8.4 Crop Performance Owns Crop Environmental Interpretation
 
@@ -841,8 +842,9 @@ commits the import with the schema version. The source YAML is preserved.
 The importer uses the file's UTF-8 byte length as the upper bound for YAML
 code points so it can read snapshots larger than the YAML library's default.
 
-Drop eligibility uses one set lookup. Ore placement and pistons moving ore
-reserve write capacity at `HIGHEST` or cancel if capacity is exhausted.
+Drop eligibility and inspection each use one set lookup through `OreOriginQuery`.
+Ore placement and pistons moving ore reserve write capacity at `HIGHEST` or
+cancel if capacity is exhausted.
 Each reservation owns one slot and rejects repeated completion before planning
 or changing the live index. At `MONITOR`, accepted events plan against the
 current live membership so changes from nested events are included.
@@ -876,7 +878,7 @@ pending changes.
 A hard crash can lose uncommitted changes.
 
 Ore inspection delegates to `OreInspectionService` for biome policy and origin
-lookup. It reports the recorded origin even when a biome has no profile and
+lookup. It reports the resolved origin even when a biome has no profile and
 the policy check is skipped. The diagnostic renders the result without rolling
 a multiplier.
 

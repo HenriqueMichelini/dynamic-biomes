@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
+/** One change to the set of player-placed markers. Apply removals before additions. */
 public record OreOriginChange(Set<BlockPosition> removals, Set<BlockPosition> additions) {
     public static final OreOriginChange NONE = new OreOriginChange(Set.of(), Set.of());
 

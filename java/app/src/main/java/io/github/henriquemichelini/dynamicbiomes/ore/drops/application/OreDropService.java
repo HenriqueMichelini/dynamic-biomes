@@ -9,14 +9,14 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicyP
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropQuantityCalculator;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.UnsupportedOreDropConfigurationException;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 
 public final class OreDropService {
 
-    private final OreOriginTrackingService originTracking;
+    private final OreOriginQuery originQuery;
     private final BiomeResolver biomeResolver;
     private final OreDropPolicyProvider policyProvider;
     private final CurrentSeasonQuery currentSeasonQuery;
@@ -24,14 +24,14 @@ public final class OreDropService {
     private final OreDropQuantityCalculator quantityCalculator;
 
     public OreDropService(
-        OreOriginTrackingService originTracking,
+        OreOriginQuery originQuery,
         BiomeResolver biomeResolver,
         OreDropPolicyProvider policyProvider,
         CurrentSeasonQuery currentSeasonQuery,
         OreDropMultiplierCalculator multiplierCalculator,
         OreDropQuantityCalculator quantityCalculator
     ) {
-        this.originTracking = originTracking;
+        this.originQuery = originQuery;
         this.biomeResolver = biomeResolver;
         this.policyProvider = policyProvider;
         this.currentSeasonQuery = currentSeasonQuery;
@@ -53,7 +53,7 @@ public final class OreDropService {
         int vanillaFortuneQuantity,
         int maximumQuantity
     ) {
-        if (!originTracking.isEligibleForBiomeMultiplier(position)) {
+        if (!originQuery.originTypeAt(position).isEligibleForBiomeBasedMultiplier()) {
             return vanillaFortuneQuantity;
         }
 

@@ -25,18 +25,18 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropSeasona
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.UnsupportedOreDropConfigurationException;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -246,7 +246,7 @@ class PaperOreBreakListenerTest {
 
     @Test
     void leavesPlayerPlacedOriginAndDropsUnchanged() {
-        repository.save(new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED));
+        repository.markPlaced(POSITION);
         PaperOreBreakListener listener = listener(2.0);
 
         BlockDropItemEvent event = dropEvent(Material.DIAMOND_ORE, item(Material.DIAMOND, 1));
@@ -256,7 +256,7 @@ class PaperOreBreakListenerTest {
         assertEquals(1, event.getItems().getFirst().getItemStack().getAmount());
         assertNull(resolvedPosition);
         assertTrue(notifications.isEmpty());
-        assertTrue(repository.findByPosition(POSITION).isPresent());
+        assertTrue(repository.isPlayerPlaced(POSITION));
     }
 
     @Test
@@ -405,31 +405,27 @@ class PaperOreBreakListenerTest {
     }
 
     private static final class RecordingOriginRepository implements OreOriginRepository {
-        private OreOrigin origin;
+        private final Set<BlockPosition> placed = new HashSet<>();
 
-        private void save(OreOrigin origin) {
-            this.origin = origin;
+        private void markPlaced(BlockPosition position) {
+            placed.add(position);
         }
 
         @Override
-        public Optional<OreOrigin> findByPosition(BlockPosition position) {
-            return Optional.ofNullable(origin);
-        }
-
-        private void removeByPosition(BlockPosition position) {
-            origin = null;
+        public boolean isPlayerPlaced(BlockPosition position) {
+            return placed.contains(position);
         }
 
         @Override
         public void clearTrackedOrigins(Collection<BlockPosition> positions) {
-            positions.forEach(this::removeByPosition);
+            placed.removeAll(positions);
         }
 
         @Override
         public Optional<WriteReservation> reserveWrite() {
             return Optional.of(new WriteReservation(write -> {
-                write.removals().forEach(this::removeByPosition);
-                write.additions().forEach(this::save);
+                placed.removeAll(write.removals());
+                placed.addAll(write.additions());
             }));
         }
     }

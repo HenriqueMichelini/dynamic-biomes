@@ -19,13 +19,10 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropMultipl
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropOreRule;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicy;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginQuery;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
-import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,20 +49,18 @@ class OreInspectionServiceTest {
 
     @Test
     void reportsPlayerPlacedOreWithoutMutatingItsOrigin() {
-        ReadOnlyOriginRepository repository = new ReadOnlyOriginRepository(
-            Optional.of(new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED))
-        );
+        ReadOnlyOriginQuery query = new ReadOnlyOriginQuery(OreOriginType.PLAYER_PLACED);
 
-        SupportedBiome result = (SupportedBiome) service(repository).inspect(POSITION, IRON_ORE);
+        SupportedBiome result = (SupportedBiome) service(query).inspect(POSITION, IRON_ORE);
 
         assertEquals(new SupportedBiome(FOREST, true, OreOriginType.PLAYER_PLACED), result);
         assertFalse(result.eligibleForMultiplier());
-        assertEquals(1, repository.reads);
+        assertEquals(1, query.reads);
     }
 
     @Test
     void reportsNaturalOreEligibilityOnlyWhenRuleExists() {
-        OreInspectionService service = service(new ReadOnlyOriginRepository(Optional.empty()));
+        OreInspectionService service = service(new ReadOnlyOriginQuery(OreOriginType.NATURAL));
 
         SupportedBiome supported = (SupportedBiome) service.inspect(POSITION, IRON_ORE);
         SupportedBiome unsupported = (SupportedBiome) service.inspect(POSITION, COPPER_ORE);
@@ -78,15 +73,15 @@ class OreInspectionServiceTest {
 
     @Test
     void unsupportedBiomeReadsOriginWithoutCheckingPolicy() {
-        ReadOnlyOriginRepository repository = new ReadOnlyOriginRepository(Optional.empty());
+        ReadOnlyOriginQuery query = new ReadOnlyOriginQuery(OreOriginType.NATURAL);
         OreInspectionService service = new OreInspectionService(
             position -> { throw new UnsupportedBiomeException("Unknown biome"); },
             biomeId -> { throw new AssertionError("Policy must be skipped"); },
-            new OreOriginTrackingService(repository)
+            query
         );
 
         assertEquals(new UnsupportedBiome(Optional.empty(), OreOriginType.NATURAL), service.inspect(POSITION, IRON_ORE));
-        assertEquals(1, repository.reads);
+        assertEquals(1, query.reads);
     }
 
     @Test
@@ -94,13 +89,13 @@ class OreInspectionServiceTest {
         OreInspectionService service = new OreInspectionService(
             position -> FOREST_CONTEXT,
             biomeId -> { throw new IllegalStateException("Configuration corrupt"); },
-            new OreOriginTrackingService(new ReadOnlyOriginRepository(Optional.empty()))
+            position -> OreOriginType.NATURAL
         );
 
         assertThrows(IllegalStateException.class, () -> service.inspect(POSITION, IRON_ORE));
     }
 
-    private static OreInspectionService service(ReadOnlyOriginRepository repository) {
+    private static OreInspectionService service(OreOriginQuery query) {
         return new OreInspectionService(
             position -> {
                 assertEquals(POSITION, position);
@@ -110,33 +105,23 @@ class OreInspectionServiceTest {
                 biomeId,
                 Map.of(IRON_ORE, new OreDropOreRule(new OreDropMultiplierRange(1.0, 2.0), Map.of()))
             ),
-            new OreOriginTrackingService(repository)
+            query
         );
     }
 
-    private static final class ReadOnlyOriginRepository implements OreOriginRepository {
-        private final Optional<OreOrigin> origin;
+    private static final class ReadOnlyOriginQuery implements OreOriginQuery {
+        private final OreOriginType origin;
         private int reads;
 
-        private ReadOnlyOriginRepository(Optional<OreOrigin> origin) {
+        private ReadOnlyOriginQuery(OreOriginType origin) {
             this.origin = origin;
         }
 
         @Override
-        public Optional<OreOrigin> findByPosition(BlockPosition position) {
+        public OreOriginType originTypeAt(BlockPosition position) {
             assertEquals(POSITION, position);
             reads++;
             return origin;
-        }
-
-        @Override
-        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
-            throw new AssertionError("Inspection must not remove origins");
-        }
-
-        @Override
-        public Optional<WriteReservation> reserveWrite() {
-            throw new AssertionError("Inspection must not reserve writes");
         }
     }
 }

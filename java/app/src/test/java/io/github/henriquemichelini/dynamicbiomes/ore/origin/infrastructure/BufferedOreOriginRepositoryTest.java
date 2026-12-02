@@ -1,13 +1,13 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository.Write;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginChange;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.nio.file.Path;
@@ -44,10 +44,10 @@ class BufferedOreOriginRepositoryTest {
 
             assertThrows(IllegalStateException.class, () -> cancelled.finish(true));
             assertThrows(IllegalStateException.class, () -> cancelled.finish(false));
-            assertTrue(tracking.isEligibleForBiomeMultiplier(first));
+            assertEquals(OreOriginType.NATURAL, tracking.originTypeAt(first));
             assertTrue(tracking.reservePlayerPlacement(first).isEmpty());
             pending.finish(true);
-            assertFalse(tracking.isEligibleForBiomeMultiplier(second));
+            assertEquals(OreOriginType.PLAYER_PLACED, tracking.originTypeAt(second));
         } finally {
             repository.stop();
         }
@@ -69,7 +69,7 @@ class BufferedOreOriginRepositoryTest {
             var empty = repository.reserveWrite().orElseThrow();
             assertThrows(IllegalStateException.class, failed::cancel);
             assertTrue(repository.reserveWrite().isEmpty());
-            empty.finish(() -> Write.NONE);
+            empty.finish(() -> OreOriginChange.NONE);
 
             var next = repository.reserveWrite().orElseThrow();
             assertThrows(IllegalStateException.class, () -> empty.finish(() -> {
@@ -100,13 +100,13 @@ class BufferedOreOriginRepositoryTest {
             try (var lock = source.getConnection(); var statement = lock.createStatement()) {
                 statement.execute("BEGIN IMMEDIATE");
                 tracking.reservePlayerPlacement(position).orElseThrow().finish(true);
-                assertFalse(tracking.isEligibleForBiomeMultiplier(position));
-                assertTrue(tracking.isEligibleForBiomeMultiplier(otherPosition));
+                assertEquals(OreOriginType.PLAYER_PLACED, tracking.originTypeAt(position));
+                assertEquals(OreOriginType.NATURAL, tracking.originTypeAt(otherPosition));
                 assertTrue(tracking.reservePlayerPlacement(otherPosition).isEmpty());
 
                 await(() -> repository.diagnostics().writeFailures() > 0);
                 tracking.clearTrackedOrigins(Set.of(position));
-                assertTrue(tracking.isEligibleForBiomeMultiplier(position));
+                assertEquals(OreOriginType.NATURAL, tracking.originTypeAt(position));
                 assertTrue(tracking.reservePlayerPlacement(position).isEmpty());
                 assertEquals(1, repository.diagnostics().deferredRemovals());
                 statement.execute("ROLLBACK");
@@ -173,7 +173,7 @@ class BufferedOreOriginRepositoryTest {
             assertTrue(tracking.reservePlayerPlacement(replacement).isEmpty());
             assertTrue(tracking.reserveMovements(Map.of(replacement, original)).isEmpty());
             tracking.clearTrackedOrigins(Set.of(replacement));
-            assertTrue(tracking.isEligibleForBiomeMultiplier(replacement));
+            assertEquals(OreOriginType.NATURAL, tracking.originTypeAt(replacement));
             assertEquals(1, repository.diagnostics().deferredRemovals());
             reservation.finish(true);
         } finally {

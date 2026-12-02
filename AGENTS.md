@@ -98,8 +98,8 @@ See `ARCHITECTURE.md` Section 8.3 for structural ownership.
 
 Additional runtime rules:
 
-- `ore/origin` owns `OreOrigin`, `OreOriginRepository`, origin tracking, cleanup, and origin persistence.
-- `ore/drops` may consume origin eligibility but must not own origin tracking.
+- `ore/origin` owns `OreOriginQuery`, `OreOriginRepository`, and the tracking, cleanup, and persistence of player-placed position markers.
+- `ore/drops` uses the read-only query for drop eligibility and inspection. Unmarked positions resolve as natural.
 - `PaperOrePlaceListener` belongs in `ore/origin/infrastructure`.
 - `PaperOreBreakListener` belongs in `ore/drops/infrastructure`.
 - Construct `YamlOreDropPolicyProvider` to validate and snapshot `ore-drops.yml`.

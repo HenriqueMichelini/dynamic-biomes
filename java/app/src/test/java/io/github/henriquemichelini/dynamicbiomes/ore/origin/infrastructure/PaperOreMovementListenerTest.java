@@ -1,20 +1,19 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.lang.reflect.Proxy;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -41,7 +40,7 @@ class PaperOreMovementListenerTest {
         InMemoryOreOriginRepository repository =
             new InMemoryOreOriginRepository();
 
-        repository.save(new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED));
+        repository.markPlaced(SOURCE);
 
         PaperOreMovementListener listener = listener(repository);
 
@@ -58,18 +57,15 @@ class PaperOreMovementListenerTest {
         );
         dispatchExtend(listener, event);
 
-        assertTrue(repository.findByPosition(SOURCE).isEmpty());
-        assertEquals(
-            new OreOrigin(destination, OreOriginType.PLAYER_PLACED),
-            repository.findByPosition(destination).orElseThrow()
-        );
+        assertFalse(repository.isPlayerPlaced(SOURCE));
+        assertTrue(repository.isPlayerPlaced(destination));
     }
 
     @Test
     void pistonExtendMovesTrackedConfiguredNonIronOre() {
         InMemoryOreOriginRepository repository =
             new InMemoryOreOriginRepository();
-        repository.save(new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED));
+        repository.markPlaced(SOURCE);
         PaperOreMovementListener listener = listener(repository);
 
         BlockPosition destination = new BlockPosition(
@@ -85,11 +81,8 @@ class PaperOreMovementListenerTest {
         );
         dispatchExtend(listener, event);
 
-        assertTrue(repository.findByPosition(SOURCE).isEmpty());
-        assertEquals(
-            new OreOrigin(destination, OreOriginType.PLAYER_PLACED),
-            repository.findByPosition(destination).orElseThrow()
-        );
+        assertFalse(repository.isPlayerPlaced(SOURCE));
+        assertTrue(repository.isPlayerPlaced(destination));
     }
 
     @Test
@@ -111,8 +104,8 @@ class PaperOreMovementListenerTest {
         );
         dispatchExtend(listener, event);
 
-        assertTrue(repository.findByPosition(SOURCE).isEmpty());
-        assertTrue(repository.findByPosition(destination).isEmpty());
+        assertFalse(repository.isPlayerPlaced(SOURCE));
+        assertFalse(repository.isPlayerPlaced(destination));
     }
 
     @Test
@@ -120,7 +113,7 @@ class PaperOreMovementListenerTest {
         InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
         BlockPosition next = new BlockPosition(SOURCE.world(), SOURCE.x(), SOURCE.y(), SOURCE.z() - 1);
         BlockPosition last = new BlockPosition(SOURCE.world(), SOURCE.x(), SOURCE.y(), SOURCE.z() - 2);
-        repository.save(new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED));
+        repository.markPlaced(SOURCE);
         BlockPistonExtendEvent event = new BlockPistonExtendEvent(
             pistonBlock(),
             List.of(movedBlock(Material.IRON_ORE, SOURCE), movedBlock(Material.DIAMOND_ORE, next)),
@@ -129,16 +122,16 @@ class PaperOreMovementListenerTest {
 
         dispatchExtend(listener(repository), event);
 
-        assertTrue(repository.findByPosition(SOURCE).isEmpty());
-        assertEquals(Optional.of(new OreOrigin(next, OreOriginType.PLAYER_PLACED)), repository.findByPosition(next));
-        assertTrue(repository.findByPosition(last).isEmpty());
+        assertFalse(repository.isPlayerPlaced(SOURCE));
+        assertTrue(repository.isPlayerPlaced(next));
+        assertFalse(repository.isPlayerPlaced(last));
     }
 
     @Test
     void pistonExtendIgnoresNonOreBlocks() {
         InMemoryOreOriginRepository repository =
             new InMemoryOreOriginRepository();
-        repository.save(new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED));
+        repository.markPlaced(SOURCE);
         PaperOreMovementListener listener = listener(repository);
 
         BlockPosition destination = new BlockPosition(
@@ -154,18 +147,15 @@ class PaperOreMovementListenerTest {
         );
         dispatchExtend(listener, event);
 
-        assertEquals(
-            new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED),
-            repository.findByPosition(SOURCE).orElseThrow()
-        );
-        assertTrue(repository.findByPosition(destination).isEmpty());
+        assertTrue(repository.isPlayerPlaced(SOURCE));
+        assertFalse(repository.isPlayerPlaced(destination));
     }
 
     @Test
     void pistonRetractUsesTheMovementDirectionReportedByPaper() {
         InMemoryOreOriginRepository repository =
             new InMemoryOreOriginRepository();
-        repository.save(new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED));
+        repository.markPlaced(SOURCE);
         PaperOreMovementListener listener = listener(repository);
 
         BlockPosition destination = new BlockPosition(
@@ -182,18 +172,14 @@ class PaperOreMovementListenerTest {
         listener.onPistonRetract(event);
         listener.onPistonRetractFinished(event);
 
-        assertTrue(repository.findByPosition(SOURCE).isEmpty());
-        assertEquals(
-            new OreOrigin(destination, OreOriginType.PLAYER_PLACED),
-            repository.findByPosition(destination).orElseThrow()
-        );
+        assertFalse(repository.isPlayerPlaced(SOURCE));
+        assertTrue(repository.isPlayerPlaced(destination));
     }
 
     @Test
     void cancelsMovementBeforeChangingTheOriginsWhenTheQueueIsFull() {
         InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
-        OreOrigin origin = new OreOrigin(SOURCE, OreOriginType.PLAYER_PLACED);
-        repository.save(origin);
+        repository.markPlaced(SOURCE);
         repository.failWrites = true;
         BlockPistonExtendEvent event = new BlockPistonExtendEvent(
             pistonBlock(),
@@ -204,7 +190,7 @@ class PaperOreMovementListenerTest {
         dispatchExtend(listener(repository), event);
 
         assertTrue(event.isCancelled());
-        assertEquals(Optional.of(origin), repository.findByPosition(SOURCE));
+        assertTrue(repository.isPlayerPlaced(SOURCE));
     }
 
     private static void dispatchExtend(PaperOreMovementListener listener, BlockPistonExtendEvent event) {
@@ -259,33 +245,29 @@ class PaperOreMovementListenerTest {
         implements OreOriginRepository
     {
 
-        private final Map<BlockPosition, OreOrigin> origins = new HashMap<>();
+        private final Set<BlockPosition> placed = new HashSet<>();
         private boolean failWrites;
 
-        private void save(OreOrigin origin) {
-            origins.put(origin.position(), origin);
+        private void markPlaced(BlockPosition position) {
+            placed.add(position);
         }
 
         @Override
-        public Optional<OreOrigin> findByPosition(BlockPosition position) {
-            return Optional.ofNullable(origins.get(position));
-        }
-
-        private void removeByPosition(BlockPosition position) {
-            origins.remove(position);
+        public boolean isPlayerPlaced(BlockPosition position) {
+            return placed.contains(position);
         }
 
         @Override
         public void clearTrackedOrigins(Collection<BlockPosition> positions) {
-            positions.forEach(this::removeByPosition);
+            placed.removeAll(positions);
         }
 
         @Override
         public Optional<WriteReservation> reserveWrite() {
             if (failWrites) return Optional.empty();
             return Optional.of(new WriteReservation(write -> {
-                write.removals().forEach(this::removeByPosition);
-                write.additions().forEach(this::save);
+                placed.removeAll(write.removals());
+                placed.addAll(write.additions());
             }));
         }
     }

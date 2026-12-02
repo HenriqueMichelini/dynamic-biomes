@@ -20,19 +20,13 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicy;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.UnsupportedOreDropConfigurationException;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -60,12 +54,11 @@ class OreInspectDiagnosticTest {
     void reportsSupportedNaturalOreDiagnostics() {
         RecordingSender sender = new RecordingSender();
         Block target = block(Material.IRON_ORE);
-        InMemoryOreOriginRepository originRepository =
-            new InMemoryOreOriginRepository();
+        OreOriginType origin = OreOriginType.NATURAL;
         OreInspectDiagnostic command = command(
             position -> new BiomeContext(FOREST, profileFor(FOREST)),
             biomeId -> policyFor(biomeId, IRON_ORE),
-            originRepository
+            origin
         );
 
         boolean handled = command.inspect(sender.commandSender(), target);
@@ -81,20 +74,17 @@ class OreInspectDiagnosticTest {
             ),
             sender.messages
         );
-        assertTrue(originRepository.savedOrigins.isEmpty());
-        assertTrue(originRepository.removedPositions.isEmpty());
     }
 
     @Test
     void reportsPolicySupportForConfiguredNonIronOreDiagnostics() {
         RecordingSender sender = new RecordingSender();
         Block target = block(Material.DEEPSLATE_DIAMOND_ORE);
-        InMemoryOreOriginRepository originRepository =
-            new InMemoryOreOriginRepository();
+        OreOriginType origin = OreOriginType.NATURAL;
         OreInspectDiagnostic command = command(
             position -> new BiomeContext(FOREST, profileFor(FOREST)),
             biomeId -> policyFor(biomeId, DEEPSLATE_DIAMOND_ORE),
-            originRepository
+            origin
         );
 
         boolean handled = command.inspect(sender.commandSender(), target);
@@ -110,24 +100,17 @@ class OreInspectDiagnosticTest {
             ),
             sender.messages
         );
-        assertTrue(originRepository.savedOrigins.isEmpty());
-        assertTrue(originRepository.removedPositions.isEmpty());
     }
 
     @Test
     void reportsPlayerPlacedOreAsIneligible() {
         RecordingSender sender = new RecordingSender();
         Block target = block(Material.IRON_ORE);
-        InMemoryOreOriginRepository originRepository =
-            new InMemoryOreOriginRepository();
-        originRepository.save(
-            new OreOrigin(TARGET_POSITION, OreOriginType.PLAYER_PLACED)
-        );
-        originRepository.clearMutations();
+        OreOriginType origin = OreOriginType.PLAYER_PLACED;
         OreInspectDiagnostic command = command(
             position -> new BiomeContext(FOREST, profileFor(FOREST)),
             biomeId -> policyFor(biomeId, IRON_ORE),
-            originRepository
+            origin
         );
 
         boolean handled = command.inspect(sender.commandSender(), target);
@@ -143,20 +126,13 @@ class OreInspectDiagnosticTest {
             ),
             sender.messages
         );
-        assertTrue(originRepository.savedOrigins.isEmpty());
-        assertTrue(originRepository.removedPositions.isEmpty());
     }
 
     @Test
-    void reportsUnsupportedPolicyAsIneligibleWithoutMutatingOriginState() {
+    void reportsUnsupportedPolicyAsIneligible() {
         RecordingSender sender = new RecordingSender();
         Block target = block(Material.IRON_ORE);
-        InMemoryOreOriginRepository originRepository =
-            new InMemoryOreOriginRepository();
-        originRepository.save(
-            new OreOrigin(TARGET_POSITION, OreOriginType.PLAYER_PLACED)
-        );
-        originRepository.clearMutations();
+        OreOriginType origin = OreOriginType.PLAYER_PLACED;
         OreInspectDiagnostic command = command(
             position -> new BiomeContext(FOREST, profileFor(FOREST)),
             biomeId -> {
@@ -164,7 +140,7 @@ class OreInspectDiagnosticTest {
                     "Missing ore drop policy for biome: " + biomeId.value()
                 );
             },
-            originRepository
+            origin
         );
 
         boolean handled = command.inspect(sender.commandSender(), target);
@@ -180,20 +156,17 @@ class OreInspectDiagnosticTest {
             ),
             sender.messages
         );
-        assertTrue(originRepository.savedOrigins.isEmpty());
-        assertTrue(originRepository.removedPositions.isEmpty());
     }
 
     @Test
-    void reportsUnsupportedOreRuleAsIneligibleWithoutMutatingOriginState() {
+    void reportsUnsupportedOreRuleAsIneligible() {
         RecordingSender sender = new RecordingSender();
         Block target = block(Material.IRON_ORE);
-        InMemoryOreOriginRepository originRepository =
-            new InMemoryOreOriginRepository();
+        OreOriginType origin = OreOriginType.NATURAL;
         OreInspectDiagnostic command = command(
             position -> new BiomeContext(FOREST, profileFor(FOREST)),
             biomeId -> policyFor(biomeId, DEEPSLATE_DIAMOND_ORE),
-            originRepository
+            origin
         );
 
         boolean handled = command.inspect(sender.commandSender(), target);
@@ -209,8 +182,6 @@ class OreInspectDiagnosticTest {
             ),
             sender.messages
         );
-        assertTrue(originRepository.savedOrigins.isEmpty());
-        assertTrue(originRepository.removedPositions.isEmpty());
     }
 
     @Test
@@ -219,10 +190,7 @@ class OreInspectDiagnosticTest {
         Block target = block(Material.IRON_ORE);
         CountingOreDropPolicyProvider policyProvider =
             new CountingOreDropPolicyProvider();
-        InMemoryOreOriginRepository originRepository =
-            new InMemoryOreOriginRepository();
-        originRepository.save(new OreOrigin(TARGET_POSITION, OreOriginType.PLAYER_PLACED));
-        originRepository.clearMutations();
+        OreOriginType origin = OreOriginType.PLAYER_PLACED;
         BiomeId biomeId = new BiomeId("minecraft:dripstone_caves");
         OreInspectDiagnostic command = command(
             position -> {
@@ -232,7 +200,7 @@ class OreInspectDiagnosticTest {
                 );
             },
             policyProvider,
-            originRepository
+            origin
         );
 
         boolean handled = command.inspect(sender.commandSender(), target);
@@ -249,8 +217,6 @@ class OreInspectDiagnosticTest {
             sender.messages
         );
         assertEquals(0, policyProvider.readCount);
-        assertTrue(originRepository.savedOrigins.isEmpty());
-        assertTrue(originRepository.removedPositions.isEmpty());
     }
 
     @Test
@@ -263,7 +229,7 @@ class OreInspectDiagnosticTest {
         OreInspectDiagnostic command = command(
             biomeResolver,
             policyProvider,
-            new InMemoryOreOriginRepository()
+            OreOriginType.NATURAL
         );
 
         boolean handled = command.inspect(sender.commandSender(), target);
@@ -277,13 +243,16 @@ class OreInspectDiagnosticTest {
     private static OreInspectDiagnostic command(
         BiomeResolver biomeResolver,
         OreDropPolicyProvider policyProvider,
-        InMemoryOreOriginRepository originRepository
+        OreOriginType origin
     ) {
         return new OreInspectDiagnostic(
             new OreInspectionService(
                 biomeResolver,
                 policyProvider,
-                new OreOriginTrackingService(originRepository)
+                position -> {
+                    assertEquals(TARGET_POSITION, position);
+                    return origin;
+                }
             )
         );
     }
@@ -328,47 +297,6 @@ class OreInspectDiagnosticTest {
         public OreDropPolicy policyFor(BiomeId biomeId) {
             readCount++;
             throw new UnsupportedOperationException();
-        }
-    }
-
-    private static final class InMemoryOreOriginRepository
-        implements OreOriginRepository
-    {
-        private final Map<BlockPosition, OreOrigin> origins = new HashMap<>();
-        private final List<OreOrigin> savedOrigins = new ArrayList<>();
-        private final List<BlockPosition> removedPositions = new ArrayList<>();
-
-        private void save(OreOrigin origin) {
-            savedOrigins.add(origin);
-            origins.put(origin.position(), origin);
-        }
-
-        @Override
-        public Optional<OreOrigin> findByPosition(BlockPosition position) {
-            return Optional.ofNullable(origins.get(position));
-        }
-
-        private void removeByPosition(BlockPosition position) {
-            removedPositions.add(position);
-            origins.remove(position);
-        }
-
-        @Override
-        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
-            positions.forEach(this::removeByPosition);
-        }
-
-        @Override
-        public Optional<WriteReservation> reserveWrite() {
-            return Optional.of(new WriteReservation(write -> {
-                write.removals().forEach(this::removeByPosition);
-                write.additions().forEach(this::save);
-            }));
-        }
-
-        void clearMutations() {
-            savedOrigins.clear();
-            removedPositions.clear();
         }
     }
 

@@ -21,17 +21,13 @@ import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropQuantit
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropSeasonalAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.UnsupportedOreDropConfigurationException;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginQuery;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -79,7 +75,7 @@ class OreDropServiceTest {
             )
         );
         OreDropService service = serviceWith(
-            new InMemoryOreOriginRepository(),
+            position -> OreOriginType.NATURAL,
             biomeResolver,
             policyProvider,
             () -> SUMMER
@@ -103,7 +99,7 @@ class OreDropServiceTest {
             )
         );
         OreDropService service = serviceWith(
-            new InMemoryOreOriginRepository(),
+            position -> OreOriginType.NATURAL,
             position -> FOREST_CONTEXT,
             biomeId -> policy,
             () -> SUMMER
@@ -125,7 +121,7 @@ class OreDropServiceTest {
             )
         );
         OreDropService service = serviceWith(
-            new InMemoryOreOriginRepository(),
+            position -> OreOriginType.NATURAL,
             position -> FOREST_CONTEXT,
             biomeId -> policy,
             () -> WINTER
@@ -148,7 +144,7 @@ class OreDropServiceTest {
             )
         );
         OreDropService service = serviceWith(
-            new InMemoryOreOriginRepository(),
+            position -> OreOriginType.NATURAL,
             position -> FOREST_CONTEXT,
             biomeId -> policy,
             currentSeasonQuery
@@ -160,11 +156,8 @@ class OreDropServiceTest {
 
     @Test
     void preservesQuantityAndSkipsBiomeResolutionForPlayerPlacedOre() {
-        InMemoryOreOriginRepository repository = new InMemoryOreOriginRepository();
-        OreOriginTrackingService originTracking = new OreOriginTrackingService(repository);
-        originTracking.reservePlayerPlacement(POSITION).orElseThrow().finish(true);
         OreDropService service = new OreDropService(
-            originTracking,
+            position -> OreOriginType.PLAYER_PLACED,
             position -> {
                 throw new AssertionError("Biome resolver is unnecessary for ineligible ore");
             },
@@ -188,7 +181,7 @@ class OreDropServiceTest {
     @Test
     void preservesVanillaDropsForMissingBiomePolicy() {
         OreDropService service = serviceWith(
-            new InMemoryOreOriginRepository(),
+            position -> OreOriginType.NATURAL,
             position -> FOREST_CONTEXT,
             biomeId -> {
                 throw new UnsupportedOreDropConfigurationException(
@@ -218,7 +211,7 @@ class OreDropServiceTest {
             )
         );
         OreDropService service = serviceWith(
-            new InMemoryOreOriginRepository(),
+            position -> OreOriginType.NATURAL,
             position -> FOREST_CONTEXT,
             biomeId -> policy,
             () -> {
@@ -234,7 +227,7 @@ class OreDropServiceTest {
     @Test
     void preservesVanillaDropsForUnsupportedBiome() {
         OreDropService service = serviceWith(
-            new InMemoryOreOriginRepository(),
+            position -> OreOriginType.NATURAL,
             position -> {
                 throw new UnsupportedBiomeException(
                     "Missing static biome profile for resolved biome: minecraft:ocean"
@@ -256,7 +249,7 @@ class OreDropServiceTest {
     @Test
     void propagatesBiomeResolverFailure() {
         OreDropService service = serviceWith(
-            new InMemoryOreOriginRepository(),
+            position -> OreOriginType.NATURAL,
             position -> {
                 throw new IllegalStateException("Resolver failure");
             },
@@ -275,13 +268,13 @@ class OreDropServiceTest {
     }
 
     private static OreDropService serviceWith(
-        OreOriginRepository repository,
+        OreOriginQuery originQuery,
         BiomeResolver biomeResolver,
         OreDropPolicyProvider policyProvider,
         CurrentSeasonQuery currentSeasonQuery
     ) {
         return new OreDropService(
-            new OreOriginTrackingService(repository),
+            originQuery,
             biomeResolver,
             policyProvider,
             currentSeasonQuery,
@@ -321,37 +314,6 @@ class OreDropServiceTest {
 
         private int calls() {
             return calls;
-        }
-    }
-
-    private static final class InMemoryOreOriginRepository
-        implements OreOriginRepository {
-        private final Map<BlockPosition, OreOrigin> origins = new HashMap<>();
-
-        private void save(OreOrigin origin) {
-            origins.put(origin.position(), origin);
-        }
-
-        @Override
-        public Optional<OreOrigin> findByPosition(BlockPosition position) {
-            return Optional.ofNullable(origins.get(position));
-        }
-
-        private void removeByPosition(BlockPosition position) {
-            origins.remove(position);
-        }
-
-        @Override
-        public void clearTrackedOrigins(Collection<BlockPosition> positions) {
-            positions.forEach(this::removeByPosition);
-        }
-
-        @Override
-        public Optional<WriteReservation> reserveWrite() {
-            return Optional.of(new WriteReservation(write -> {
-                write.removals().forEach(this::removeByPosition);
-                write.additions().forEach(this::save);
-            }));
         }
     }
 }

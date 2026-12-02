@@ -1,6 +1,5 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginPersistenceException;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
@@ -44,9 +43,12 @@ final class LegacyOreOriginReader {
             Map<?, ?> root = requiredMap(loaded, "repository root");
             List<?> entries = requiredList(root.get("origins"), "origins");
             for (int index = 0; index < entries.size(); index++) {
-                OreOrigin origin = parseOrigin(requiredMap(entries.get(index), "origins[" + index + "]"), index);
-                if (!seen.add(origin.position())) throw invalid("duplicate position at origins[" + index + "]");
-                if (origin.type() == OreOriginType.PLAYER_PLACED) placed.add(origin.position());
+                String context = "origins[" + index + "]";
+                Map<?, ?> entry = requiredMap(entries.get(index), context);
+                BlockPosition position = readPosition(entry, context);
+                OreOriginType type = readType(entry, context);
+                if (!seen.add(position)) throw invalid("duplicate position at " + context);
+                if (type == OreOriginType.PLAYER_PLACED) placed.add(position);
             }
             return placed;
         } catch (IOException failure) {
@@ -54,8 +56,7 @@ final class LegacyOreOriginReader {
         }
     }
 
-    private static OreOrigin parseOrigin(Map<?, ?> entry, int index) {
-        String context = "origins[" + index + "]";
+    private static BlockPosition readPosition(Map<?, ?> entry, String context) {
         UUID worldId;
         try {
             worldId = UUID.fromString(requiredString(entry, "world", context));
@@ -63,24 +64,23 @@ final class LegacyOreOriginReader {
             throw invalid(context + ".world must be a valid UUID", exception);
         }
 
-        BlockPosition position = new BlockPosition(
+        return new BlockPosition(
             new WorldReference(worldId),
             requiredInteger(entry, "x", context),
             requiredInteger(entry, "y", context),
             requiredInteger(entry, "z", context)
         );
-        OreOriginType type;
+    }
+
+    private static OreOriginType readType(Map<?, ?> entry, String context) {
         try {
-            type = OreOriginType.valueOf(
-                requiredString(entry, "type", context)
-            );
+            return OreOriginType.valueOf(requiredString(entry, "type", context));
         } catch (IllegalArgumentException exception) {
             throw invalid(
                 context + ".type must be a valid ore origin type",
                 exception
             );
         }
-        return new OreOrigin(position, type);
     }
 
     private static Map<?, ?> requiredMap(Object value, String context) {

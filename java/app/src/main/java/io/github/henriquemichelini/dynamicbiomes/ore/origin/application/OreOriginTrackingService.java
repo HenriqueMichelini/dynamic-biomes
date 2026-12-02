@@ -1,38 +1,27 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.origin.application;
 
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginChange;
+import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginQuery;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository.Write;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
-public final class OreOriginTrackingService {
+public final class OreOriginTrackingService implements OreOriginQuery {
     private final OreOriginRepository repository;
 
     public OreOriginTrackingService(OreOriginRepository repository) {
         this.repository = repository;
     }
 
-    public boolean isEligibleForBiomeMultiplier(BlockPosition position) {
-        return originTypeAt(position).isEligibleForBiomeBasedMultiplier();
-    }
-
+    @Override
     public OreOriginType originTypeAt(BlockPosition position) {
         return repository.isPlayerPlaced(position) ? OreOriginType.PLAYER_PLACED : OreOriginType.NATURAL;
-    }
-
-    public Optional<OreOrigin> originAt(BlockPosition position) {
-        return repository.findByPosition(position);
     }
 
     public void clearTrackedOrigins(Collection<BlockPosition> positions) {
@@ -41,8 +30,8 @@ public final class OreOriginTrackingService {
 
     public Optional<PendingChange> reservePlayerPlacement(BlockPosition position) {
         return reserve(() -> repository.isPlayerPlaced(position)
-            ? Write.NONE
-            : new Write(Set.of(), List.of(new OreOrigin(position, OreOriginType.PLAYER_PLACED))));
+            ? OreOriginChange.NONE
+            : new OreOriginChange(Set.of(), Set.of(position)));
     }
 
     public Optional<PendingChange> reserveMovements(Map<BlockPosition, BlockPosition> movements) {
@@ -50,7 +39,7 @@ public final class OreOriginTrackingService {
         return reserve(() -> planMovements(snapshot));
     }
 
-    private Optional<PendingChange> reserve(Supplier<Write> plan) {
+    private Optional<PendingChange> reserve(Supplier<OreOriginChange> plan) {
         // A nested server event can change membership before this event reaches MONITOR.
         return repository.reserveWrite().map(reservation -> accepted -> {
             if (accepted) {
@@ -61,24 +50,24 @@ public final class OreOriginTrackingService {
         });
     }
 
-    private Write planMovements(Map<BlockPosition, BlockPosition> movements) {
+    private OreOriginChange planMovements(Map<BlockPosition, BlockPosition> movements) {
         Set<BlockPosition> affectedPositions = new HashSet<>(movements.keySet());
         affectedPositions.addAll(movements.values());
 
-        Map<BlockPosition, OreOrigin> arrivals = new HashMap<>();
-        movements.forEach((source, destination) -> originAt(source).ifPresent(origin ->
-            arrivals.put(destination, new OreOrigin(destination, origin.type()))
-        ));
-        List<OreOrigin> additions = new ArrayList<>();
+        Set<BlockPosition> arrivals = new HashSet<>();
+        movements.forEach((source, destination) -> {
+            if (repository.isPlayerPlaced(source)) arrivals.add(destination);
+        });
+        Set<BlockPosition> additions = new HashSet<>();
         Set<BlockPosition> removals = new HashSet<>();
         for (BlockPosition position : affectedPositions) {
-            OreOrigin previous = originAt(position).orElse(null);
-            OreOrigin next = arrivals.get(position);
-            if (Objects.equals(previous, next)) continue;
-            if (previous != null) removals.add(position);
-            if (next != null) additions.add(next);
+            boolean wasPlaced = repository.isPlayerPlaced(position);
+            boolean arrivesPlaced = arrivals.contains(position);
+            if (wasPlaced == arrivesPlaced) continue;
+            if (wasPlaced) removals.add(position);
+            else additions.add(position);
         }
-        return new Write(removals, additions);
+        return new OreOriginChange(removals, additions);
     }
 
     @FunctionalInterface

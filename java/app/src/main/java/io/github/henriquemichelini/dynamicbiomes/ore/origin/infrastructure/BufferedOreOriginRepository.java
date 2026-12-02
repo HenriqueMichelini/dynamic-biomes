@@ -1,9 +1,7 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginChange;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -29,13 +27,6 @@ public final class BufferedOreOriginRepository implements OreOriginRepository {
     }
 
     @Override
-    public Optional<OreOrigin> findByPosition(BlockPosition position) {
-        return isPlayerPlaced(position)
-            ? Optional.of(new OreOrigin(position, OreOriginType.PLAYER_PLACED))
-            : Optional.empty();
-    }
-
-    @Override
     public void clearTrackedOrigins(Collection<BlockPosition> positions) {
         if (closed) return;
         Set<BlockPosition> removals = removeFromIndex(positions);
@@ -47,14 +38,12 @@ public final class BufferedOreOriginRepository implements OreOriginRepository {
         return writer.reserve(this::applyToIndex);
     }
 
-    private OreOriginChange applyToIndex(Write write) {
+    private OreOriginChange applyToIndex(OreOriginChange proposed) {
         if (closed) return OreOriginChange.NONE;
-        Set<BlockPosition> removals = removeFromIndex(write.removals());
+        Set<BlockPosition> removals = removeFromIndex(proposed.removals());
         Set<BlockPosition> additions = new HashSet<>();
-        for (OreOrigin origin : write.additions()) {
-            if (origin.type() == OreOriginType.PLAYER_PLACED && playerPlaced.add(origin.position())) {
-                if (!removals.remove(origin.position())) additions.add(origin.position());
-            }
+        for (BlockPosition position : proposed.additions()) {
+            if (playerPlaced.add(position) && !removals.remove(position)) additions.add(position);
         }
         return new OreOriginChange(removals, additions);
     }

@@ -1,19 +1,18 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.application.OreOriginTrackingService;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOrigin;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository;
-import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
 import java.lang.reflect.Proxy;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -40,10 +39,7 @@ class PaperOrePlaceListenerTest {
 
         dispatch(listener, eventFor(Material.IRON_ORE));
 
-        assertEquals(
-            new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED),
-            repository.findByPosition(POSITION).orElseThrow()
-        );
+        assertTrue(repository.isPlayerPlaced(POSITION));
     }
 
     @Test
@@ -53,10 +49,7 @@ class PaperOrePlaceListenerTest {
 
         dispatch(listener, eventFor(Material.DIAMOND_ORE));
 
-        assertEquals(
-            new OreOrigin(POSITION, OreOriginType.PLAYER_PLACED),
-            repository.findByPosition(POSITION).orElseThrow()
-        );
+        assertTrue(repository.isPlayerPlaced(POSITION));
     }
 
     @Test
@@ -66,7 +59,7 @@ class PaperOrePlaceListenerTest {
 
         dispatch(listener, eventFor(Material.STONE));
 
-        assertTrue(repository.findByPosition(POSITION).isEmpty());
+        assertFalse(repository.isPlayerPlaced(POSITION));
     }
 
     @Test
@@ -77,7 +70,7 @@ class PaperOrePlaceListenerTest {
 
         dispatch(listener(repository), event);
 
-        assertTrue(repository.findByPosition(POSITION).isEmpty());
+        assertFalse(repository.isPlayerPlaced(POSITION));
     }
 
     @Test
@@ -89,7 +82,7 @@ class PaperOrePlaceListenerTest {
         dispatch(listener(repository), event);
 
         assertTrue(event.isCancelled());
-        assertTrue(repository.findByPosition(POSITION).isEmpty());
+        assertFalse(repository.isPlayerPlaced(POSITION));
     }
 
     @Test
@@ -99,11 +92,11 @@ class PaperOrePlaceListenerTest {
         BlockPlaceEvent event = eventFor(Material.IRON_ORE);
 
         listener.onBlockPlace(event);
-        assertTrue(repository.findByPosition(POSITION).isEmpty());
+        assertFalse(repository.isPlayerPlaced(POSITION));
         event.setCancelled(true);
         listener.onBlockPlaceFinished(event);
 
-        assertTrue(repository.findByPosition(POSITION).isEmpty());
+        assertFalse(repository.isPlayerPlaced(POSITION));
     }
 
     private static void dispatch(PaperOrePlaceListener listener, BlockPlaceEvent event) {
@@ -152,33 +145,25 @@ class PaperOrePlaceListenerTest {
 
     private static final class InMemoryOreOriginRepository
         implements OreOriginRepository {
-        private final Map<BlockPosition, OreOrigin> origins = new HashMap<>();
+        private final Set<BlockPosition> placed = new HashSet<>();
         private boolean failWrites;
 
-        private void save(OreOrigin origin) {
-            origins.put(origin.position(), origin);
-        }
-
         @Override
-        public Optional<OreOrigin> findByPosition(BlockPosition position) {
-            return Optional.ofNullable(origins.get(position));
-        }
-
-        private void removeByPosition(BlockPosition position) {
-            origins.remove(position);
+        public boolean isPlayerPlaced(BlockPosition position) {
+            return placed.contains(position);
         }
 
         @Override
         public void clearTrackedOrigins(Collection<BlockPosition> positions) {
-            positions.forEach(this::removeByPosition);
+            placed.removeAll(positions);
         }
 
         @Override
         public Optional<WriteReservation> reserveWrite() {
             if (failWrites) return Optional.empty();
             return Optional.of(new WriteReservation(write -> {
-                write.removals().forEach(this::removeByPosition);
-                write.additions().forEach(this::save);
+                placed.removeAll(write.removals());
+                placed.addAll(write.additions());
             }));
         }
     }
