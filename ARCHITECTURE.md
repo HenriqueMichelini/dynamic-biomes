@@ -824,9 +824,12 @@ ore materials fail configuration validation.
 and reports configured biome and season IDs for cross-file checks. Lookups
 use the resulting immutable policies. A new provider reads edits during reload.
 
+`PaperOreMaterialMapper` defines the supported Paper ore blocks, their ore
+kinds, and their vanilla drop products in one mapping. `PaperVanillaDropScanner`
+uses that mapping to select the product from Paper's captured drops.
 Ore modification uses configured biome and ore rules and optional seasonal
-factors. The listener adjusts the matching ore product in Paper's captured
-drop event, respects item stack limits, and reports a delta for that product
+factors. The listener adjusts the matching product in the captured drop event,
+respects item stack limits, and reports a delta for that product
 when the event is accepted. Unsupported biome and policy cases, player-placed
 ore, and Silk Touch drops preserve the vanilla result.
 An adjustment can fill captured stacks and add up to 16 stacks. A configured

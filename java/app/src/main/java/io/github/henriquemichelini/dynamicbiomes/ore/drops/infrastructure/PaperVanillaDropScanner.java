@@ -1,5 +1,6 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure;
 
+import io.github.henriquemichelini.dynamicbiomes.ore.identity.infrastructure.PaperOreMaterialMapper;
 import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Material;
@@ -10,7 +11,8 @@ import org.bukkit.inventory.ItemStack;
 final class PaperVanillaDropScanner {
 
     PaperVanillaDropScan scan(List<Item> drops, Material blockMaterial) {
-        Material oreProduct = productFor(blockMaterial);
+        Material oreProduct = PaperOreMaterialMapper.vanillaProductFor(blockMaterial)
+            .orElseThrow(() -> new IllegalArgumentException("Unsupported ore block: " + blockMaterial));
         List<Item> oreItems = new ArrayList<>();
         long quantity = 0;
 
@@ -26,20 +28,6 @@ final class PaperVanillaDropScanner {
         }
 
         return new PaperVanillaDropScan(oreProduct, false, quantity, oreItems);
-    }
-
-    private static Material productFor(Material blockMaterial) {
-        return switch (blockMaterial) {
-            case COAL_ORE, DEEPSLATE_COAL_ORE -> Material.COAL;
-            case COPPER_ORE, DEEPSLATE_COPPER_ORE -> Material.RAW_COPPER;
-            case IRON_ORE, DEEPSLATE_IRON_ORE -> Material.RAW_IRON;
-            case GOLD_ORE, DEEPSLATE_GOLD_ORE -> Material.RAW_GOLD;
-            case REDSTONE_ORE, DEEPSLATE_REDSTONE_ORE -> Material.REDSTONE;
-            case LAPIS_ORE, DEEPSLATE_LAPIS_ORE -> Material.LAPIS_LAZULI;
-            case DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE -> Material.DIAMOND;
-            case EMERALD_ORE, DEEPSLATE_EMERALD_ORE -> Material.EMERALD;
-            default -> throw new IllegalArgumentException("Unsupported ore block: " + blockMaterial);
-        };
     }
 }
 

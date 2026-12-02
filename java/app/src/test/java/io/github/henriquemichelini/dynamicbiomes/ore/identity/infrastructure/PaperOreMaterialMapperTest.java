@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
 import java.util.Map;
+import java.util.Set;
 import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +63,7 @@ class PaperOreMaterialMapperTest {
                 PaperOreMaterialMapper.oreKindFor(material).orElseThrow()
             )
         );
+        assertEquals(Set.copyOf(expected.values()), PaperOreMaterialMapper.supportedOreKinds());
     }
 
     @Test
