@@ -82,7 +82,7 @@ class YamlAnimalBreedingPolicyProviderTest {
         "COW,     1.00, 0.97, 0.99, 0.99",
         "SHEEP,   0.90, 0.87, 1.00, 0.97",
         "PIG,     0.99, 0.95, 1.00, 0.99",
-        "CHICKEN, 0.98, 1.00, 0.95, 0.91"
+        "CHICKEN, 0.98, 1.00, 0.95, 0.92"
     })
     void bundledPolicyDefinesAllFourSeasonalChances(
         AnimalKind animal, double spring, double summer, double autumn, double winter

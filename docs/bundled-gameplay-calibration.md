@@ -13,7 +13,7 @@ For land, convert annual mean temperature in °C to a temperature index with `cl
 | Hilo | 23.33 | 3,058 | 0.80 | 0.82 |
 | Fairbanks | −2.06 | 296 | 0.42 | 0.36 |
 
-Forest stays close to the continental anchor, and plains is slightly warmer and drier. Desert uses Phoenix wetness and adds 0.02 to its rounded temperature for the exposed hot-sand analogue. Jungle uses Hilo warmth and a wetness of 0.81. Snowy plains uses the cold anchor for temperature and interpolates 0.10 upward in wetness toward a snow-covered cool grassland. For oceans, water temperature and coastal exposure guide the heat and wetness ordering. A deep ocean biome represents an offshore transition and retains some regional influence. The ice-covered surface can be colder than the underlying water. Caves use a buffered temperature near the 12.2 °C Mammoth Cave reference, with moisture and soil indices estimated from the in-game setting. [NOAA ocean temperature and depth](https://oceanexplorer.noaa.gov/ocean-fact/temp-vary/) · [NPS Mammoth Cave conditions](https://www.nps.gov/maca/faqs.htm) · [Mojang biome descriptions](https://help.minecraft.net/hc/en-us/articles/360046470431-Minecraft-Types-of-Biomes)
+Forest stays close to the continental anchor, and plains is slightly warmer and drier. Desert uses Phoenix wetness and adds 0.02 to its rounded temperature for the exposed hot-sand analogue. Jungle uses Hilo warmth and a wetness of 0.81. Snowy plains starts from the cold-grassland analogue for wetness with a 0.10 increase over Fairbanks. Its temperature index of 0.57 is a gameplay adjustment to meet the exposed winter breeding floor. For oceans, water temperature and coastal exposure guide the heat and wetness ordering. A deep ocean biome represents an offshore transition and retains some regional influence. The ice-covered surface can be colder than the underlying water. Caves use a buffered temperature near the 12.2 °C Mammoth Cave reference, with moisture and soil indices estimated from the in-game setting. [NOAA ocean temperature and depth](https://oceanexplorer.noaa.gov/ocean-fact/temp-vary/) · [NPS Mammoth Cave conditions](https://www.nps.gov/maca/faqs.htm) · [Mojang biome descriptions](https://help.minecraft.net/hc/en-us/articles/360046470431-Minecraft-Types-of-Biomes)
 
 Rank soil by support for ordinary crops. Use 0.65–0.82 for deep grassland, productive loams, and well-drained alluvium, 0.39–0.64 for more constrained soils such as leached forest soils or imperfectly drained sites, and 0.08–0.32 for severe limits such as shallow rock, sands, saturation, and salinity. These bands use FAO's Chernozem, Cambisol, Fluvisol, Podzol, Ferralsol, Gleysol, Leptosol, Arenosol, and Solonchak descriptions. The crop calculator scores distance from a crop's preferred fertility. [FAO World Reference Base lecture notes](https://www.fao.org/4/y1899e/y1899e02.htm) · [NOAA mangrove soils and tides](https://oceanservice.noaa.gov/facts/mangroves.html)
 
@@ -30,7 +30,7 @@ The names below are Minecraft biome IDs with the `minecraft:` namespace omitted.
 | taiga | Cool boreal woodland with leached soil. |
 | old_growth_pine_taiga | Pine woodland with a little more retained moisture and a patchy organic layer. |
 | old_growth_spruce_taiga | Cooler and moister mature conifer woodland with more leached soil. |
-| snowy_plains | Cold open grassland with modest soil development. |
+| snowy_plains | Snow-covered open grassland with modest soil development. The breeding floor sets its gameplay temperature. |
 | snowy_taiga | Snowy conifer forest with canopy and organic litter, on more leached soils than snowy plains. |
 | grove | Colder sheltered mountain conifers with persistent snow and shallow leached soil. |
 | snowy_slopes | Exposed subalpine snowfields with some shallow soil pockets. |
@@ -95,14 +95,16 @@ The base chance captures a small species-specific seasonal effect. Summer heat c
 
 The engine multiplies each base by local suitability and caps the result at 100%. Keep cattle and swine bases near one because that suitability already sharply penalizes hot conditions. For example, clear summer desert reaches the existing 0.15 suitability floor, while clear summer plains has a factor of 1.196 and caps all four species at 100%. The chances in this table are percentages, listed in spring, summer, autumn, winter order.
 
-| Species | Seasonal base | Effective in clear or covered snowy plains |
-| --- | --- | --- |
-| Cow | 100 / 97 / 99 / 99 | 74.0 / 90.0 / 74.7 / 56.7 |
-| Sheep | 90 / 87 / 100 / 97 | 66.6 / 80.7 / 75.4 / 55.6 |
-| Pig | 99 / 95 / 100 / 99 | 73.2 / 88.1 / 75.4 / 56.7 |
-| Chicken | 98 / 100 / 95 / 91 | 72.5 / 92.8 / 71.7 / 52.1 |
+| Species | Seasonal base | Effective in clear or covered snowy plains | Winter at maximum storm intensity |
+| --- | --- | --- | ---: |
+| Cow | 100 / 97 / 99 / 99 | 100 / 100 / 100 / 99.8 | 48.95% |
+| Sheep | 90 / 87 / 100 / 97 | 100 / 100 / 100 / 97.8 | 47.97% |
+| Pig | 99 / 95 / 100 / 99 | 100 / 100 / 100 / 99.8 | 48.95% |
+| Chicken | 98 / 100 / 95 / 92 | 100 / 100 / 100 / 92.7 | 45.49% |
 
-The 45% winter benchmark uses clear or covered snowy plains, where the adjusted temperature is 0.3784. An exposed winter storm lowers it to 0.2284–0.3084 and can reduce breeding below the benchmark. Forest and plains remain within the animal temperature safety range across all seasons, including maximum storm exposure. In clear weather or under cover, snowy slopes in winter reach 0.264, below the 0.30 cold threshold, while desert in summer reaches 0.9296, above the 0.90 heat threshold. An exposed storm can cool the desert below the heat threshold.
+Snowy plains starts at 0.57, slightly cooler than forest at 0.58. Winter scales it to 0.5016, and maximum storm exposure lowers it by 0.15 to 0.3516. Humidity stays in the neutral band throughout the winter storm range. Suitability at maximum intensity is about 0.49449, so the chicken winter base of 0.92 gives the lowest effective chance at 45.49%. The higher temperature also raises breeding chances in clear weather.
+
+Forest and plains remain within the animal temperature safety range across all seasons, including maximum storm exposure. In clear weather or under cover, snowy slopes in winter reach 0.264, below the 0.30 cold threshold, while desert in summer reaches 0.9296, above the 0.90 heat threshold. An exposed storm can cool the desert below the heat threshold.
 
 ## Ore yields
 

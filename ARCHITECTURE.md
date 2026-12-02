@@ -929,11 +929,11 @@ A missing biome or season profile gives a neutral factor of 1.0.
 
 `animal-breeding.yml` defines optional seasonal base chances for player-fed
 animals under `animals → <animal> → seasonal-chances → <season>`. The bundled
-file defines all four seasons for cows, sheep, pigs, and chickens. In clear
-winter weather or under cover, snowy plains gives these animals an effective
-chance of about 52–57%. Omitted animals or seasons use a base of 1.0. The loader
-also accepts the legacy root-level animal map with direct season chances. Mixed
-root layouts fail validation. The breeding service multiplies
+file defines all four seasons for cows, sheep, pigs, and chickens. During winter,
+all four have an effective chance of at least 45% in snowy plains at maximum
+exposed storm intensity. Omitted animals or seasons use a base of 1.0. The
+loader also accepts the legacy root-level animal map with direct season
+chances. Mixed root layouts fail validation. The breeding service multiplies
 the base by climate suitability at the mother's location and caps the chance
 at 1.0. A successful attempt has a separate chance of producing one extra
 baby, equal to the amount by which suitability exceeds 1.0. Paper spawns the

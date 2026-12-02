@@ -136,9 +136,9 @@ Crop rain strength ranges from `0.60–0.90` during an exposed storm and uses
 `0.50` in clear weather or under cover.
 
 Breeding for cows, sheep, pigs, and chickens uses the mother's location. With
-the bundled defaults in clear weather, breeding chances in snowy plains in
-winter range from about 52% to 57% across the four species. An exposed
-winter storm can lower those chances. In plains in spring in clear weather,
+the bundled defaults in snowy plains in winter, breeding chances range from
+45.5% to 49.0% in the strongest exposed storm and from 92.7% to 99.8% in clear
+weather or under cover. In plains in spring in clear weather,
 a successful attempt has a 45% chance of producing an extra baby.
 A base chance of zero always blocks breeding. Death drops
 use the animal's location and scale the meat, leather, wool, and feathers

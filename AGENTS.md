@@ -129,9 +129,10 @@ Unlisted biomes use vanilla ore drops.
 
 The bundled season cycle starts with advancement disabled and sets both
 timers to 168,000 active ticks. Bundled crop and animal rules cover all four
-seasons for every supported crop and farm animal. Bundled tree growth covers
-forest at 100%, 97%, 86%, and 74% in calendar order. Keep calibration sources
-with the [bundled gameplay calibration](docs/bundled-gameplay-calibration.md).
+seasons for every supported crop and farm animal. Winter breeding in snowy
+plains stays at or above 45% for all four animals at maximum storm intensity.
+Bundled tree growth covers forest at 100%, 97%, 86%, and 74% in calendar order.
+Keep sources in the [bundled gameplay calibration](docs/bundled-gameplay-calibration.md).
 
 Crop policies use global `crops` and complete per-crop replacements under
 `biomes → <biome> → crops → <crop>`. Breeding probabilities use

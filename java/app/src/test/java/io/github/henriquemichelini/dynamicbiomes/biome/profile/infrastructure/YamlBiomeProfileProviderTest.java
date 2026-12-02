@@ -50,7 +50,7 @@ class YamlBiomeProfileProviderTest {
         assertProfiles(profiles, 0.46, 0.52, 0.40, "taiga");
         assertProfiles(profiles, 0.46, 0.53, 0.42, "old_growth_pine_taiga");
         assertProfiles(profiles, 0.44, 0.56, 0.39, "old_growth_spruce_taiga");
-        assertProfiles(profiles, 0.43, 0.46, 0.49, "snowy_plains");
+        assertProfiles(profiles, 0.57, 0.46, 0.49, "snowy_plains");
         assertProfiles(profiles, 0.40, 0.51, 0.39, "snowy_taiga");
         assertProfiles(profiles, 0.38, 0.54, 0.39, "grove");
         assertProfiles(profiles, 0.30, 0.46, 0.17, "snowy_slopes");

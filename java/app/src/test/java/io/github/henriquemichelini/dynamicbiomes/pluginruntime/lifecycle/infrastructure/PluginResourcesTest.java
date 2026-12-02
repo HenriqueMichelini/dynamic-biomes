@@ -47,6 +47,7 @@ import org.bukkit.plugin.PluginDescriptionFile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.yaml.snakeyaml.Yaml;
 
 class PluginResourcesTest {
@@ -57,8 +58,9 @@ class PluginResourcesTest {
         new SeasonId("minecraft:autumn"), new SeasonId("minecraft:winter")
     );
     private static final Optional<StormIntensity> CLEAR = Optional.empty();
+    private static final Optional<StormIntensity> STRONGEST_STORM = Optional.of(new StormIntensity(1.0));
     private static final List<Optional<StormIntensity>> WEATHER = List.of(
-        CLEAR, Optional.of(new StormIntensity(0.0)), Optional.of(new StormIntensity(1.0))
+        CLEAR, Optional.of(new StormIntensity(0.0)), STRONGEST_STORM
     );
     private static final BlockPosition POSITION = new BlockPosition(new WorldReference(new UUID(0, 1)), 0, 64, 0);
 
@@ -234,10 +236,10 @@ class PluginResourcesTest {
 
     @ParameterizedTest
     @CsvSource({
-        "COW,     0.7396, 0.8999, 0.7469, 0.5670",
-        "SHEEP,   0.6656, 0.8071, 0.7545, 0.5556",
-        "PIG,     0.7322, 0.8814, 0.7545, 0.5670",
-        "CHICKEN, 0.7248, 0.9278, 0.7167, 0.5212"
+        "COW,     1.0000, 1.0000, 1.0000, 0.9979",
+        "SHEEP,   1.0000, 1.0000, 1.0000, 0.9778",
+        "PIG,     1.0000, 1.0000, 1.0000, 0.9979",
+        "CHICKEN, 1.0000, 1.0000, 1.0000, 0.9274"
     })
     void bundledSnowyPlainsBreedingCombinesClimateAndEachSeasonalBaseChance(
         AnimalKind animal, double spring, double summer, double autumn, double winter
@@ -253,10 +255,17 @@ class PluginResourcesTest {
             assertEquals(expected[i], inspection.inspect(animal, POSITION).breeding().effective(), 0.00005,
                 season.value());
         }
+    }
 
+    @ParameterizedTest
+    @EnumSource(AnimalKind.class)
+    void bundledSnowyPlainsWinterBreedingMeetsFloorInStrongestStorm(AnimalKind animal) throws URISyntaxException {
+        var policies = new YamlAnimalBreedingPolicyProvider(resourcePath("animal-breeding.yml"));
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var climate = new AnimalClimateService(bundledBiome("snowy_plains", STRONGEST_STORM), seasonProfiles);
         var inspection = new AnimalInspectionService(policies, () -> new SeasonId("minecraft:winter"), climate);
         double chance = inspection.inspect(animal, POSITION).breeding().effective();
-        assertTrue(chance >= 0.45, () -> animal + " winter breeding chance was " + chance);
+        assertTrue(chance >= 0.45, () -> animal + " winter breeding chance at maximum storm intensity was " + chance);
     }
 
     @Test
