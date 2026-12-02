@@ -132,9 +132,12 @@ values. Biome profiles use `soil-fertility` and accept the legacy `fertility` ke
 Construct a fresh `YamlBiomeProfileProvider` for each configuration candidate.
 Construction validates the full document, and lookups use the immutable snapshot.
 `YamlOreDropPolicyProviderTest` checks all 864 effective biome–ore rules.
-Selected pairs in 11 biomes use explicit ranges with bounds between
-`0.94` and `1.10`. Other listed pairs inherit the shared `1.00–1.00` range.
-Unlisted biomes use vanilla ore drops.
+Each listed biome has a signature ore with an expected multiplier of at least
+`1.30` and a neutral staple among coal, copper, and iron. Explicit overrides
+share bounds across stone and deepslate. Other listed pairs inherit
+`1.00–1.00`. Unlisted biomes use vanilla ore drops. The
+[bundled gameplay calibration](docs/bundled-gameplay-calibration.md#ore-yields)
+records the mining identities and expected hauls.
 
 The season profile provider validates the complete file during construction.
 Each provider serves its immutable snapshot. Construct a fresh provider to

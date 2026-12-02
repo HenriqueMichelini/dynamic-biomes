@@ -73,7 +73,7 @@ files before applying a reload and keeps the active configuration if validation 
 | `biome-profiles.yml` | Normalized temperature, humidity, and soil fertility for all 54 Minecraft 1.21.4 Overworld biomes, including oceans and caves. |
 | `season-cycle.yml` | Ordered calendar and optional automatic season advancement. Advancement is disabled by default. The initial delay and interval each default to 168,000 ticks, or seven Minecraft days (2 hours and 20 minutes at 20 TPS). |
 | `season-profiles.yml` | Climate adjustments for each season in the calendar. |
-| `ore-drops.yml` | All 16 ores in 54 listed biomes have effective rules. Selected biome–ore pairs use ranges from `0.94` to `1.10`. Other pairs inherit `1.00`. |
+| `ore-drops.yml` | All 16 ore blocks in 54 biomes have effective rules. Mining specialties average up to `1.75×` per block, with tradeoffs and a shared `1.00×` baseline. [Mining destinations and haul examples](docs/bundled-gameplay-calibration.md#ore-yields) |
 | `crop-growth.yml` | Seasonal growth rules for wheat, carrots, potatoes, beetroot, cocoa, sweet berry bushes, melon stems, pumpkin stems, and nether wart. All nine have a base growth chance of `1.00`. |
 | `crop-profiles.yml` | Environmental preferences for crops, with shared profiles for each fruit and its stem and neutral performance for nether wart by default. |
 | `crop-yields.yml` | Seasonal harvest rules for wheat, carrots, potatoes, beetroot, cocoa, sweet berries, nether wart, melon slices, and pumpkins. |

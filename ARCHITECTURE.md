@@ -810,10 +810,12 @@ the write when the calendar contains only the current season.
 The bundled `ore-drops.yml` covers the same 54 Minecraft 1.21.4 Overworld biome
 IDs as `biome-profiles.yml`, with effective rules for 16 Overworld ore blocks
 per listed biome. Explicit ranges under `biomes → <biome> → ores → <ore>`
-cover selected ores in 11 biomes, with paired rules for regular and deepslate
-blocks. All other pairs use the shared `defaults → multiplier → min/max`
-range of `1.00–1.00`. Bundled ranges use bounds between `0.94` and `1.10`,
-and all seasonal factors are neutral.
+give every biome a mining specialty, with paired rules for stone and
+deepslate blocks. All other pairs use the shared
+`defaults → multiplier → min/max` range of `1.00–1.00`. The average
+multipliers of explicit ranges span `0.72` to `1.75` and all bundled
+seasonal factors are neutral. See the
+[bundled ore calibration](docs/bundled-gameplay-calibration.md#ore-yields).
 The YAML provider expands the default to the ore kinds supported by the
 Paper material mapper. An explicit ore rule replaces that default and may
 define numeric `seasonal-factors` keyed by season ID. Omitted seasons use
