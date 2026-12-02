@@ -191,7 +191,7 @@ public final class DynamicBiomes extends JavaPlugin {
 
         SeasonProfileProvider seasonProfileProvider = new YamlSeasonProfileProvider(
             dataPath.resolve("season-profiles.yml")
-        ).load();
+        );
         seasonCalendar.seasons().forEach(seasonProfileProvider::profileFor);
         ConfigurationWarnings references = new ConfigurationWarnings(biomeProfileProvider, seasonProfileProvider, warnings);
 

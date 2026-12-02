@@ -770,7 +770,10 @@ the server. With no calendar entry the cycle uses
 spring, summer, autumn, then winter. The bundled calendar uses that order
 and disables automatic advancement. The initial delay and interval each
 default to 168,000 active ticks in the bundled file.
-Each configured season must have a matching entry in `season-profiles.yml`.
+At startup and reload, the season profile provider reads and validates every
+entry in `season-profiles.yml` once and keeps an immutable map of typed profiles.
+Lookups use that map until the runtime installs a new configuration. Each
+configured season in the calendar must have a matching profile.
 In calendar order, the bundled temperature adjustments are
 `0.00 / +0.12 / +0.01 / −0.12` and humidity adjustments are
 `+0.01 / +0.10 / −0.01 / −0.10`.

@@ -20,20 +20,11 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.error.YAMLException;
 
 public final class YamlSeasonProfileProvider implements SeasonProfileProvider {
-    private final Path profileFile;
+    private final Map<SeasonId, SeasonProfile> profiles;
 
     public YamlSeasonProfileProvider(Path profileFile) {
-        this.profileFile = profileFile;
-    }
-
-    @Override
-    public SeasonProfile profileFor(SeasonId seasonId) {
-        return load().profileFor(seasonId);
-    }
-
-    public SeasonProfileProvider load() {
-        Map<?, ?> root = loadRoot();
-        rejectUnknownKeys(root, Set.of("profiles"), "");
+        Map<?, ?> root = loadRoot(profileFile);
+        rejectUnknownKeys(root, Set.of("profiles"), "", profileFile);
         Map<?, ?> configuredProfiles = requiredMap(root, "profiles", "season profiles");
         Map<SeasonId, SeasonProfile> profiles = new LinkedHashMap<>();
 
@@ -43,7 +34,7 @@ public final class YamlSeasonProfileProvider implements SeasonProfileProvider {
             );
             SeasonProfile previous = profiles.put(
                 configuredSeasonId,
-                parseProfile(configuredSeasonId, entry.getValue())
+                parseProfile(configuredSeasonId, entry.getValue(), profileFile)
             );
             if (previous != null) {
                 throw new IllegalArgumentException(
@@ -52,33 +43,35 @@ public final class YamlSeasonProfileProvider implements SeasonProfileProvider {
             }
         }
 
-        Map<SeasonId, SeasonProfile> snapshot = Map.copyOf(profiles);
-        return seasonId -> {
-            SeasonProfile profile = snapshot.get(seasonId);
-            if (profile == null) {
-                throw new MissingSeasonProfileException(seasonId);
-            }
-            return profile;
-        };
+        this.profiles = Map.copyOf(profiles);
     }
 
-    private SeasonProfile parseProfile(SeasonId seasonId, Object profileValue) {
+    @Override
+    public SeasonProfile profileFor(SeasonId seasonId) {
+        SeasonProfile profile = profiles.get(seasonId);
+        if (profile == null) {
+            throw new MissingSeasonProfileException(seasonId);
+        }
+        return profile;
+    }
+
+    private static SeasonProfile parseProfile(SeasonId seasonId, Object profileValue, Path profileFile) {
         String profilePath = "profiles." + seasonId.value();
         String climatePath = profilePath + ".climate-adjustment";
         Map<?, ?> profile = requiredMapValue(profileValue, profilePath);
-        rejectUnknownKeys(profile, Set.of("climate-adjustment"), profilePath + ".");
+        rejectUnknownKeys(profile, Set.of("climate-adjustment"), profilePath + ".", profileFile);
         Map<?, ?> climate = requiredMap(profile, "climate-adjustment", climatePath);
-        rejectUnknownKeys(climate, Set.of("temperature", "humidity"), climatePath + ".");
+        rejectUnknownKeys(climate, Set.of("temperature", "humidity"), climatePath + ".", profileFile);
         return new SeasonProfile(
             seasonId,
             new SeasonClimateAdjustment(
-                adjustment(climate, "temperature", climatePath),
-                adjustment(climate, "humidity", climatePath)
+                adjustment(climate, "temperature", climatePath, profileFile),
+                adjustment(climate, "humidity", climatePath, profileFile)
             )
         );
     }
 
-    private Map<?, ?> loadRoot() {
+    private static Map<?, ?> loadRoot(Path profileFile) {
         LoaderOptions loaderOptions = new LoaderOptions();
         loaderOptions.setAllowDuplicateKeys(false);
         Yaml yaml = new Yaml(new SafeConstructor(loaderOptions));
@@ -124,7 +117,12 @@ public final class YamlSeasonProfileProvider implements SeasonProfileProvider {
         return stringKey;
     }
 
-    private void rejectUnknownKeys(Map<?, ?> fields, Set<String> supportedKeys, String path) {
+    private static void rejectUnknownKeys(
+        Map<?, ?> fields,
+        Set<String> supportedKeys,
+        String path,
+        Path profileFile
+    ) {
         for (Object key : fields.keySet()) {
             if (!(key instanceof String name) || !supportedKeys.contains(name)) {
                 throw new IllegalArgumentException("Unknown season profile setting: " + path + key
@@ -133,7 +131,12 @@ public final class YamlSeasonProfileProvider implements SeasonProfileProvider {
         }
     }
 
-    private SeasonalAdjustment adjustment(Map<?, ?> climate, String field, String climatePath) {
+    private static SeasonalAdjustment adjustment(
+        Map<?, ?> climate,
+        String field,
+        String climatePath,
+        Path profileFile
+    ) {
         String location = climatePath + "." + field + " in " + profileFile;
         if (!climate.containsKey(field)) {
             throw new IllegalArgumentException("Missing required " + location);

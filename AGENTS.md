@@ -130,6 +130,10 @@ Selected pairs in 11 biomes use explicit ranges with bounds between
 `0.94` and `1.10`. Other listed pairs inherit the shared `1.00–1.00` range.
 Unlisted biomes use vanilla ore drops.
 
+The season profile provider validates the complete file during construction.
+Each provider serves its immutable snapshot. Construct a fresh provider to
+apply edits during reload.
+
 The bundled season cycle starts with advancement disabled and sets both
 timers to 168,000 active ticks. Bundled growth rules cover nine crops in all
 four seasons. Bundled yield rules cover nine crops, using `melon` and `pumpkin`

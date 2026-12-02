@@ -46,11 +46,11 @@ class YamlSeasonProfileProviderTest {
     @Test
     void loadedProfilesAreIndependentOfSubsequentFileChanges() throws IOException {
         Path profileFile = writeProfiles(validProfiles());
-        YamlSeasonProfileProvider provider = new YamlSeasonProfileProvider(profileFile);
-        SeasonProfileProvider original = provider.load();
+        SeasonProfileProvider original = new YamlSeasonProfileProvider(profileFile);
 
         writeProfiles(validProfiles().replace("0.10", "0.30"));
-        SeasonProfileProvider updated = provider.load();
+        SeasonProfileProvider updated = new YamlSeasonProfileProvider(profileFile);
+        Files.delete(profileFile);
 
         assertEquals(new SeasonalAdjustment(0.10), original.profileFor(SPRING).climateAdjustment().temperature());
         assertEquals(new SeasonalAdjustment(0.30), updated.profileFor(SPRING).climateAdjustment().temperature());
@@ -81,7 +81,7 @@ class YamlSeasonProfileProviderTest {
             + " ".repeat(indentation) + field + "\n");
 
         IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class, () -> new YamlSeasonProfileProvider(profileFile).load()
+            IllegalArgumentException.class, () -> new YamlSeasonProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains(profileFile.toString()));
@@ -93,7 +93,7 @@ class YamlSeasonProfileProviderTest {
         Path profileFile = writeProfiles(validProfiles().replace("0.10", "warm"));
 
         IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class, () -> new YamlSeasonProfileProvider(profileFile).load()
+            IllegalArgumentException.class, () -> new YamlSeasonProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains(profileFile.toString()));
@@ -102,24 +102,21 @@ class YamlSeasonProfileProviderTest {
     }
 
     @Test
-    void rejectsInvalidAdjustmentValuesThroughDomainValidation() throws IOException {
-        Path profileFile = writeProfiles(
-            """
-            profiles:
-              minecraft:spring:
+    void rejectsInvalidAdjustmentInAnUnrequestedProfileDuringConstruction() throws IOException {
+        Path profileFile = writeProfiles(validProfiles() + """
+              minecraft:winter:
                 climate-adjustment:
                   temperature: 1.1
                   humidity: 0.20
-            """
-        );
+            """);
 
         InvalidSeasonProfileException exception = assertThrows(
             InvalidSeasonProfileException.class,
-            () -> new YamlSeasonProfileProvider(profileFile).profileFor(SPRING)
+            () -> new YamlSeasonProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains(profileFile.toString()));
-        assertTrue(exception.getMessage().contains("profiles.minecraft:spring.climate-adjustment.temperature"));
+        assertTrue(exception.getMessage().contains("profiles.minecraft:winter.climate-adjustment.temperature"));
         assertTrue(exception.getMessage().contains("Seasonal adjustment"));
     }
 
@@ -141,7 +138,7 @@ class YamlSeasonProfileProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlSeasonProfileProvider(profileFile).profileFor(SPRING)
+            () -> new YamlSeasonProfileProvider(profileFile)
         );
     }
 
@@ -159,7 +156,7 @@ class YamlSeasonProfileProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlSeasonProfileProvider(profileFile).profileFor(SPRING)
+            () -> new YamlSeasonProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains("Season identity"));
@@ -178,7 +175,7 @@ class YamlSeasonProfileProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlSeasonProfileProvider(profileFile).profileFor(SPRING)
+            () -> new YamlSeasonProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains("humidity"));
@@ -196,7 +193,7 @@ class YamlSeasonProfileProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlSeasonProfileProvider(profileFile).profileFor(SPRING)
+            () -> new YamlSeasonProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains(profileFile.toString()));
@@ -208,7 +205,7 @@ class YamlSeasonProfileProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlSeasonProfileProvider(missingFile).profileFor(SPRING)
+            () -> new YamlSeasonProfileProvider(missingFile)
         );
 
         assertTrue(exception.getMessage().contains(missingFile.toString()));

@@ -165,7 +165,7 @@ class PluginResourcesTest {
     })
     void bundledSeasonAdjustmentsMatchTheTemperateReference(String name, double temperature, double humidity)
         throws URISyntaxException {
-        var profiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var profiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml"));
         var adjustment = profiles.profileFor(new SeasonId("minecraft:" + name)).climateAdjustment();
         assertEquals(temperature, adjustment.temperature().normalized());
         assertEquals(humidity, adjustment.humidity().normalized());
@@ -186,7 +186,7 @@ class PluginResourcesTest {
     ) throws IOException, URISyntaxException {
         var growthPolicies = new YamlCropGrowthPolicyProvider(resourcePath("crop-growth.yml"), () -> 0.5);
         var yieldPolicies = new YamlCropYieldPolicyProvider(resourcePath("crop-yields.yml"));
-        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml"));
         var cropProfiles = new YamlCropPerformanceProfileProvider(resourcePath("crop-profiles.yml"));
         var performance = new CropPerformanceService(
             seasonProfiles, new CropEnvironmentalStateComposer(), cropProfiles, new CropPerformanceCalculator()
@@ -248,7 +248,7 @@ class PluginResourcesTest {
         CropKind crop = CropKind.fromPolicyKey(cropKey).orElseThrow();
         var growthPolicies = new YamlCropGrowthPolicyProvider(resourcePath("crop-growth.yml"), () -> 0.5);
         var yieldPolicies = new YamlCropYieldPolicyProvider(resourcePath("crop-yields.yml"));
-        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml"));
         var cropProfiles = new YamlCropPerformanceProfileProvider(resourcePath("crop-profiles.yml"));
         var performance = new CropPerformanceService(
             seasonProfiles, new CropEnvironmentalStateComposer(), cropProfiles, new CropPerformanceCalculator()
@@ -291,7 +291,7 @@ class PluginResourcesTest {
         CropKind crop = CropKind.fromPolicyKey(cropKey).orElseThrow();
         var growthPolicies = new YamlCropGrowthPolicyProvider(resourcePath("crop-growth.yml"), () -> 0.5);
         var yieldPolicies = new YamlCropYieldPolicyProvider(resourcePath("crop-yields.yml"));
-        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml"));
         var cropProfiles = new YamlCropPerformanceProfileProvider(resourcePath("crop-profiles.yml"));
         var performance = new CropPerformanceService(
             seasonProfiles, new CropEnvironmentalStateComposer(), cropProfiles, new CropPerformanceCalculator()
@@ -328,7 +328,7 @@ class PluginResourcesTest {
         AnimalKind animal, double spring, double summer, double autumn, double winter
     ) throws URISyntaxException {
         var policies = new YamlAnimalBreedingPolicyProvider(resourcePath("animal-breeding.yml"));
-        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml"));
         var climate = new AnimalClimateService(bundledBiome("snowy_plains", CLEAR), seasonProfiles);
         double[] expected = {spring, summer, autumn, winter};
 
@@ -344,7 +344,7 @@ class PluginResourcesTest {
     @EnumSource(AnimalKind.class)
     void bundledSnowyPlainsWinterBreedingMeetsFloorInStrongestStorm(AnimalKind animal) throws URISyntaxException {
         var policies = new YamlAnimalBreedingPolicyProvider(resourcePath("animal-breeding.yml"));
-        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml"));
         var climate = new AnimalClimateService(bundledBiome("snowy_plains", STRONGEST_STORM), seasonProfiles);
         var inspection = new AnimalInspectionService(policies, () -> new SeasonId("minecraft:winter"), climate);
         double chance = inspection.inspect(animal, POSITION).breeding().effective();
@@ -353,7 +353,7 @@ class PluginResourcesTest {
 
     @Test
     void bundledClimateKeepsForestAndPlainsTemperateAndRetainsExtremeDamage() throws URISyntaxException {
-        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml"));
         for (String biome : List.of("forest", "plains")) {
             for (var storm : WEATHER) {
                 var climate = new AnimalClimateService(bundledBiome(biome, storm), seasonProfiles);
