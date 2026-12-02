@@ -728,7 +728,10 @@ The bundled `biome-profiles.yml` contains one profile per biome in Minecraft
 1.21.4's `#minecraft:is_overworld` tag. Each biome retains its own `BiomeId`
 when YAML aliases share climate and soil fertility values. Profiles use
 `soil-fertility` and accept the legacy `fertility` key. A profile with both
-keys fails validation. The defaults use normalized estimates informed by
+keys fails validation. `YamlBiomeProfileProvider` reads and validates the
+full document during construction. The immutable snapshot returns `null`
+for a biome with no profile. A new provider reads edits for a new runtime
+configuration candidate. The defaults use normalized estimates informed by
 climate and soil analogues. The [bundled calibration](docs/bundled-gameplay-calibration.md)
 documents the observed inputs and inferred gameplay values. Biome resolution uses
 Paper's stored noise biome for the target block. The computed biome used by

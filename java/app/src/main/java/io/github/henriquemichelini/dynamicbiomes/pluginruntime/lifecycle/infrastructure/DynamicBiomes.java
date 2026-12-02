@@ -179,14 +179,15 @@ public final class DynamicBiomes extends JavaPlugin {
 
         Registry<Biome> biomeRegistry = getServer().getRegistry(Biome.class);
         BiomeProfileProvider biomeProfileProvider = new YamlBiomeProfileProvider(
-            dataPath.resolve("biome-profiles.yml")
-        ).load(biome -> {
-            NamespacedKey key = NamespacedKey.fromString(biome.value());
-            if (biomeRegistry != null && (key == null || biomeRegistry.get(key) == null)) {
-                warnings.add("biome-profiles.yml defines " + biome.value()
-                    + ", which is absent from the server biome registry.");
+            dataPath.resolve("biome-profiles.yml"),
+            biome -> {
+                NamespacedKey key = NamespacedKey.fromString(biome.value());
+                if (biomeRegistry != null && (key == null || biomeRegistry.get(key) == null)) {
+                    warnings.add("biome-profiles.yml defines " + biome.value()
+                        + ", which is absent from the server biome registry.");
+                }
             }
-        });
+        );
 
         SeasonProfileProvider seasonProfileProvider = new YamlSeasonProfileProvider(
             dataPath.resolve("season-profiles.yml")

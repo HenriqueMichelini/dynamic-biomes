@@ -18,6 +18,8 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,7 +39,7 @@ class YamlBiomeProfileProviderTest {
         URL resource = getClass().getClassLoader().getResource("biome-profiles.yml");
         assertNotNull(resource);
         Path path = Path.of(resource.toURI());
-        BiomeProfileProvider profiles = new YamlBiomeProfileProvider(path).load();
+        BiomeProfileProvider profiles = new YamlBiomeProfileProvider(path);
 
         Map<?, ?> root = new Yaml().load(Files.readString(path));
         assertEquals(54, ((Map<?, ?>) root.get("profiles")).size());
@@ -120,7 +122,7 @@ class YamlBiomeProfileProviderTest {
 
     @Test
     void acceptsSoilFertilityAndKeepsTheIdentityOfAliasedProfiles() throws IOException {
-        var profiles = new YamlBiomeProfileProvider(writeProfiles("""
+        Path profileFile = writeProfiles("""
             profiles:
               minecraft:plains: &plains
                 climate:
@@ -128,9 +130,12 @@ class YamlBiomeProfileProviderTest {
                   temperature: 0.8
                 soil-fertility: 0.7
               minecraft:sunflower_plains: *plains
-            """)).load();
+            """);
+        List<BiomeId> configuredBiomes = new ArrayList<>();
+        var profiles = new YamlBiomeProfileProvider(profileFile, configuredBiomes::add);
 
         assertProfiles(profiles, 0.8, 0.4, 0.7, "plains", "sunflower_plains");
+        assertEquals(List.of(PLAINS, new BiomeId("minecraft:sunflower_plains")), configuredBiomes);
     }
 
     @ParameterizedTest
@@ -143,19 +148,19 @@ class YamlBiomeProfileProviderTest {
     void rejectsInvalidFertilityFields(String fields) throws IOException {
         Path profile = writeProfiles("profiles:\n  minecraft:plains: {climate: {humidity: 0.4, temperature: 0.8}, "
             + fields + "}");
-        assertThrows(IllegalArgumentException.class, () -> new YamlBiomeProfileProvider(profile).load());
+        assertThrows(IllegalArgumentException.class, () -> new YamlBiomeProfileProvider(profile));
     }
 
     @Test
     void loadsAReusableSnapshotThatIsIndependentOfLaterFileChanges() throws IOException {
         Path profileFile = writeProfiles(validProfiles());
-        YamlBiomeProfileProvider provider = new YamlBiomeProfileProvider(profileFile);
-        BiomeProfileProvider snapshot = provider.load();
+        BiomeProfileProvider snapshot = new YamlBiomeProfileProvider(profileFile);
 
         writeProfiles(profileWithClimate("humidity", 0.50));
 
         assertEquals(new Humidity(0.40), snapshot.profileFor(PLAINS).climate().humidity());
-        assertEquals(new Humidity(0.50), provider.load().profileFor(PLAINS).climate().humidity());
+        var freshSnapshot = new YamlBiomeProfileProvider(profileFile);
+        assertEquals(new Humidity(0.50), freshSnapshot.profileFor(PLAINS).climate().humidity());
         assertNull(snapshot.profileFor(new BiomeId("minecraft:desert")));
     }
 
@@ -170,11 +175,8 @@ class YamlBiomeProfileProviderTest {
                 fertility: 0.50
             """
         );
-        YamlBiomeProfileProvider provider = new YamlBiomeProfileProvider(profileFile);
-
-        assertEquals(PLAINS, provider.profileFor(PLAINS).biomeId());
         IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class, provider::load
+            IllegalArgumentException.class, () -> new YamlBiomeProfileProvider(profileFile)
         );
         assertTrue(exception.getMessage().contains(profileFile.toString()));
         assertTrue(exception.getMessage().contains("minecraft:desert"));
@@ -194,7 +196,7 @@ class YamlBiomeProfileProviderTest {
             : validProfiles() + fieldLine);
 
         IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class, () -> new YamlBiomeProfileProvider(profileFile).load()
+            IllegalArgumentException.class, () -> new YamlBiomeProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains(profileFile.toString()));
@@ -222,7 +224,7 @@ class YamlBiomeProfileProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlBiomeProfileProvider(profileFile).profileFor(PLAINS)
+            () -> new YamlBiomeProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains("must be a mapping"));
@@ -255,7 +257,7 @@ class YamlBiomeProfileProviderTest {
 
         assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlBiomeProfileProvider(profileFile).profileFor(PLAINS)
+            () -> new YamlBiomeProfileProvider(profileFile)
         );
     }
 
@@ -273,7 +275,7 @@ class YamlBiomeProfileProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlBiomeProfileProvider(profileFile).profileFor(PLAINS)
+            () -> new YamlBiomeProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains("fertility"));
@@ -291,7 +293,7 @@ class YamlBiomeProfileProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlBiomeProfileProvider(profileFile).profileFor(PLAINS)
+            () -> new YamlBiomeProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().contains(profileFile.toString()));
@@ -303,7 +305,7 @@ class YamlBiomeProfileProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlBiomeProfileProvider(missingFile).profileFor(PLAINS)
+            () -> new YamlBiomeProfileProvider(missingFile)
         );
 
         assertTrue(exception.getMessage().contains(missingFile.toString()));
@@ -315,7 +317,7 @@ class YamlBiomeProfileProviderTest {
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> new YamlBiomeProfileProvider(profileFile).profileFor(PLAINS)
+            () -> new YamlBiomeProfileProvider(profileFile)
         );
 
         assertTrue(exception.getMessage().toLowerCase().contains(expectedMessage));

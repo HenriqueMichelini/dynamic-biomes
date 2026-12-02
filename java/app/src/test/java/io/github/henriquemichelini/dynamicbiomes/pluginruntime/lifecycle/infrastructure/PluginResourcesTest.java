@@ -383,7 +383,7 @@ class PluginResourcesTest {
     private static BiomeResolver bundledBiome(String name, Optional<StormIntensity> storm)
         throws URISyntaxException {
         var id = new BiomeId("minecraft:" + name);
-        var profile = new YamlBiomeProfileProvider(resourcePath("biome-profiles.yml")).load().profileFor(id);
+        var profile = new YamlBiomeProfileProvider(resourcePath("biome-profiles.yml")).profileFor(id);
         return ignored -> new BiomeContext(id, profile, Optional.empty(), storm);
     }
 

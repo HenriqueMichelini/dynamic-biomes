@@ -21,29 +21,17 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.error.YAMLException;
 
 public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
-    private final Path profileFile;
+    private final Map<BiomeId, BiomeProfile> profiles;
 
     public YamlBiomeProfileProvider(Path profileFile) {
-        this.profileFile = profileFile;
+        this(profileFile, biomeId -> {});
     }
 
-    @Override
-    public BiomeProfile profileFor(BiomeId biomeId) {
-        Map<?, ?> profiles = loadProfiles();
-        if (!profiles.containsKey(biomeId.value())) {
-            return null;
-        }
-        return readProfile(biomeId, profiles.get(biomeId.value()));
-    }
-
-    /** Reads and validates the entire file for reuse without additional file access. */
-    public BiomeProfileProvider load() {
-        return load(biomeId -> {});
-    }
-
-    public BiomeProfileProvider load(Consumer<BiomeId> configuredBiome) {
-        Map<BiomeId, BiomeProfile> profiles = new HashMap<>();
-        loadProfiles().forEach((key, value) -> {
+    public YamlBiomeProfileProvider(Path profileFile, Consumer<BiomeId> configuredBiome) {
+        Map<?, ?> root = loadRoot(profileFile);
+        rejectUnknownKeys(root, Set.of("profiles"), profileFile + ": ");
+        Map<BiomeId, BiomeProfile> parsedProfiles = new HashMap<>();
+        requiredMap(root, "profiles", "biome profiles").forEach((key, value) -> {
             if (!(key instanceof String name)) {
                 throw new IllegalArgumentException(
                     "Biome profile ID must be a namespaced string in " + profileFile + ": " + key
@@ -51,7 +39,7 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
             }
             try {
                 BiomeId biomeId = new BiomeId(name);
-                profiles.put(biomeId, readProfile(biomeId, value));
+                parsedProfiles.put(biomeId, readProfile(biomeId, value));
                 configuredBiome.accept(biomeId);
             } catch (IllegalArgumentException exception) {
                 throw new IllegalArgumentException(
@@ -61,7 +49,12 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
                 );
             }
         });
-        return Map.copyOf(profiles)::get;
+        this.profiles = Map.copyOf(parsedProfiles);
+    }
+
+    @Override
+    public BiomeProfile profileFor(BiomeId biomeId) {
+        return profiles.get(biomeId);
     }
 
     private static BiomeProfile readProfile(BiomeId biomeId, Object value) {
@@ -85,13 +78,7 @@ public final class YamlBiomeProfileProvider implements BiomeProfileProvider {
         );
     }
 
-    private Map<?, ?> loadProfiles() {
-        Map<?, ?> root = loadRoot();
-        rejectUnknownKeys(root, Set.of("profiles"), profileFile + ": ");
-        return requiredMap(root, "profiles", "biome profiles");
-    }
-
-    private Map<?, ?> loadRoot() {
+    private static Map<?, ?> loadRoot(Path profileFile) {
         LoaderOptions loaderOptions = new LoaderOptions();
         loaderOptions.setAllowDuplicateKeys(false);
         Yaml yaml = new Yaml(new SafeConstructor(loaderOptions));

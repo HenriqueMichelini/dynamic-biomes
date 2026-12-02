@@ -123,6 +123,8 @@ animal-breeding.yml  -> animals/breeding
 The bundled biome profiles cover Minecraft 1.21.4's 54 Overworld-tagged biomes.
 `YamlBiomeProfileProviderTest` checks their IDs, aliases, and environmental
 values. Biome profiles use `soil-fertility` and accept the legacy `fertility` key.
+Construct a fresh `YamlBiomeProfileProvider` for each configuration candidate.
+Construction validates the full document, and lookups use the immutable snapshot.
 `YamlOreDropPolicyProviderTest` checks all 864 effective biome–ore rules.
 Selected pairs in 11 biomes use explicit ranges with bounds between
 `0.94` and `1.10`. Other listed pairs inherit the shared `1.00–1.00` range.
