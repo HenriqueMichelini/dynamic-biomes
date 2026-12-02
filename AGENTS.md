@@ -84,6 +84,7 @@ Operational reminders not restated in `ARCHITECTURE.md`:
 - Keep the live ore-origin set on the Paper thread. SQLite reads during startup and all SQLite writes belong to the ore-origin worker.
 - Reserve one ore write slot per eligible event at `HIGHEST` and complete its handle once at `MONITOR`. Plan accepted changes against current live membership.
 - Do not implement the Minecraft Fortune algorithm unless a task explicitly asks for it. Current drop quantity logic treats vanilla/Fortune quantity as already computed.
+- Check the animal death event's budget of 16 additional stacks before changing any captured drop. See `ARCHITECTURE.md` Section 18.5.
 - Lombok compile-time annotations are allowed in domain for boilerplate reduction and invariant enforcement; runtime framework annotations are forbidden there. See `ARCHITECTURE.md` Section 5.1.
 
 ## Context Dependency Rules

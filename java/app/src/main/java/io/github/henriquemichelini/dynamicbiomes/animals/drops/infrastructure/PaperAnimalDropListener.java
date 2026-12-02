@@ -3,7 +3,6 @@ package io.github.henriquemichelini.dynamicbiomes.animals.drops.infrastructure;
 import io.github.henriquemichelini.dynamicbiomes.animals.drops.application.AnimalDropService;
 import io.github.henriquemichelini.dynamicbiomes.animals.identity.domain.AnimalKind;
 import io.github.henriquemichelini.dynamicbiomes.animals.identity.infrastructure.PaperAnimalMapper;
-import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Objects;
@@ -16,6 +15,8 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.ItemStack;
 
 public final class PaperAnimalDropListener implements Listener {
+    private static final int MAX_ADDITIONAL_STACKS = 16;
+
     private final AnimalDropService dropService;
 
     public PaperAnimalDropListener(AnimalDropService dropService) {
@@ -31,25 +32,47 @@ public final class PaperAnimalDropListener implements Listener {
 
         Predicate<ItemStack> isAnimalDrop = stack -> stack.getAmount() > 0 && isProduct(animal, stack.getType());
         List<ItemStack> drops = event.getDrops();
-        List<Integer> quantities = drops.stream().filter(isAnimalDrop).map(ItemStack::getAmount).toList();
-        if (quantities.isEmpty()) {
+        List<ItemStack> products = drops.stream().filter(isAnimalDrop).toList();
+        if (products.isEmpty()) {
             return;
         }
 
-        Iterator<Integer> adjusted = dropService.adjust(PaperAnimalMapper.position(event.getEntity()), quantities).iterator();
+        List<Integer> quantities = products.stream().map(ItemStack::getAmount).toList();
+        List<Integer> adjusted = dropService.adjust(PaperAnimalMapper.position(event.getEntity()), quantities);
+        if (exceedsStackBudget(products, adjusted)) {
+            return;
+        }
+
         ListIterator<ItemStack> stacks = drops.listIterator();
+        int productIndex = 0;
         while (stacks.hasNext()) {
             ItemStack stack = stacks.next();
             if (isAnimalDrop.test(stack)) {
-                replaceAmount(stacks, stack, adjusted.next());
+                int amount = adjusted.get(productIndex);
+                if (amount != quantities.get(productIndex)) {
+                    replaceAmount(stacks, stack, amount);
+                }
+                productIndex++;
             }
         }
     }
 
-    private static void replaceAmount(ListIterator<ItemStack> stacks, ItemStack stack, int amount) {
-        if (amount == stack.getAmount()) {
-            return;
+    private static boolean exceedsStackBudget(List<ItemStack> products, List<Integer> adjusted) {
+        int remainingBudget = MAX_ADDITIONAL_STACKS;
+        for (int index = 0; index < products.size(); index++) {
+            ItemStack stack = products.get(index);
+            int amount = adjusted.get(index);
+            if (amount > 0 && amount != stack.getAmount()) {
+                remainingBudget -= Math.ceilDiv(amount, stack.getMaxStackSize()) - 1;
+                if (remainingBudget < 0) {
+                    return true;
+                }
+            }
         }
+        return false;
+    }
+
+    private static void replaceAmount(ListIterator<ItemStack> stacks, ItemStack stack, int amount) {
         if (amount == 0) {
             stacks.remove();
             return;

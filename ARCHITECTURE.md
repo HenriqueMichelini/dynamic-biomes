@@ -996,8 +996,13 @@ The death listener evaluates climate at the animal's death location. It
 multiplies Paper's already determined meat, leather, wool, and feather stacks
 for those species by the same climate factor, rounding fractional quantities
 probabilistically. Meat includes cooked variants. Paper's item selection,
-Looting roll, experience, and unrelated drops are preserved. Other animal
-products such as eggs, milk, and shearing yields use vanilla behavior.
+Looting roll, experience, and unrelated drops are preserved. The listener
+checks the total number of additional stacks across the death event before
+changing any captured stack or the drop list. An adjustment that needs more
+than 16 additional stacks preserves all captured drops. Changes within that
+budget split stacks at their individual limits and copy item metadata to the
+added stacks. Other animal products such as eggs, milk, and shearing yields
+use vanilla behavior.
 
 The animal temperature listener starts a sweep of animals in loaded worlds
 every 600 active server ticks after entity updates when the previous sweep has finished. It processes

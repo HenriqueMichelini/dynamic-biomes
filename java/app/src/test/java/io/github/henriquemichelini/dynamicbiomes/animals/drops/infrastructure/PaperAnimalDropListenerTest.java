@@ -1,6 +1,8 @@
 package io.github.henriquemichelini.dynamicbiomes.animals.drops.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import io.github.henriquemichelini.dynamicbiomes.animals.climate.application.AnimalClimateService;
 import io.github.henriquemichelini.dynamicbiomes.animals.drops.application.AnimalDropService;
@@ -17,9 +19,11 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonPr
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -28,6 +32,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.junit.jupiter.api.Test;
 
 class PaperAnimalDropListenerTest {
@@ -46,13 +51,72 @@ class PaperAnimalDropListenerTest {
     }
 
     @Test
-    void favorableClimateIncreasesColoredWoolAndSplitsOversizedStacks() {
-        EntityDeathEvent death = death(EntityType.SHEEP, new TestStack(Material.BLUE_WOOL, 64));
+    void favorableClimateSplitsColoredWoolAtItsCustomLimitAndPreservesMetadata() {
+        Component name = Component.text("Blue fleece");
+        ItemMeta meta = proxy(ItemMeta.class, Map.of("displayName", name, "getMaxStackSize", 32));
+        EntityDeathEvent death = death(EntityType.SHEEP, new TestStack(Material.BLUE_WOOL, 32, meta));
 
         listener(0.6, 0.0).onEntityDeath(death);
 
         assertEquals(List.of(Material.BLUE_WOOL, Material.BLUE_WOOL), death.getDrops().stream().map(ItemStack::getType).toList());
-        assertEquals(List.of(64, 32), quantities(death));
+        assertEquals(List.of(32, 16), quantities(death));
+        assertEquals(List.of(name, name), death.getDrops().stream().map(stack -> stack.getItemMeta().displayName()).toList());
+    }
+
+    @Test
+    void sixteenAdditionalStacksAcrossTheEventAreAllowed() {
+        EntityDeathEvent death = death(EntityType.COW, fullProductStacks(16));
+
+        listener(0.6, 0.0).onEntityDeath(death);
+
+        assertEquals(Collections.nCopies(16, List.of(64, 32)).stream().flatMap(List::stream).toList(), quantities(death));
+    }
+
+    @Test
+    void seventeenAdditionalStacksLeaveTheEntireEventIntact() {
+        List<ItemStack> captured = new ArrayList<>();
+        captured.add(new TestStack(Material.BEEF, 2));
+        captured.add(new TestStack(Material.STONE, 3));
+        captured.addAll(List.of(fullProductStacks(16)));
+        ItemMeta smallerStackLimit = proxy(ItemMeta.class, Map.of("getMaxStackSize", 32));
+        captured.add(new TestStack(Material.LEATHER, 32, smallerStackLimit));
+        EntityDeathEvent death = death(EntityType.COW, captured.toArray(ItemStack[]::new));
+        List<Integer> capturedQuantities = quantities(death);
+
+        listener(0.6, 0.0).onEntityDeath(death);
+
+        assertEquals(capturedQuantities, quantities(death));
+        for (int index = 0; index < captured.size(); index++) {
+            assertSame(captured.get(index), death.getDrops().get(index));
+        }
+    }
+
+    @Test
+    void aCapturedStackNearTheIntegerLimitIsPreservedWhenItsExpansionIsOverBudget() {
+        int originalQuantity = Integer.MAX_VALUE - 1;
+        ItemStack oversized = new TestStack(Material.BEEF, originalQuantity) {
+            @Override
+            public void setAmount(int amount) {
+                fail("Over-budget adjustment tried to change the captured stack");
+            }
+        };
+        EntityDeathEvent death = death(EntityType.COW, oversized);
+
+        listener(0.6, 0.0).onEntityDeath(death);
+
+        assertEquals(List.of(originalQuantity), quantities(death));
+        assertSame(oversized, death.getDrops().getFirst());
+    }
+
+    @Test
+    void anOversizedStackWithAnUnchangedQuantityIsKeptAsCaptured() {
+        ItemStack oversized = new TestStack(Material.BEEF, Integer.MAX_VALUE);
+        EntityDeathEvent death = death(EntityType.COW, oversized, new TestStack(Material.LEATHER, 2));
+
+        listener(0.6, 0.0).onEntityDeath(death);
+
+        assertEquals(List.of(Integer.MAX_VALUE, 3), quantities(death));
+        assertSame(oversized, death.getDrops().getFirst());
     }
 
     @Test
@@ -90,6 +154,14 @@ class PaperAnimalDropListenerTest {
         return new EntityDeathEvent(animal, proxy(DamageSource.class, Map.of()), new ArrayList<>(List.of(drops)), 7);
     }
 
+    private static ItemStack[] fullProductStacks(int size) {
+        ItemStack[] stacks = new ItemStack[size];
+        for (int index = 0; index < size; index++) {
+            stacks[index] = new TestStack(index % 2 == 0 ? Material.BEEF : Material.LEATHER, 64);
+        }
+        return stacks;
+    }
+
     private static List<Integer> quantities(EntityDeathEvent event) {
         return event.getDrops().stream().map(ItemStack::getAmount).toList();
     }
@@ -100,13 +172,19 @@ class PaperAnimalDropListenerTest {
         ));
     }
 
-    private static final class TestStack extends ItemStack {
+    private static class TestStack extends ItemStack {
         private final Material type;
+        private final ItemMeta meta;
         private int amount;
 
         private TestStack(Material type, int amount) {
+            this(type, amount, null);
+        }
+
+        private TestStack(Material type, int amount, ItemMeta meta) {
             this.type = type;
             this.amount = amount;
+            this.meta = meta;
         }
 
         @Override
@@ -119,9 +197,12 @@ class PaperAnimalDropListenerTest {
         public void setAmount(int amount) { this.amount = amount; }
 
         @Override
-        public int getMaxStackSize() { return 64; }
+        public int getMaxStackSize() { return meta == null ? 64 : meta.getMaxStackSize(); }
 
         @Override
-        public ItemStack clone() { return new TestStack(type, amount); }
+        public ItemMeta getItemMeta() { return meta; }
+
+        @Override
+        public ItemStack clone() { return new TestStack(type, amount, meta); }
     }
 }
