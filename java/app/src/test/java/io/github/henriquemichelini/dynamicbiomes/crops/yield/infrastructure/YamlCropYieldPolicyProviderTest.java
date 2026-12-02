@@ -11,6 +11,7 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonI
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,7 +31,7 @@ class YamlCropYieldPolicyProviderTest {
             defaultResourcePath()
         );
 
-        for (CropKind cropKind : CropKind.values()) {
+        for (CropKind cropKind : List.of(CropKind.WHEAT, CropKind.CARROTS, CropKind.POTATOES, CropKind.BEETROOT)) {
             assertTrue(
                 provider.policyFor(FOREST).multiplierRangeFor(cropKind).minimum() >= 0.0
             );
@@ -307,17 +308,18 @@ class YamlCropYieldPolicyProviderTest {
                         max: 1.0
                 """)
         );
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> providerFor("""
-                minecraft:forest:
-                  crops:
-                    nether_wart:
-                      multiplier:
-                        min: 1.0
-                        max: 1.0
-                """)
-        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cocoa", "sweet_berry_bush", "melon_stem", "pumpkin_stem", "nether_wart"})
+    void rejectsGrowthOnlyCropKeysInYieldFiles(String cropKey) {
+        var exception = assertThrows(IllegalArgumentException.class, () -> providerFor("""
+            crops:
+              %s:
+                multiplier: {min: 1.0, max: 1.0}
+            """.formatted(cropKey)));
+        assertTrue(exception.getMessage().contains("Unsupported crop yield policy key"));
+        assertTrue(exception.getMessage().contains(cropKey));
     }
 
     private YamlCropYieldPolicyProvider providerFor(String yaml) throws Exception {

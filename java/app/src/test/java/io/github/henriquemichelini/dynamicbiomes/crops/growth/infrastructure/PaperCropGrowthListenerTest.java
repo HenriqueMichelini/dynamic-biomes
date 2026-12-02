@@ -37,6 +37,8 @@ import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.event.block.BlockGrowEvent;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class PaperCropGrowthListenerTest {
     private static final UUID WORLD_ID = UUID.fromString(
@@ -142,12 +144,47 @@ class PaperCropGrowthListenerTest {
         assertEquals(CropKind.BEETROOT, requestedCropKind);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "COCOA, cocoa, 2",
+        "SWEET_BERRY_BUSH, sweet_berry_bush, 3",
+        "MELON_STEM, melon_stem, 7",
+        "PUMPKIN_STEM, pumpkin_stem, 7",
+        "NETHER_WART, nether_wart, 3"
+    })
+    void appliesPolicyToOneStageOfGrowthForAdditionalCrops(Material material, String policyKey, int maximumAge) {
+        PaperCropGrowthListener listener = listenerWithPolicy(policy(0.0, () -> 0.5));
+        BlockGrowEvent event = eventFor(material, maximumAge - 1, maximumAge, maximumAge);
+
+        listener.onBlockGrow(event);
+
+        assertTrue(event.isCancelled());
+        assertEquals(POSITION, resolvedPosition);
+        assertEquals(policyKey, requestedCropKind.policyKey());
+        assertEquals(maximumAge, proposedAge(event));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MELON", "PUMPKIN"})
+    void leavesFruitPlacementToVanilla(Material fruit) {
+        PaperCropGrowthListener listener = listenerWithResolver(position -> {
+            throw new AssertionError("Fruit placement should not resolve crop growth policy");
+        });
+        Block block = proxy(Block.class, Map.of("getType", Material.AIR));
+        BlockState proposed = proxy(BlockState.class, Map.of("getType", fruit));
+        BlockGrowEvent event = new BlockGrowEvent(block, proposed);
+
+        listener.onBlockGrow(event);
+
+        assertFalse(event.isCancelled());
+    }
+
     @Test
     void ignoresUnsupportedCropGrowthWithoutCallingService() {
         PaperCropGrowthListener listener = listenerWithResolver(position -> {
             throw new AssertionError("Service must not resolve biome for unsupported crop growth");
         });
-        BlockGrowEvent event = eventFor(Material.NETHER_WART);
+        BlockGrowEvent event = eventFor(Material.CACTUS);
 
         listener.onBlockGrow(event);
 

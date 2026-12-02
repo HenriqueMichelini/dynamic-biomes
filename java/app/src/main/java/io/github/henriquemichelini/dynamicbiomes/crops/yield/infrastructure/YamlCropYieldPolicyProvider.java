@@ -2,6 +2,7 @@ package io.github.henriquemichelini.dynamicbiomes.crops.yield.infrastructure;
 
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.domain.CropKind;
+import io.github.henriquemichelini.dynamicbiomes.crops.identity.infrastructure.PaperCropMaterialMapper;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldCropRule;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldMultiplierRange;
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldPolicy;
@@ -124,6 +125,7 @@ public final class YamlCropYieldPolicyProvider
         for (Map.Entry<?, ?> cropEntry : crops.entrySet()) {
             String cropKey = requiredKey(cropEntry.getKey(), policyPath + " crop key");
             CropKind cropKind = CropKind.fromPolicyKey(cropKey)
+                .filter(kind -> PaperCropMaterialMapper.harvestProduceFor(kind).isPresent())
                 .orElseThrow(() -> new IllegalArgumentException(
                     "Unsupported crop yield policy key in " + policyPath + ": " + cropKey
                 ));

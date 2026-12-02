@@ -855,9 +855,12 @@ a multiplier.
 
 ### 18.4 Crops
 
-The Paper adapters support wheat, carrots, potatoes, and beetroot. The growth
-and yield files can supply crop-wide rules under `crops` and optional
-replacements under `biomes → <biome> → crops → <crop>`. A replacement supplies the
+The Paper growth adapter supports wheat, carrots, potatoes, beetroot, cocoa,
+sweet berry bushes, melon stems, pumpkin stems, and nether wart. The harvest
+adapter and yield loader share the produce mapping for wheat, carrots,
+potatoes, and beetroot. The growth and yield files can supply crop-wide rules
+under `crops` and optional replacements under `biomes → <biome> → crops → <crop>`.
+A replacement supplies the
 complete rule for a single crop, with a neutral factor of `1.0` for an omitted
 season. Other crops use their global rules. Growth accepts a direct crop map
 within a biome and rejects mixing it with the nested form in that biome. Yield
@@ -866,10 +869,12 @@ section. The providers reject unknown configuration fields.
 Growth and yield each preserve the vanilla result when the biome or applicable
 policy is unsupported.
 
-The bundled rules give each crop a base growth chance of `1.00`, a harvest
-range with a midpoint of `1.07–1.08`, and four explicit seasonal factors for
-both growth and yield. The bundled wind preference is `0.50`. The rain
-preference of `0.70` balances the clear input with the strongest storm input.
+The bundled rules give all nine crops a base growth chance of `1.00` and four
+explicit seasonal growth factors. Nether wart uses neutral seasonal and
+performance factors by default. The four bundled harvest rules have midpoints
+of `1.07–1.08` and four explicit season factors. The bundled wind preference
+is `0.50`. Rain preferences of `0.69–0.70` balance the clear input with the
+strongest storm input.
 
 `CropPerformanceService` scores crop-owned preferences from `crop-profiles.yml`
 against a crop environmental state. Humidity and temperature use the effective
@@ -891,6 +896,8 @@ stage because it produces speed factors up to 1.0. Paper's crop growth event
 does not identify the cause, so
 bone meal that proposes one stage can also pass through the chance and speed
 rules. Multistage bone-meal proposals use vanilla behavior.
+Melon and pumpkin rules apply to the stem's age changes. An adjacent fruit
+placement uses a different block and keeps vanilla behavior.
 
 Harvest yield applies to player breaks of mature crops. It multiplies captured
 vanilla produce by the selected policy multiplier, optional crop yield season

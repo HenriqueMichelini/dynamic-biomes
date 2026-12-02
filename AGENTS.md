@@ -128,9 +128,10 @@ Selected pairs in 11 biomes use explicit ranges with bounds between
 Unlisted biomes use vanilla ore drops.
 
 The bundled season cycle starts with advancement disabled and sets both
-timers to 168,000 active ticks. Bundled crop and animal rules cover all four
-seasons for every supported crop and farm animal. Winter breeding in snowy
-plains stays at or above 45% for all four animals at maximum storm intensity.
+timers to 168,000 active ticks. Bundled growth rules cover nine crops in all
+four seasons. Bundled yield rules cover wheat, carrots, potatoes, and beetroot.
+Bundled animal rules cover four farm animals in all four seasons. Winter breeding
+in snowy plains stays at or above 45% for all four animals at maximum storm intensity.
 Bundled tree growth covers forest at 100%, 97%, 86%, and 74% in calendar order.
 Keep sources in the [bundled gameplay calibration](docs/bundled-gameplay-calibration.md).
 

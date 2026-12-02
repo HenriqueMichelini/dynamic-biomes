@@ -34,7 +34,7 @@ class CropKindTest {
             () -> assertTrue(CropKind.fromPolicyKey("   ").isEmpty()),
             () -> assertTrue(CropKind.fromPolicyKey(" wheat ").isEmpty()),
             () -> assertTrue(CropKind.fromPolicyKey("WHEAT").isEmpty()),
-            () -> assertTrue(CropKind.fromPolicyKey("nether_wart").isEmpty())
+            () -> assertTrue(CropKind.fromPolicyKey("cactus").isEmpty())
         );
     }
 

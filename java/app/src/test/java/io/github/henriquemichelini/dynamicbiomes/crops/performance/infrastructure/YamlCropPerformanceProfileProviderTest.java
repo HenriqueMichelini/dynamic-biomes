@@ -111,7 +111,7 @@ class YamlCropPerformanceProfileProviderTest {
         throws IOException {
         Path profileFile = writeProfiles("""
             profiles:
-              nether_wart:
+              cactus:
                 preferences:
                   wind-speed: 0.10
                   rain-strength: 0.20
@@ -127,7 +127,7 @@ class YamlCropPerformanceProfileProviderTest {
         );
 
         assertTrue(exception.getMessage().contains("Unsupported crop performance profile"));
-        assertTrue(exception.getMessage().contains("nether_wart"));
+        assertTrue(exception.getMessage().contains("cactus"));
     }
 
     @Test

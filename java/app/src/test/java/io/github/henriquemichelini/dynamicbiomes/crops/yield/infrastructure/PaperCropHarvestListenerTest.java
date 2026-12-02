@@ -70,15 +70,23 @@ class PaperCropHarvestListenerTest {
     private final RecordingActionBarNotifier notifier = new RecordingActionBarNotifier();
     private BlockPosition resolvedPosition;
 
-    @Test
-    void ignoresUnsupportedMaterials() {
+    @ParameterizedTest
+    @CsvSource({
+        "STONE, COBBLESTONE",
+        "COCOA, COCOA_BEANS",
+        "SWEET_BERRY_BUSH, SWEET_BERRIES",
+        "MELON_STEM, MELON_SEEDS",
+        "PUMPKIN_STEM, PUMPKIN_SEEDS",
+        "NETHER_WART, NETHER_WART"
+    })
+    void ignoresBlocksWithoutHarvestYieldSupport(Material block, Material drop) {
         PaperCropHarvestListener listener = listener(2.0);
-        BlockDropItemEvent event = eventFor(Material.STONE, true, List.of());
+        BlockDropItemEvent event = eventFor(block, true, List.of(new FakeItemStack(drop, 1)));
 
         listener.onBlockDrop(event);
         listener.reportYieldDelta(event);
 
-        assertEquals(List.of(), event.getItems());
+        assertEquals(List.of(1), droppedAmounts(event));
         assertEquals(List.of(), notifier.notifications);
         assertNull(resolvedPosition);
     }

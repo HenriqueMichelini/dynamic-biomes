@@ -74,8 +74,9 @@ files before applying a reload and keeps the active configuration if validation 
 | `season-cycle.yml` | Ordered calendar and optional automatic season advancement. Advancement is disabled by default. The initial delay and interval each default to 168,000 ticks, or seven Minecraft days (2 hours and 20 minutes at 20 TPS). |
 | `season-profiles.yml` | Climate adjustments for each season in the calendar. |
 | `ore-drops.yml` | All 16 ores in 54 listed biomes have effective rules. Selected biome–ore pairs use ranges from `0.94` to `1.10`. Other pairs inherit `1.00`. |
-| `crop-profiles.yml` | Environmental preferences for wheat, carrots, potatoes, and beetroot. |
-| `crop-growth.yml`, `crop-yields.yml` | All four crops start with a base growth chance of `1.00`. Crop-specific harvest ranges have midpoints of `1.07–1.08` before season and performance are applied. |
+| `crop-growth.yml` | Seasonal growth rules for wheat, carrots, potatoes, beetroot, cocoa, sweet berry bushes, melon stems, pumpkin stems, and nether wart. All nine have a base growth chance of `1.00`. |
+| `crop-profiles.yml` | Environmental preferences for those crops, with neutral performance for nether wart by default. |
+| `crop-yields.yml` | Harvest rules for wheat, carrots, potatoes, and beetroot. Configured ranges have midpoints of `1.07–1.08` before season and performance are applied. |
 | `tree-growth.yml` | Eligible forest trees grow at 100% in spring, 97% in summer, 86% in autumn, and 74% in winter. |
 | `animal-breeding.yml` | Seasonal base probabilities for cows, sheep, pigs, and chickens under `animals → <animal> → seasonal-chances → <season>`. Omitted animals and seasons use a base chance of 1.0 before applying local climate. |
 
@@ -124,6 +125,11 @@ Crop-wide growth and yield rules also apply wherever a biome has a profile. The
 bundled tree rules cover forest. Silk Touch and player-placed ore retain vanilla
 drops. For eligible natural ore, multipliers apply to the quantity Paper
 already computed with Fortune.
+
+The melon and pumpkin rules apply while their stems mature. Mature stems spawn
+fruit as usual. The five additional crops use vanilla harvest drops. Nether wart
+has a neutral bundled growth rule, and the bundled biome profiles cover the
+Overworld. Servers can tune wart in a biome with a configured profile.
 
 Crops and farm animals use biome temperature and humidity adjusted by the
 current season and local storm conditions. During a storm in a world with

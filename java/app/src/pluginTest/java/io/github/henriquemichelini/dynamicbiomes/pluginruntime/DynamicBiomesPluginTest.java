@@ -496,6 +496,35 @@ class DynamicBiomesPluginTest {
         });
     }
 
+    @Test
+    void packagedCropGrowthSupportsTheAdditionalCropsAndReloadsOverrides() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        InspectWorld world = inspectWorld();
+        Block block = world.getBlockAt(0, 64, 2);
+        world.setBiome(0, 64, 2, Biome.PLAINS);
+        PlayerMock inspector = inspector(world, block);
+
+        Map<Material, String> crops = Map.of(
+            Material.COCOA, "Cocoa", Material.SWEET_BERRY_BUSH, "Sweet berry bush",
+            Material.MELON_STEM, "Melon stem", Material.PUMPKIN_STEM, "Pumpkin stem",
+            Material.NETHER_WART, "Nether wart"
+        );
+        crops.forEach((material, crop) -> {
+            block.setType(material);
+            List<String> report = inspectionReport(inspector);
+            assertTrue(report.contains(crop + " growth policy: supported"), report::toString);
+            assertTrue(report.contains(crop + " yield policy: unsupported"), report::toString);
+        });
+
+        Path growth = plugin.getDataFolder().toPath().resolve("crop-growth.yml");
+        Files.writeString(growth, "crops: {cocoa: {growth-chance: 0.0}}\n");
+        assertEquals("DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage());
+        block.setType(Material.COCOA);
+        assertTrue(inspectionReport(inspector).contains("Effective cocoa chance to advance at least one stage: 0.0"));
+    }
+
     private List<String> inspectionReport(PlayerMock inspector) {
         assertTrue(server.execute("db", inspector, "inspect").hasSucceeded());
         List<String> report = new ArrayList<>();

@@ -301,7 +301,7 @@ public final class CropGrowthInspectDiagnostic {
     }
 
     private static String displayName(CropKind cropKind) {
-        String singularName = singularize(cropKind.policyKey());
+        String singularName = singularize(cropKind.policyKey()).replace('_', ' ');
         return (
             Character.toUpperCase(singularName.charAt(0)) +
             singularName.substring(1)

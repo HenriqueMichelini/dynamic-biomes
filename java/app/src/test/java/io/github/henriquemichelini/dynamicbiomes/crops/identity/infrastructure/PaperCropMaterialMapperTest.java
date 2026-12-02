@@ -35,8 +35,8 @@ class PaperCropMaterialMapperTest {
     @Test
     void rejectsUnsupportedCropMaterials() {
         assertTrue(PaperCropMaterialMapper.cropKindFor(Material.STONE).isEmpty());
-        assertTrue(PaperCropMaterialMapper.cropKindFor(Material.NETHER_WART).isEmpty());
+        assertTrue(PaperCropMaterialMapper.cropKindFor(Material.CACTUS).isEmpty());
         assertFalse(PaperCropMaterialMapper.isSupportedCrop(Material.STONE));
-        assertFalse(PaperCropMaterialMapper.isSupportedCrop(Material.NETHER_WART));
+        assertFalse(PaperCropMaterialMapper.isSupportedCrop(Material.CACTUS));
     }
 }

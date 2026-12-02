@@ -236,6 +236,50 @@ class PluginResourcesTest {
 
     @ParameterizedTest
     @CsvSource({
+        "cocoa,            0.99, 1.00, 0.99, 0.99, true",
+        "sweet_berry_bush, 0.99, 1.00, 0.99, 0.97, true",
+        "melon_stem,       0.99, 1.00, 0.99, 0.98, true",
+        "pumpkin_stem,     0.99, 1.00, 0.99, 0.98, true",
+        "nether_wart,      1.00, 1.00, 1.00, 1.00, false"
+    })
+    void bundledAdditionalCropsKeepForestAndPlainsGrowthProductive(
+        String cropKey, double spring, double summer, double autumn, double winter, boolean hasPreferences
+    ) throws URISyntaxException {
+        CropKind crop = CropKind.fromPolicyKey(cropKey).orElseThrow();
+        var growthPolicies = new YamlCropGrowthPolicyProvider(resourcePath("crop-growth.yml"), () -> 0.5);
+        var yieldPolicies = new YamlCropYieldPolicyProvider(resourcePath("crop-yields.yml"));
+        var seasonProfiles = new YamlSeasonProfileProvider(resourcePath("season-profiles.yml")).load();
+        var cropProfiles = new YamlCropPerformanceProfileProvider(resourcePath("crop-profiles.yml"));
+        var performance = new CropPerformanceService(
+            seasonProfiles, new CropEnvironmentalStateComposer(), cropProfiles, new CropPerformanceCalculator()
+        );
+        double[] factors = {spring, summer, autumn, winter};
+
+        for (String biome : List.of("forest", "plains")) {
+            for (var storm : WEATHER) {
+                BiomeResolver resolver = bundledBiome(biome, storm);
+                for (int i = 0; i < SEASONS.size(); i++) {
+                    SeasonId season = SEASONS.get(i);
+                    String context = crop + " in " + biome + " during " + season.value() + " (" + stormContext(storm) + ")";
+                    var inspection = new CropInspectionService(
+                        resolver, growthPolicies, () -> season, performance, yieldPolicies
+                    );
+                    var conditions = inspection.inspect(POSITION, crop).conditions().orElseThrow();
+                    var growth = conditions.growth().orElseThrow();
+
+                    assertEquals(1.00, growth.policy().configuredChance().value(), context);
+                    assertEquals(factors[i], growth.policy().seasonalFactorFor(season).orElseThrow().factor(), context);
+                    assertEquals(hasPreferences, conditions.assessment().preferences().isPresent(), context);
+                    assertTrue(conditions.harvest().isEmpty(), context);
+                    assertTrue(growth.advanceChance().value() >= 0.74,
+                        () -> context + " growth chance was " + growth.advanceChance().value());
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
         "COW,     1.0000, 1.0000, 1.0000, 0.9979",
         "SHEEP,   1.0000, 1.0000, 1.0000, 0.9778",
         "PIG,     1.0000, 1.0000, 1.0000, 0.9979",

@@ -5,7 +5,6 @@ import io.github.henriquemichelini.dynamicbiomes.crops.identity.infrastructure.P
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.application.CropYieldService;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
@@ -33,19 +32,6 @@ public final class PaperCropHarvestListener implements Listener {
         0x90EE90
     );
     private static final TextColor NEGATIVE_DELTA_COLOR = NamedTextColor.RED;
-    private static final Map<CropKind, Material> PRODUCE_MATERIALS = new EnumMap<>(
-        Map.of(
-            CropKind.WHEAT,
-            Material.WHEAT,
-            CropKind.CARROTS,
-            Material.CARROT,
-            CropKind.POTATOES,
-            Material.POTATO,
-            CropKind.BEETROOT,
-            Material.BEETROOT
-        )
-    );
-
     private final CropYieldService cropYieldService;
     private final CropYieldActionBarNotifier actionBarNotifier;
     private final Map<BlockDropItemEvent, YieldDelta> pendingFeedback = new WeakHashMap<>();
@@ -75,11 +61,14 @@ public final class PaperCropHarvestListener implements Listener {
         CropKind cropKind = PaperCropMaterialMapper
             .cropKindFor(harvestedState.getType())
             .orElse(null);
-        if (cropKind == null || !isMature(harvestedState)) {
+        if (cropKind == null) {
+            return;
+        }
+        Material produceMaterial = PaperCropMaterialMapper.harvestProduceFor(cropKind).orElse(null);
+        if (produceMaterial == null || !isMature(harvestedState)) {
             return;
         }
 
-        Material produceMaterial = PRODUCE_MATERIALS.get(cropKind);
         List<Item> capturedDrops = event.getItems();
         List<Item> produceDrops = capturedDrops.stream()
             .filter(drop -> drop.getItemStack().getType() == produceMaterial)

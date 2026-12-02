@@ -171,7 +171,7 @@ class YamlCropGrowthPolicyProviderTest {
         "{crops: {}, wheat: {growth-chance: 0.5}}",
         "{crops: {}, extra: {}}",
         "{crops: []}",
-        "{crops: {nether_wart: {growth-chance: 0.5}}}",
+        "{crops: {cactus: {growth-chance: 0.5}}}",
         "{crops: {wheat: {growth-chance: 0.5, growth-chance: 0.7}}}",
         "{crops: {wheat: {growth-chance: '0.5'}}}",
         "{crops: {wheat: {growth-chance: 0.5, seasonal-factors: null}}}"
@@ -708,7 +708,7 @@ class YamlCropGrowthPolicyProviderTest {
               minecraft:forest:
                 wheat:
                   growth-chance: 1.0
-                nether_wart:
+                cactus:
                   growth-chance: 1.0
             """
         );
@@ -720,7 +720,7 @@ class YamlCropGrowthPolicyProviderTest {
         );
 
         assertTrue(exception.getMessage().contains("Unsupported crop"));
-        assertTrue(exception.getMessage().contains("nether_wart"));
+        assertTrue(exception.getMessage().contains("cactus"));
     }
 
     @Test
@@ -731,7 +731,7 @@ class YamlCropGrowthPolicyProviderTest {
               minecraft:forest:
                 wheat:
                   growth-chance: 1.0
-                nether_wart:
+                cactus:
                   growth-chance: 1.0
             """
         );
@@ -742,7 +742,7 @@ class YamlCropGrowthPolicyProviderTest {
         );
 
         assertTrue(exception.getMessage().contains("Unsupported crop"));
-        assertTrue(exception.getMessage().contains("nether_wart"));
+        assertTrue(exception.getMessage().contains("cactus"));
     }
 
     private Path writePolicy(String yaml) throws IOException {

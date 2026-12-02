@@ -33,3 +33,35 @@ profiles:
       temperature: 0.68
       solar-incidence: 0.54
       soil-fertility: 0.74
+  cocoa:
+    preferences:
+      wind-speed: 0.50
+      rain-strength: 0.69
+      humidity: 0.63
+      temperature: 0.77
+      solar-incidence: 0.50
+      soil-fertility: 0.66
+  sweet_berry_bush:
+    preferences:
+      wind-speed: 0.50
+      rain-strength: 0.70
+      humidity: 0.57
+      temperature: 0.55
+      solar-incidence: 0.53
+      soil-fertility: 0.60
+  melon_stem:
+    preferences:
+      wind-speed: 0.50
+      rain-strength: 0.70
+      humidity: 0.60
+      temperature: 0.73
+      solar-incidence: 0.55
+      soil-fertility: 0.75
+  pumpkin_stem:
+    preferences:
+      wind-speed: 0.50
+      rain-strength: 0.70
+      humidity: 0.61
+      temperature: 0.72
+      solar-incidence: 0.56
+      soil-fertility: 0.75

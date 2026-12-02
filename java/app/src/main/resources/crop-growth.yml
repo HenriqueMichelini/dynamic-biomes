@@ -2,6 +2,7 @@
 # Seasonal factors are non-negative, with 1.0 for an omitted season. Chances are capped at 1.0.
 # A biome override replaces the entire crop rule. Other crops use their global rules.
 # A crop with no applicable rule uses vanilla growth.
+# Melon and pumpkin rules apply to stem maturation.
 crops:
   wheat:
     growth-chance: 1.00
@@ -31,6 +32,41 @@ crops:
       minecraft:summer: 0.97
       minecraft:autumn: 1.00
       minecraft:winter: 0.97
+  cocoa:
+    growth-chance: 1.00
+    seasonal-factors:
+      minecraft:spring: 0.99
+      minecraft:summer: 1.00
+      minecraft:autumn: 0.99
+      minecraft:winter: 0.99
+  sweet_berry_bush:
+    growth-chance: 1.00
+    seasonal-factors:
+      minecraft:spring: 0.99
+      minecraft:summer: 1.00
+      minecraft:autumn: 0.99
+      minecraft:winter: 0.97
+  melon_stem:
+    growth-chance: 1.00
+    seasonal-factors:
+      minecraft:spring: 0.99
+      minecraft:summer: 1.00
+      minecraft:autumn: 0.99
+      minecraft:winter: 0.98
+  pumpkin_stem:
+    growth-chance: 1.00
+    seasonal-factors:
+      minecraft:spring: 0.99
+      minecraft:summer: 1.00
+      minecraft:autumn: 0.99
+      minecraft:winter: 0.98
+  nether_wart:
+    growth-chance: 1.00
+    seasonal-factors:
+      minecraft:spring: 1.00
+      minecraft:summer: 1.00
+      minecraft:autumn: 1.00
+      minecraft:winter: 1.00
 
 # Uncomment this example to customize wheat in forest.
 # biomes:

@@ -6,7 +6,12 @@ public enum CropKind {
     WHEAT("wheat"),
     CARROTS("carrots"),
     POTATOES("potatoes"),
-    BEETROOT("beetroot");
+    BEETROOT("beetroot"),
+    COCOA("cocoa"),
+    SWEET_BERRY_BUSH("sweet_berry_bush"),
+    MELON_STEM("melon_stem"),
+    PUMPKIN_STEM("pumpkin_stem"),
+    NETHER_WART("nether_wart");
 
     private final String policyKey;
 
