@@ -270,6 +270,14 @@ class ArchitectureTest {
     }
 
     @Test
+    void domainPackagesMustNotDependOnProjectInfrastructure() {
+        noClasses()
+            .that().resideInAnyPackage(ROOT + "..domain..")
+            .should().dependOnClassesThat().resideInAnyPackage(ROOT + "..infrastructure..")
+            .check(productionClasses);
+    }
+
+    @Test
     void spatialMustRemainFrameworkAndInfrastructureIndependent() {
         noClasses()
             .that().resideInAnyPackage(SPATIAL)

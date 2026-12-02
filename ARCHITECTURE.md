@@ -97,6 +97,8 @@ Rules:
 - No Bukkit/Paper imports.
 - No YAML, file I/O, or database implementation details.
 - No runtime framework annotations.
+- Production domain classes must not depend on any project `infrastructure`
+  package, in their own bounded context or in another context.
 - Lombok compile-time annotations are allowed only for boilerplate reduction and
   invariant enforcement, such as null checks. Domain behavior and invariants
   must remain explicit in the domain model.
@@ -640,6 +642,7 @@ Enforce boundaries in phases:
 
 - **Phase 2 — ArchUnit-style tests.**
   - Add tests that assert forbidden imports (e.g., `domain` must not import `org.bukkit`, downstream must not import upstream `infrastructure`).
+  - Check production domain classes for dependencies on project `infrastructure` packages.
   - Run as part of the normal test suite.
 
 - **Phase 3 — Gradle subprojects (only if the project grows).**

@@ -90,7 +90,9 @@ Operational reminders not restated in `ARCHITECTURE.md`:
 
 ## Context Dependency Rules
 
-See `ARCHITECTURE.md` Section 3 and Section 4.
+See `ARCHITECTURE.md` Sections 3, 4, and 5.1. ArchUnit checks production
+`domain` classes for dependencies on project `infrastructure` packages in
+the same context and across contexts.
 
 ## Current Ore Context Rules
 
