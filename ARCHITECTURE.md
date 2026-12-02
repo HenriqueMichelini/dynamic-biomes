@@ -434,6 +434,7 @@ io.github.henriquemichelini.dynamicbiomes/
             ├── DynamicBiomes.java
             ├── DynamicBiomesCommandExecutor.java
             ├── DynamicBiomesInspectCommandExecutor.java
+            ├── GameplayConfigurationLoader.java
             ├── InspectionHudCommandExecutor.java
             ├── InspectionTargetSelector.java
             └── PaperInspectionHud.java
@@ -675,9 +676,12 @@ Add `presentation/` only when needed. Do not create empty layer packages preempt
 ### 18.1 Configuration and Administration
 
 `DynamicBiomes` copies missing bundled configuration files on startup. Existing
-gameplay YAML files stay byte-for-byte intact on startup and reload. Providers
-validate configuration into typed views before Paper registers runtime listeners
-and commands. Successful startup and reload warn about feature rules whose
+gameplay YAML files stay byte-for-byte intact on startup and reload.
+`GameplayConfigurationLoader` reads the gameplay files through their owning
+providers and returns typed snapshots, season cycle settings, and immutable
+warnings. The lifecycle supplies the biome registry membership check and logs
+the warnings after installing the runtime. Startup handles season initialization.
+Successful startup and reload warn about feature rules whose
 biome or season profile is missing and about biome profiles absent from the
 Paper biome registry. Missing references keep the existing vanilla or default
 behavior. Seasonal policies may refer to defined profiles outside the active
@@ -714,11 +718,13 @@ removals, and successful and failed SQLite batch attempts. It also shows the
 approximate p95 batch duration and the latest failure when available.
 
 `/db reload` requires `dynamicbiomes.admin.reload`. It validates a complete
-candidate gameplay configuration before replacing the active listeners, command handlers,
-and season schedule on the server thread. A failed reload leaves the active
-configuration running and logs the error. Reload keeps the current season,
-live ore index, writer, and pending player-break cleanups. A successful reload
-starts the enabled advancement schedule from its configured initial delay.
+candidate gameplay configuration and checks the current season against its
+calendar before attempting installation on the server thread. The Paper lifecycle
+rolls back candidate registrations if registration fails. A failed reload keeps
+the active listeners, command handlers, HUD view, and season countdown and logs
+the error. Reload keeps the current season, live ore index, writer, pending
+player-break cleanups, HUD sessions, and storm seed. A successful reload starts
+the enabled advancement schedule from its configured initial delay.
 The `ore-origin-writer` section of `config.yml` is validated on startup and
 requires a plugin restart to apply edits.
 

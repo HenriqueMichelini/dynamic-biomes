@@ -1167,6 +1167,9 @@ class DynamicBiomesPluginTest {
             """);
         server.getPluginManager().enablePlugin(plugin);
         List<Listener> activeListeners = listenersFor(plugin);
+        var command = server.getPluginCommand("dynamicbiomes");
+        var activeExecutor = command.getExecutor();
+        performSeasonTicks(2);
         Files.writeString(dataFolder.resolve("biome-profiles.yml"), """
             profiles:
               minecraft:forest:
@@ -1183,7 +1186,10 @@ class DynamicBiomesPluginTest {
             reload.getSender().nextMessage()
         );
         assertEquals(activeListeners, listenersFor(plugin));
-        performSeasonTicks(5);
+        assertEquals(activeExecutor, command.getExecutor());
+        performSeasonTicks(2);
+        assertEquals("Current season: minecraft:spring", currentSeason());
+        performSeasonTicks(1);
         assertEquals("Current season: minecraft:summer", currentSeason());
     }
 
@@ -1425,9 +1431,21 @@ class DynamicBiomesPluginTest {
         Files.writeString(cycleFile, """
             advancement: {enabled: true, initial-delay-ticks: 3, interval-ticks: 7}
             """);
+        InspectWorld world = inspectWorld();
+        Block ore = world.getBlockAt(0, 64, 2);
+        ore.setType(Material.IRON_ORE);
+        world.setBiome(0, 64, 2, Biome.PLAINS);
+        PlayerMock player = inspector(world, ore);
+        server.addPlayer(player);
+        player.teleport(new Location(world, 0.5, 64, 0.5));
         server.getPluginManager().enablePlugin(plugin);
         assertEquals(1, seasonTickListenerCount(plugin));
         performSeasonTicks(1);
+        server.execute("db", player, "hud", "on");
+        assertEquals("DynamicBiomes HUD enabled.", player.nextMessage());
+        var bar = player.getBossBars().iterator().next();
+        server.getScheduler().performTicks(8);
+        assertEquals(oreHud("Biome drops eligible"), bar.name());
 
         var command = server.getPluginCommand("dynamicbiomes");
         var initialExecutor = command.getExecutor();
@@ -1435,6 +1453,11 @@ class DynamicBiomesPluginTest {
         Files.writeString(cycleFile, """
             calendar: [minecraft:spring, minecraft:winter]
             advancement: {enabled: true, initial-delay-ticks: 1, interval-ticks: 7}
+            """);
+        Files.writeString(dataFolder.resolve("ore-drops.yml"), """
+            minecraft:forest:
+              ores:
+                minecraft:iron_ore: {min: 1.0, max: 1.0}
             """);
 
         var hudListener = initialListeners.stream()
@@ -1451,6 +1474,9 @@ class DynamicBiomesPluginTest {
         assertEquals(0, failingServer.registrationsBeforeFailure);
         assertEquals(initialExecutor, command.getExecutor());
         assertEquals(initialListeners, listenersFor(plugin));
+        server.getScheduler().performTicks(4);
+        assertEquals(Set.of(bar), player.getBossBars());
+        assertEquals(oreHud("Biome drops eligible"), bar.name());
 
         performSeasonTicks(1);
         assertEquals("Current season: minecraft:spring", currentSeason());
@@ -1466,6 +1492,9 @@ class DynamicBiomesPluginTest {
         assertEquals(initialListeners.size(), listenersFor(plugin).size());
         assertEquals(Set.of(hudListener, stormListener),
             Set.copyOf(listenersFor(plugin).stream().filter(initialListeners::contains).toList()));
+        server.getScheduler().performTicks(4);
+        assertEquals(Set.of(bar), player.getBossBars());
+        assertEquals(oreHud("Vanilla drops"), bar.name());
         performSeasonTicks(1);
         assertEquals("Current season: minecraft:winter", currentSeason());
     }

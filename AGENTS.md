@@ -151,6 +151,9 @@ Crop policies use global `crops` and complete per-crop replacements under
 `animals → <animal> → seasonal-chances → <season>`. Keep compatibility handling
 for legacy forms in the owning loaders and validate the entire candidate before
 installing it. Preserve existing server YAML bytes during startup and reload.
+`GameplayConfigurationLoader` assembles the typed providers, season cycle
+settings, and immutable cross-file warnings. Keep default-file creation,
+season initialization, and runtime installation and rollback in `DynamicBiomes`.
 See the runtime configuration rules in `ARCHITECTURE.md` for supported forms.
 
 `ore/origin` owns runtime state in `ore-origins.sqlite`. The legacy
