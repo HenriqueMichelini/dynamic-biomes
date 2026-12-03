@@ -195,6 +195,32 @@ growth event can also look the same when bone meal advances just one stage.
 Those events can be affected by the configured growth rules. Breeding chance
 is evaluated after feeding, so a failed breeding attempt still uses the food.
 
+## Paper benchmark
+
+The broadcast retest established **208 players** as the highest confirmed
+passing stage with DynamicBiomes on stock Paper at `randomTickSpeed=3`. The test
+world was regenerated from the recovered benchmark fixture. Treat these
+results as specific to that workload and environment.
+
+| Players | Unprofiled passes | p95 tick time | Ticks over 50 ms |
+| --- | ---: | ---: | ---: |
+| 192 | 2/2 | 30.8–33.0 ms | 0.25–0.87% |
+| 208 | 2/2 | 33.2–34.8 ms | 0–0.50% |
+
+All eight valid captures sustained at least 19 TPS, with zero rejected ore
+placements and zero failed ore-origin write batches. At 208 players, the two
+probe runs averaged 0.55–0.72 ms per tick in chunk broadcasts, including
+0.28–0.39 ms in Netty write submission. Entity ticking and random block
+ticking accounted for more time in the slow-tick Spark capture.
+
+Use `randomTickSpeed=3` when reproducing this baseline. Keep the Paper/Netty
+probe in the benchmark harness. For work to raise capacity, profile entity
+ticking and random block ticking at the next reproducible failing stage.
+
+The retest is documented in `paper-broadcast-evidence.zip`, which contains the
+harness, probe, captures, and startup logs. The rebuilt plugin JAR matched the
+original checksum and passed its Gradle tests.
+
 ## Sources for the bundled defaults
 
 The [bundled gameplay calibration](docs/bundled-gameplay-calibration.md) records
