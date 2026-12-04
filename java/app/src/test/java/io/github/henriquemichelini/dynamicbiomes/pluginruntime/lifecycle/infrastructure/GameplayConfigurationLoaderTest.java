@@ -112,4 +112,21 @@ class GameplayConfigurationLoaderTest {
         assertTrue(failure.getMessage().contains("Invalid animal breeding policy YAML"));
         assertFalse(Files.exists(dataPath.resolve("season-state.yml")));
     }
+
+    @Test
+    void defaultsLegacyConfigurationToEnabledAndRejectsAmbiguousHeatSettings() throws IOException {
+        var loader = new GameplayConfigurationLoader();
+        Path config = dataPath.resolve("config.yml");
+        assertTrue(loader.load(dataPath, biome -> true).playerHeatStressEnabled());
+
+        Files.writeString(config, "ore-origin-writer: {queue-capacity: 4096}\n");
+        assertTrue(loader.load(dataPath, biome -> true).playerHeatStressEnabled());
+
+        Files.writeString(config, "player-heat-stress: {enabled: false}\n");
+        assertFalse(loader.load(dataPath, biome -> true).playerHeatStressEnabled());
+
+        Files.writeString(config, "player-heat-stress: {enabled: 'false'}\n");
+        var failure = assertThrows(IllegalArgumentException.class, () -> loader.load(dataPath, biome -> true));
+        assertTrue(failure.getMessage().contains("player-heat-stress.enabled"));
+    }
 }

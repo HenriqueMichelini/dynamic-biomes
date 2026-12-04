@@ -38,6 +38,8 @@ class ArchitectureTest {
         ROOT + ".biome.resolution.domain.BiomeClimateQuery",
         ROOT + ".biome.resolution.domain.BiomeContext",
         ROOT + ".biome.resolution.domain.BiomeResolver",
+        ROOT + ".biome.resolution.domain.TerrainClimate",
+        ROOT + ".biome.resolution.domain.TerrainClimate$State",
         ROOT + ".biome.resolution.domain.UnsupportedBiomeException",
         ROOT + ".biome.profile.domain.BiomeProfile",
         ROOT + ".biome.profile.domain.BiomeProfileProvider",
@@ -225,7 +227,8 @@ class ArchitectureTest {
             .that().resideInAnyPackage(
                 ROOT + ".crops.growth.application",
                 ROOT + ".crops.yield.application",
-                ROOT + ".animals.climate.application"
+                ROOT + ".animals.climate.application",
+                ROOT + ".player.heatstress.application"
             )
             .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".biome.resolution.domain.BiomeResolver")
             .check(productionClasses);

@@ -12,6 +12,7 @@ import io.github.henriquemichelini.dynamicbiomes.animals.temperature.application
 import io.github.henriquemichelini.dynamicbiomes.animals.temperature.infrastructure.PaperAnimalTemperatureListener;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.infrastructure.PaperStormClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.infrastructure.BukkitBiomeResolver;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.infrastructure.PaperTerrainClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.presentation.BiomeCommandExecutor;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropGrowthService;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropInspectionService;
@@ -40,6 +41,8 @@ import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.Paper
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOrePlaceListener;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.infrastructure.PaperOreRemovalListener;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.presentation.OreOriginDiagnosticsCommandExecutor;
+import io.github.henriquemichelini.dynamicbiomes.player.heatstress.application.PlayerHeatStressService;
+import io.github.henriquemichelini.dynamicbiomes.player.heatstress.infrastructure.PaperPlayerHeatStress;
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.GameplayConfigurationLoader.GameplayConfiguration;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.application.CachedCurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.application.SeasonAdvancementService;
@@ -87,6 +90,8 @@ public final class DynamicBiomes extends JavaPlugin {
         new InspectionTargetSelector(entity -> PaperAnimalMapper.kind(entity.getType()) != null);
     private PaperInspectionHud inspectionHud;
     private PaperStormClimate stormClimate;
+    private PaperTerrainClimate terrainClimate;
+    private PaperPlayerHeatStress playerHeatStress;
     private SeasonStateRepository seasonStateRepository;
     private BufferedOreOriginRepository oreOriginRepository;
     private OreOriginTrackingService originTracking;
@@ -129,6 +134,8 @@ public final class DynamicBiomes extends JavaPlugin {
             (task, delay) -> getServer().getScheduler().runTaskLater(this, task, delay)
         );
         stormClimate = new PaperStormClimate(new NamespacedKey(this, "storm-seed"));
+        terrainClimate = new PaperTerrainClimate();
+        playerHeatStress = new PaperPlayerHeatStress(getServer()::getOnlinePlayers);
         GameplayConfiguration configuration = loadConfiguration(dataPath);
         SeasonId initialSeason = new SeasonInitializationService(
             configuration.cycleSettings().calendar(), seasonStateRepository
@@ -136,6 +143,8 @@ public final class DynamicBiomes extends JavaPlugin {
         installConfiguration(configuration, new CachedCurrentSeasonQuery(initialSeason));
         getServer().getWorlds().forEach(stormClimate::initialize);
         getServer().getPluginManager().registerEvents(stormClimate, this);
+        getServer().getPluginManager().registerEvents(terrainClimate, this);
+        getServer().getPluginManager().registerEvents(playerHeatStress, this);
     }
 
     private boolean reloadConfiguration() {
@@ -171,7 +180,7 @@ public final class DynamicBiomes extends JavaPlugin {
         SeasonCycleSettings cycleSettings = configuration.cycleSettings();
         SeasonCalendar seasonCalendar = cycleSettings.calendar();
         SeasonProfileProvider seasonProfileProvider = configuration.seasonProfiles();
-        var biomeResolver = new BukkitBiomeResolver(getServer(), configuration.biomeProfiles(), stormClimate);
+        var biomeResolver = new BukkitBiomeResolver(getServer(), configuration.biomeProfiles(), stormClimate, terrainClimate);
         SeasonAdvancementService seasonAdvancement = new SeasonAdvancementService(
             seasonCalendar,
             seasonStateRepository,
@@ -270,7 +279,10 @@ public final class DynamicBiomes extends JavaPlugin {
             listeners.add(new PaperSeasonAdvancementListener(seasonAdvancement, cycleSettings));
         }
 
-        return new RuntimeConfiguration(command, List.copyOf(listeners), seasonQuery, hudView);
+        PlayerHeatStressService heatStressService = configuration.playerHeatStressEnabled()
+            ? new PlayerHeatStressService(biomeResolver::resolvePlayerClimate, seasonQuery, seasonProfileProvider)
+            : null;
+        return new RuntimeConfiguration(command, List.copyOf(listeners), seasonQuery, hudView, heatStressService);
     }
 
     private void install(RuntimeConfiguration configuration) {
@@ -292,6 +304,7 @@ public final class DynamicBiomes extends JavaPlugin {
         activeListeners = configuration.listeners();
         currentSeasonQuery = configuration.seasonQuery();
         inspectionHud.useView(configuration.hudView());
+        playerHeatStress.useService(configuration.heatStressService());
     }
 
     private void unregisterRuntime() {
@@ -309,6 +322,14 @@ public final class DynamicBiomes extends JavaPlugin {
         if (stormClimate != null) {
             HandlerList.unregisterAll(stormClimate);
             stormClimate = null;
+        }
+        if (terrainClimate != null) {
+            HandlerList.unregisterAll(terrainClimate);
+            terrainClimate = null;
+        }
+        if (playerHeatStress != null) {
+            HandlerList.unregisterAll(playerHeatStress);
+            playerHeatStress = null;
         }
         if (oreOriginRepository != null) {
             try {
@@ -335,6 +356,7 @@ public final class DynamicBiomes extends JavaPlugin {
         DynamicBiomesCommandExecutor command,
         List<Listener> listeners,
         CachedCurrentSeasonQuery seasonQuery,
-        PaperInspectionHud.View hudView
+        PaperInspectionHud.View hudView,
+        PlayerHeatStressService heatStressService
     ) {}
 }

@@ -7,6 +7,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfi
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.ClimateProfile;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.TerrainClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
@@ -72,6 +73,7 @@ public final class BiomeCommandExecutor implements CommandExecutor {
                 .map(BiomeId::value)
                 .orElse("unknown");
             sendStatus(sender, biomeId, "unsupported");
+            if (exception.biomeId().isEmpty()) sender.sendMessage("Terrain climate: unknown");
         }
 
         return true;
@@ -112,12 +114,33 @@ public final class BiomeCommandExecutor implements CommandExecutor {
     private void sendEffectiveClimate(CommandSender sender, BiomeContext context) {
         SeasonClimateAdjustment season = seasonProfiles.profileFor(currentSeason.currentSeason()).climateAdjustment();
         ClimateProfile effective = context.effectiveClimate(season.humidity().factor(), season.temperature().factor());
+        context.terrainClimate().ifPresent(terrain -> sendTerrain(sender, terrain));
+        sender.sendMessage(String.format(Locale.ROOT, "Season climate factors: temperature x%.3f, humidity x%.3f",
+            season.temperature().factor(), season.humidity().factor()));
         sender.sendMessage("Effective temperature: " + effective.temperature().normalized());
         sender.sendMessage("Effective humidity: " + effective.humidity().normalized());
         if (context.stormIntensity().isPresent()) {
-            sender.sendMessage("Local storm intensity: " + context.stormIntensity().get().normalized());
+            var storm = context.stormIntensity().get();
+            sender.sendMessage("Local storm intensity: " + storm.normalized());
+            sender.sendMessage(String.format(Locale.ROOT, "Storm adjustment: temperature %+.3f, humidity %+.3f",
+                -storm.temperatureDrop(), storm.humidityIncrease()));
         } else if (context.ecologicalState().filter(state -> state.weather() != SkyWeather.CLEAR).isPresent()) {
             sender.sendMessage("Local storm effect: none");
+        }
+    }
+
+    private static void sendTerrain(CommandSender sender, TerrainClimate terrain) {
+        sender.sendMessage("Terrain climate: " + terrain.state().name().toLowerCase(Locale.ROOT));
+        sender.sendMessage("Elevation: " + terrain.elevation() + " blocks (Y " + terrain.y()
+            + ", sea level " + terrain.seaLevel() + ")");
+        if (terrain.burialDepth().isPresent()) {
+            sender.sendMessage("Burial depth: " + terrain.burialDepth().getAsInt() + " blocks");
+        }
+        if (terrain.resolved()) {
+            sender.sendMessage(String.format(Locale.ROOT, "Terrain adjustment: temperature %+.3f, humidity %+.3f",
+                terrain.temperatureAdjustment(), terrain.humidityAdjustment()));
+        } else {
+            sender.sendMessage("Effective values shown without a terrain adjustment");
         }
     }
 

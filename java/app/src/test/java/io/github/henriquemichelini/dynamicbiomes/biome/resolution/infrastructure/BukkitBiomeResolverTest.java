@@ -71,13 +71,14 @@ class BukkitBiomeResolverTest {
         BukkitBiomeResolver resolver = new BukkitBiomeResolver(
             fakeServer(),
             profileProvider,
-            STORM_CLIMATE
+            STORM_CLIMATE,
+            new PaperTerrainClimate()
         );
 
         BiomeId missingBiomeId = new BiomeId("minecraft:dripstone_caves");
         UnsupportedBiomeException exception = assertThrows(
             UnsupportedBiomeException.class,
-            () -> resolver.resolveContext(missingBiomeId, null, POSITION, includeStorm)
+            () -> resolver.resolveContext(missingBiomeId, null, POSITION, includeStorm, false)
         );
 
         assertEquals(Optional.of(missingBiomeId), exception.biomeId());
@@ -97,10 +98,10 @@ class BukkitBiomeResolverTest {
         SkyWeather expectedWeather,
         DayPhase expectedDayPhase
     ) {
-        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE);
+        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE, new PaperTerrainClimate());
         World world = fakeWorld(World.Environment.NORMAL, storm, thunder, () -> time);
 
-        BiomeContext context = resolver.resolveContext(FOREST, world, POSITION, false);
+        BiomeContext context = resolver.resolveContext(FOREST, world, POSITION, false, false);
 
         assertEquals(
             Optional.of(
@@ -118,17 +119,17 @@ class BukkitBiomeResolverTest {
 
     @Test
     void observesClockChangesOnTheNextResolutionInTheSameRegion() {
-        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE);
+        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE, new PaperTerrainClimate());
         AtomicLong clock = new AtomicLong(6000);
         World world = fakeWorld(World.Environment.NORMAL, false, false, clock::get);
 
         EcologicalRegionState day = resolver
-            .resolveContext(FOREST, world, POSITION, false)
+            .resolveContext(FOREST, world, POSITION, false, false)
             .ecologicalState()
             .orElseThrow();
         clock.set(14000);
         EcologicalRegionState night = resolver
-            .resolveContext(FOREST, world, POSITION, false)
+            .resolveContext(FOREST, world, POSITION, false, false)
             .ecologicalState()
             .orElseThrow();
 
@@ -139,10 +140,10 @@ class BukkitBiomeResolverTest {
 
     @Test
     void doesNotReadSkyConditionsInNonOverworldDimensions() {
-        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE);
+        BukkitBiomeResolver resolver = new BukkitBiomeResolver(fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE, new PaperTerrainClimate());
         World world = fakeWorld(World.Environment.NETHER, false, false, () -> 0);
 
-        BiomeContext context = resolver.resolveContext(FOREST, world, POSITION, false);
+        BiomeContext context = resolver.resolveContext(FOREST, world, POSITION, false, false);
 
         assertEquals(Optional.empty(), context.ecologicalState());
         assertEquals(FOREST_PROFILE, context.profile());

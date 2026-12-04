@@ -14,7 +14,8 @@ public record BiomeContext(
     @NonNull BiomeId biomeId,
     @NonNull BiomeProfile profile,
     @NonNull Optional<EcologicalRegionState> ecologicalState,
-    @NonNull Optional<StormIntensity> stormIntensity
+    @NonNull Optional<StormIntensity> stormIntensity,
+    @NonNull Optional<TerrainClimate> terrainClimate
 ) {
     public BiomeContext(BiomeId biomeId, BiomeProfile profile) {
         this(biomeId, profile, Optional.empty());
@@ -22,6 +23,15 @@ public record BiomeContext(
 
     public BiomeContext(BiomeId biomeId, BiomeProfile profile, Optional<EcologicalRegionState> ecologicalState) {
         this(biomeId, profile, ecologicalState, Optional.empty());
+    }
+
+    public BiomeContext(
+        BiomeId biomeId,
+        BiomeProfile profile,
+        Optional<EcologicalRegionState> ecologicalState,
+        Optional<StormIntensity> stormIntensity
+    ) {
+        this(biomeId, profile, ecologicalState, stormIntensity, Optional.empty());
     }
 
     public BiomeContext {
@@ -39,9 +49,17 @@ public record BiomeContext(
         );
         if (stormIntensity.isPresent()) {
             StormIntensity storm = stormIntensity.get();
-            humidity = Math.clamp(humidity + storm.humidityIncrease(), 0.0, 1.0);
-            temperature = Math.clamp(temperature - storm.temperatureDrop(), 0.0, 1.0);
+            humidity += storm.humidityIncrease();
+            temperature -= storm.temperatureDrop();
         }
-        return new ClimateProfile(new Humidity(humidity), new Temperature(temperature));
+        if (terrainClimate.isPresent()) {
+            TerrainClimate terrain = terrainClimate.get();
+            humidity += terrain.humidityAdjustment();
+            temperature += terrain.temperatureAdjustment();
+        }
+        return new ClimateProfile(
+            new Humidity(Math.clamp(humidity, 0.0, 1.0)),
+            new Temperature(Math.clamp(temperature, 0.0, 1.0))
+        );
     }
 }

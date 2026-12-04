@@ -10,6 +10,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfi
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeResolver;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.TerrainClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import java.util.Optional;
@@ -23,30 +24,40 @@ public final class BukkitBiomeResolver implements BiomeResolver, BiomeClimateQue
     private final Server server;
     private final BiomeProfileProvider profileProvider;
     private final PaperStormClimate stormClimate;
+    private final PaperTerrainClimate terrainClimate;
 
     public BukkitBiomeResolver(
         @NonNull Server server,
         @NonNull BiomeProfileProvider profileProvider,
-        @NonNull PaperStormClimate stormClimate
+        @NonNull PaperStormClimate stormClimate,
+        @NonNull PaperTerrainClimate terrainClimate
     ) {
         this.server = server;
         this.profileProvider = profileProvider;
         this.stormClimate = stormClimate;
+        this.terrainClimate = terrainClimate;
     }
 
     @Override
     public BiomeContext resolve(@NonNull BlockPosition position) {
-        return resolve(position, false);
+        return resolve(position, false, false);
     }
 
     @Override
     public BiomeContext resolveClimate(@NonNull BlockPosition position) {
-        return resolve(position, true);
+        return resolve(position, true, false);
     }
 
-    private BiomeContext resolve(BlockPosition position, boolean includeStorm) {
+    public BiomeContext resolvePlayerClimate(@NonNull BlockPosition position) {
+        return resolve(position, true, true);
+    }
+
+    private BiomeContext resolve(BlockPosition position, boolean includeClimate, boolean playerCheck) {
         World world = server.getWorld(position.world().id());
 
+        if (includeClimate && (world == null || !world.isChunkLoaded(position.x() >> 4, position.z() >> 4))) {
+            throw new UnsupportedBiomeException("Local climate is unavailable for unloaded terrain");
+        }
         if (world == null) {
             throw new IllegalStateException(
                 "Unable to resolve biome because Bukkit world is unavailable: " +
@@ -56,10 +67,10 @@ public final class BukkitBiomeResolver implements BiomeResolver, BiomeClimateQue
 
         Biome biome = world.getBiome(position.x(), position.y(), position.z());
         BiomeId biomeId = new BiomeId(biome.getKey().toString());
-        return resolveContext(biomeId, world, position, includeStorm);
+        return resolveContext(biomeId, world, position, includeClimate, playerCheck);
     }
 
-    BiomeContext resolveContext(BiomeId biomeId, World world, BlockPosition position, boolean includeStorm) {
+    BiomeContext resolveContext(BiomeId biomeId, World world, BlockPosition position, boolean includeClimate, boolean playerCheck) {
         BiomeProfile profile = profileProvider.profileFor(biomeId);
 
         if (profile == null) {
@@ -70,16 +81,19 @@ public final class BukkitBiomeResolver implements BiomeResolver, BiomeClimateQue
             );
         }
 
-        if (world.getEnvironment() != World.Environment.NORMAL && (!includeStorm || !world.hasSkyLight())) {
-            return new BiomeContext(biomeId, profile);
-        }
+        Optional<TerrainClimate> terrain = includeClimate
+            ? Optional.of(terrainClimate.observe(world, position, playerCheck))
+            : Optional.empty();
 
+        if (world.getEnvironment() != World.Environment.NORMAL && (!includeClimate || !world.hasSkyLight())) {
+            return new BiomeContext(biomeId, profile, Optional.empty(), Optional.empty(), terrain);
+        }
         SkyWeather weather = skyWeather(world);
         EcologicalRegionState ecologicalState = EcologicalRegionState.observedAt(position, weather, world.getTime());
-        Optional<StormIntensity> intensity = includeStorm && weather != SkyWeather.CLEAR
+        Optional<StormIntensity> intensity = includeClimate && weather != SkyWeather.CLEAR
             ? stormClimate.intensityAt(world, position, biomeId)
             : Optional.empty();
-        return new BiomeContext(biomeId, profile, Optional.of(ecologicalState), intensity);
+        return new BiomeContext(biomeId, profile, Optional.of(ecologicalState), intensity, terrain);
     }
 
     private static SkyWeather skyWeather(World world) {

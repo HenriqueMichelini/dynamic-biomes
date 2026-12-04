@@ -13,6 +13,7 @@ import io.github.henriquemichelini.dynamicbiomes.crops.yield.domain.CropYieldPol
 import io.github.henriquemichelini.dynamicbiomes.crops.yield.infrastructure.YamlCropYieldPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.domain.OreDropPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure.YamlOreDropPolicyProvider;
+import io.github.henriquemichelini.dynamicbiomes.player.heatstress.infrastructure.YamlPlayerHeatStressSettings;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonCycleSettings;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.infrastructure.YamlSeasonCycleSettingsProvider;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
@@ -88,6 +89,7 @@ final class GameplayConfigurationLoader {
         );
 
         return new GameplayConfiguration(
+            YamlPlayerHeatStressSettings.enabled(dataPath.resolve("config.yml")),
             cycleSettings,
             biomeProfileProvider,
             seasonProfileProvider,
@@ -102,6 +104,7 @@ final class GameplayConfigurationLoader {
     }
 
     record GameplayConfiguration(
+        boolean playerHeatStressEnabled,
         SeasonCycleSettings cycleSettings,
         BiomeProfileProvider biomeProfiles,
         SeasonProfileProvider seasonProfiles,

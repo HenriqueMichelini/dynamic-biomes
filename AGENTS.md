@@ -77,7 +77,9 @@ Operational reminders not restated in `ARCHITECTURE.md`:
 - `pluginruntime` may import contexts only for startup/composition.
 - No package outside `pluginruntime` may import `pluginruntime`.
 - The inspect command and HUD share targeting and ordered block diagnostic registrations in `pluginruntime`. Register a material check and both renderers together. Capability-owned inspection services calculate the reports. The idle HUD reads the player’s biome key directly from Paper.
-- Crops, animals, and `/db biome` query local storm conditions through `BiomeClimateQuery.resolveClimate`.
+- Crops, animals, player heat stress, and `/db biome` use `BiomeClimateQuery`
+  for shared local climate. The Paper terrain sampler owns one loaded-only
+  budget across every consumer and reserves part of it for player checks.
 - Ore and tree growth use `BiomeResolver.resolve` for biome-only resolution.
 - Do not add `ModuleComposer` or runtime wiring unless the task explicitly requires it.
 - Listener registration is not added unless the task explicitly requires runtime wiring.
@@ -115,6 +117,7 @@ Resource ownership:
 
 ```text
 config.yml (ore-origin-writer) -> ore/origin
+config.yml (player-heat-stress) -> player/heatstress
 ore-drops.yml        -> ore/drops
 crop-growth.yml      -> crops/growth
 crop-yields.yml      -> crops/yield
@@ -162,7 +165,7 @@ use `animals → <animal> → seasonal-chances → <season>`. Keep compatibility
 for legacy forms in the owning loaders and validate the entire candidate before
 installing it. Preserve existing server YAML bytes during startup and reload.
 `GameplayConfigurationLoader` assembles the typed providers, season cycle
-settings, and immutable cross-file warnings. Keep default-file creation,
+settings, player heat setting, and immutable cross-file warnings. Keep default-file creation,
 season initialization, and runtime installation and rollback in `DynamicBiomes`.
 See the runtime configuration rules in `ARCHITECTURE.md` for supported forms.
 
@@ -174,6 +177,11 @@ See the runtime configuration rules in `ARCHITECTURE.md` for supported forms.
 data. Read it and check local exposure on the Paper thread. Keep the storm
 listener for the plugin lifecycle so a configuration reload preserves the
 current episode. See `ARCHITECTURE.md` Section 18.2.
+
+The terrain sampler and player exposure listener also last for the plugin
+lifecycle. Successful reload installs the new player heat setting and climate
+providers. Disabling player heat clears exposure and leaves shared climate
+available to other consumers. See `ARCHITECTURE.md` Sections 18.2 and 18.6.
 
 Additional rules:
 

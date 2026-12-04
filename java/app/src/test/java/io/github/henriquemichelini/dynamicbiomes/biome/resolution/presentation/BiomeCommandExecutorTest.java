@@ -13,6 +13,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeClimateQuery;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.TerrainClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
@@ -24,6 +25,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -62,6 +64,7 @@ class BiomeCommandExecutorTest {
                 "Biome temperature: 0.6",
                 "Biome humidity: 0.4",
                 "Biome soil fertility: 0.8",
+                "Season climate factors: temperature x1.000, humidity x1.000",
                 "Effective temperature: 0.6",
                 "Effective humidity: 0.4"
             ),
@@ -95,12 +98,29 @@ class BiomeCommandExecutorTest {
                 "Ecological region: 1, -1",
                 "World weather: storm",
                 "World day phase: night",
+                "Season climate factors: temperature x1.000, humidity x1.000",
                 "Effective temperature: 0.6",
                 "Effective humidity: 0.4",
                 "Local storm effect: none"
             ),
             sender.messages
         );
+    }
+
+    @Test
+    void reportsExactElevationBurialAndPendingTerrain() {
+        RecordingSender sender = RecordingSender.playerAt(0.0, -12.0, 8.0);
+        BiomeId forest = new BiomeId("minecraft:forest");
+        BiomeCommandExecutor command = commandWith(position -> new BiomeContext(
+            forest, profileFor(forest), Optional.empty(), Optional.empty(),
+            Optional.of(new TerrainClimate(position.y(), 73, TerrainClimate.State.PENDING, OptionalInt.of(36)))
+        ));
+
+        assertTrue(command.onCommand(sender.commandSender(), null, "db", new String[] { "biome" }));
+        assertTrue(sender.messages.contains("Terrain climate: pending"));
+        assertTrue(sender.messages.contains("Elevation: -85 blocks (Y -12, sea level 73)"));
+        assertTrue(sender.messages.contains("Burial depth: 36 blocks"));
+        assertTrue(sender.messages.contains("Effective values shown without a terrain adjustment"));
     }
 
     @Test

@@ -30,7 +30,7 @@ Layers are used only when a capability needs them. **Do not create empty layer p
                                 ▼
                  ┌─────────────────────────────────────┐
                  │    DOWNSTREAM FEATURE CONTEXTS       │
-                 │    ore, crops, trees, animals        │
+                 │   ore, crops, trees, animals, player  │
                  │ interpret environmental conditions   │
                  └──────────────┬──────────────────────┘
                                 │ depend on
@@ -60,7 +60,8 @@ Downstream feature contexts must consume only explicitly published upstream cont
 - **Biome identity and resolution**: `BiomeId`, `BiomeContext`, `BiomeResolver` port, `UnsupportedBiomeException`.
 - **Biome static profile**: `BiomeProfile`, `BiomeProfileProvider` port, `ClimateProfile`, `Humidity`, `Temperature`, `Fertility`.
 - **Biome ecological observations**: `EcologicalRegionState`, `SkyWeather`, and `DayPhase`.
-- **Local climate resolution**: `BiomeClimateQuery` port and `StormIntensity`, available in the returned `BiomeContext`.
+- **Local climate resolution**: `BiomeClimateQuery` port, `StormIntensity`,
+  `TerrainClimate` and its observation state, available in the returned `BiomeContext`.
 - **Season identity and profile**: `SeasonId`, `CurrentSeasonQuery` port, `SeasonProfile`, `SeasonClimateAdjustment`, `SeasonalAdjustment`, `SeasonProfileProvider` port, `MissingSeasonProfileException`.
 - **Ore drops safety contract**: `UnsupportedOreDropConfigurationException` (thrown when a biome has no ore drop policy or an `OreKind` has no configured rule; caught by `ore/drops/application` to preserve vanilla drops).
 - **Spatial vocabulary**: `WorldReference`, `BlockPosition`, `EcologicalRegionId`.
@@ -193,6 +194,8 @@ Configuration files must be split by ownership:
 - `season-cycle.yml` belongs to `seasons/cycle`
 - `tree-growth.yml` belongs to `trees/growth`
 - `animal-breeding.yml` belongs to `animals/breeding`
+- `config.yml` sections `ore-origin-writer` and `player-heat-stress` belong to
+  `ore/origin` and `player/heatstress` respectively
 
 Raw YAML must not leak into domain. Bukkit types must not leak into domain.
 
@@ -233,9 +236,11 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   │   ├── BiomeClimateQuery.java
 │   │   │   ├── BiomeResolver.java
 │   │   │   ├── BiomeContext.java
+│   │   │   ├── TerrainClimate.java
 │   │   │   └── UnsupportedBiomeException.java
 │   │   ├── infrastructure/
-│   │   │   └── BukkitBiomeResolver.java
+│   │   │   ├── BukkitBiomeResolver.java
+│   │   │   └── PaperTerrainClimate.java
 │   │   └── presentation/
 │   │       └── BiomeCommandExecutor.java
 │   ├── dynamics/
@@ -431,6 +436,14 @@ io.github.henriquemichelini.dynamicbiomes/
 │       ├── application/AnimalInspectionService.java
 │       └── presentation/AnimalInspectDiagnostic.java
 │
+├── player/
+│   └── heatstress/
+│       ├── application/PlayerHeatStressService.java
+│       ├── domain/PlayerHeatStress.java
+│       └── infrastructure/
+│           ├── PaperPlayerHeatStress.java
+│           └── YamlPlayerHeatStressSettings.java
+│
 └── pluginruntime/
     └── lifecycle/
         └── infrastructure/
@@ -466,13 +479,16 @@ It combines:
   custom worlds with skylight as well as normal worlds.
 - Optional `StormIntensity` — the local intensity for an exposed target during
   a world storm.
+- Optional `TerrainClimate` — exact block elevation from world sea level,
+  observed burial depth, and the open, sheltered, cave, pending, or unknown
+  terrain state.
 
 Both ports return `BiomeContext` and report a missing static profile with
 `UnsupportedBiomeException`. The Paper adapter `BukkitBiomeResolver` implements
-both ports. Crop growth, yield, and inspection, animal climate, and `/db biome`
-use `BiomeClimateQuery.resolveClimate` to include local storm intensity when
-it applies. Ore and tree growth use `BiomeResolver.resolve`, which supplies the
-profile and normal-world observations and skips exposure and storm data lookups.
+both ports. Crop growth, yield, and inspection, animal climate, player heat
+checks, and `/db biome` use `BiomeClimateQuery` for local weather and terrain.
+Ore and tree growth use `BiomeResolver.resolve`, which supplies the profile and
+normal-world observations and skips local weather and terrain lookups.
 
 Dynamic state must not contain ore, crop, or animal rule results.
 
@@ -504,12 +520,12 @@ Responsibilities:
   speed, rain strength, humidity, temperature, solar incidence, and soil
   fertility.
 - Crop environmental state uses the same effective humidity and temperature
-  as animal gameplay and `/db biome`. `BiomeContext` calculates the season
-  baseline and applies the local storm adjustment:
+  as animal gameplay, player heat stress, and `/db biome`. `BiomeContext`
+  calculates the season baseline and applies the local adjustments:
 
   ```text
   seasonBaseline = clamp01(biomeVariable * seasonVariableFactor)
-  effectiveVariable = clamp01(seasonBaseline + signedStormAdjustment)
+  effectiveVariable = clamp01(seasonBaseline + signedStormAdjustment + signedTerrainAdjustment)
   ```
 
 - Soil fertility comes only from `BiomeProfile.Fertility`. Do not apply
@@ -688,7 +704,8 @@ Add `presentation/` only when needed. Do not create empty layer packages preempt
 `DynamicBiomes` copies missing bundled configuration files on startup. Existing
 gameplay YAML files stay byte-for-byte intact on startup and reload.
 `GameplayConfigurationLoader` reads the gameplay files through their owning
-providers and returns typed snapshots, season cycle settings, and immutable
+providers and returns typed snapshots, season cycle settings, the player heat
+setting, and immutable
 warnings. The lifecycle supplies the biome registry membership check and logs
 the warnings after installing the runtime. Startup handles season initialization.
 Successful startup and reload warn about feature rules whose
@@ -697,7 +714,8 @@ Paper biome registry. Missing references keep the existing vanilla or default
 behavior. Seasonal policies may refer to defined profiles outside the active
 calendar, and registered custom biomes count as known. Read-only commands expose
 the current season (`/db season`), the configured biome profile, effective
-temperature and humidity, and available sky and local storm observations at the
+temperature and humidity, sea level, elevation, available burial depth,
+terrain status and adjustments, and sky and local storm observations at the
 player's position (`/db biome`), and targeted ore, crop, and farm animal
 diagnostics (`/db inspect`).
 
@@ -736,10 +754,15 @@ calendar before attempting installation on the server thread. The Paper lifecycl
 rolls back candidate registrations if registration fails. A failed reload keeps
 the active listeners, command handlers, HUD view, and season countdown and logs
 the error. Reload keeps the current season, live ore index, writer, pending
-player-break cleanups, HUD sessions, and storm seed. A successful reload starts
+player-break cleanups, HUD sessions, the storm seed, and cached terrain.
+A successful reload starts
 the enabled advancement schedule from its configured initial delay.
 The `ore-origin-writer` section of `config.yml` is validated on startup and
 requires a plugin restart to apply edits.
+`player-heat-stress.enabled` is a boolean that defaults to true when omitted.
+Reload validates the setting with the rest of the gameplay configuration.
+A successful change to false clears player heat exposure and suppresses
+warnings and damage. Re-enabling starts a fresh grace period.
 
 ### 18.2 Biomes and Seasons
 
@@ -778,8 +801,50 @@ follow Paper's normal rollback behavior.
 A stable salt from the resolved biome ID and the storm seed determines an
 intensity from 0 to 1. The intensity sets a humidity boost of `0.10–0.20`, a
 temperature drop of `0.07–0.15`, and rain strength of `0.60–0.90`. The first
-two adjustments apply to season-adjusted climate and each result is clamped
-to 0–1.
+two adjustments combine with terrain and the season-adjusted baseline.
+Each final variable is clamped to 0–1.
+
+Local terrain climate uses exact block Y and the world's sea level. Open and
+sheltered locations at or below sea level have zero terrain adjustment.
+Above sea level, temperature falls by 0.0015 per block up to a drop of 0.18,
+including at high cave locations. Outdoor humidity has zero terrain adjustment.
+Qualified caves below sea level add up to 0.30 temperature and 0.32 humidity,
+linearly reaching those values 128 blocks below sea level. Cave climate keeps
+the resolved biome profile and seasonal baseline.
+
+The motion-blocking height map rejects open columns and cover less than 12
+blocks above the target. Deeper columns qualify when they contain at least
+eight consecutive occluding block states directly overhead. The same rule
+applies to naturally generated and constructed cover. A thin roof can shelter
+a location from storms without qualifying it as a cave. A column open to the
+sky is open terrain even below sea level. No-skylight worlds report unknown
+terrain.
+
+`PaperTerrainClimate` checks world and chunk availability before reading
+terrain on the Paper thread. Consumer queries perform a height map lookup and
+use a cached cover proof for the column. Slow work shares a bounded,
+deduplicated queue across all consumers. The worker samples at most eight
+16-block bands per active server tick, with at most 128 block data reads.
+Four work slots are offered to player checks first, at least one slot advances
+the oldest request, and remaining capacity can advance other requests.
+A partial scan retains its position across ticks. Cache bands reuse 16-bit
+masks of occluding blocks across requested Y values. Elevation and the
+cover test never snap to band boundaries. The queue holds up to 1,024
+columns and reserves 256 admission slots for player requests. The cache
+holds up to 128 chunks and 8,192 masks, with at most 32 masks per column.
+
+Accepted terrain events invalidate affected cached evidence. Height map
+changes are checked before a cached result is used, and chunk unload removes
+its cache. Reads request refresh after 15 ticks. Player checks require cover
+evidence younger than 20 ticks. Other consumers can use a previous verified
+result for up to 40 ticks while it refreshes, provided no known edit has
+invalidated it. Cold or invalidated queries return pending when work is
+queued or capacity is exhausted. Crops, animals, and the command use the
+available biome, season, and storm inputs without a terrain adjustment while
+terrain is pending or unknown. Player heat checks defer in those states.
+Programmatic edits that fire no terrain event are picked up by the height map
+check or the next demand-driven refresh. The fixed cap takes precedence over
+the ordinary target of about one second for a terrain update.
 
 `season-cycle.yml` defines an ordered calendar and optional tick-based
 advancement. The initial delay and interval are whole tick counts within the
@@ -1048,7 +1113,21 @@ suitability and death drops, the seasonal base breeding chance, and skipped
 temperature stress. The command and gameplay listeners use the same providers
 from the last successfully installed runtime configuration.
 
-### 18.6 Deferred Design
+### 18.6 Player Heat Stress
+
+Player heat stress uses the shared biome climate at the player's block.
+The listener staggers players across 20 active-tick phases and checks each
+online living survival or adventure player once per cycle. A confirmed check
+adds one unit of heat stress when normalized temperature is at least 0.80
+and humidity is at least 0.75. The fifth accumulated unit sends an action
+bar warning. From the tenth, each confirmed hazardous check deals one health
+point through Paper's drying-out damage source. A confirmed cooler or drier
+check stops damage and removes one unit. Unavailable, pending, and expired
+terrain evidence contributes neither exposure nor recovery. The listener
+does not infer missed checks from elapsed time. Death and disconnect clear
+the player's accumulated state.
+
+### 18.7 Deferred Design
 
 Local environmental contributors such as wind, precipitation amounts, and
 soil change need separate input models. Crop quality remains outside the crop
@@ -1060,6 +1139,6 @@ implementation.
 - `biome` is not a god/master domain.
 - `biome` owns biome identity, resolution, profile, and plugin-owned ecological state.
 - `seasons` is separate and orthogonal to `biome`.
-- Feature domains such as `ore`, `crops`, `trees`, and `animals` interpret environmental context into behavior.
+- Feature domains such as `ore`, `crops`, `trees`, `animals`, and `player` interpret environmental context into behavior.
 - Domain packages must not import Bukkit/Paper APIs.
 - Bukkit, YAML, file I/O, database, and plugin lifecycle code belong outside domain.

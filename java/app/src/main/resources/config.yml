@@ -5,3 +5,7 @@ ore-origin-writer:
   batch-size: 128
   retry-delay-ms: 100
   shutdown-timeout-ms: 5000
+
+# Player warnings and damage can be changed with /db reload.
+player-heat-stress:
+  enabled: true

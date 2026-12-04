@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import com.destroystokyo.paper.event.server.ServerTickStartEvent;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
@@ -342,8 +343,8 @@ class DynamicBiomesPluginTest {
         assertTrue(plugin.isEnabled());
 
         InspectWorld world = inspectWorld();
-        Location animalLocation = new Location(world, 0.5, 64, 2.5);
-        world.setBiome(0, 64, 2, Biome.PLAINS);
+        Location animalLocation = new Location(world, 0.5, world.getSeaLevel(), 2.5);
+        world.setBiome(0, world.getSeaLevel(), 2, Biome.PLAINS);
         world.animal = world.spawnEntity(animalLocation, EntityType.COW);
         PlayerMock inspector = inspector(world, null);
 
@@ -386,7 +387,7 @@ class DynamicBiomesPluginTest {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         server.getPluginManager().enablePlugin(plugin);
         List<String> clear = biomeReport(inspector);
-        assertEquals(0.83, reading(clear, "Effective temperature: "), 0.001);
+        assertEquals(0.7745, reading(clear, "Effective temperature: "), 0.001);
         assertEquals(0.26, reading(clear, "Effective humidity: "), 0.005);
         assertFalse(clear.stream().anyMatch(line -> line.startsWith("Local storm")));
 
@@ -394,7 +395,7 @@ class DynamicBiomesPluginTest {
         List<String> storm = biomeReport(inspector);
         double temperature = reading(storm, "Effective temperature: ");
         double humidity = reading(storm, "Effective humidity: ");
-        assertTrue(temperature >= 0.68 && temperature <= 0.76);
+        assertTrue(temperature >= 0.6245 && temperature <= 0.7045);
         assertTrue(humidity >= 0.36 && humidity <= 0.46);
         double intensity = reading(storm, "Local storm intensity: ");
         assertTrue(intensity >= 0 && intensity <= 1);
@@ -411,7 +412,7 @@ class DynamicBiomesPluginTest {
 
         world.getBlockAt(0, y + 1, 2).setType(Material.GLASS);
         List<String> sheltered = biomeReport(inspector);
-        assertEquals(0.83, reading(sheltered, "Effective temperature: "), 0.001);
+        assertEquals(0.7745, reading(sheltered, "Effective temperature: "), 0.001);
         assertEquals(0.26, reading(sheltered, "Effective humidity: "), 0.005);
         assertTrue(sheltered.contains("Local storm effect: none"));
         assertEquals(0.50, reading(inspectionReport(inspector), "Crop environmental rain strength: actual="));
@@ -464,6 +465,50 @@ class DynamicBiomesPluginTest {
 
         world.setStorm(true);
         assertNotNull(worldData.get(seed, PersistentDataType.LONG));
+    }
+
+    @Test
+    void heatWarningUsesLegacyDefaultAndReloadPreservesOrClearsExposureAtomically() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path data = plugin.getDataFolder().toPath();
+        Files.createDirectories(data);
+        Path config = data.resolve("config.yml");
+        Files.writeString(config, "ore-origin-writer: {queue-capacity: 4096}\n");
+        InspectWorld world = inspectWorld();
+        int seaLevel = world.getSeaLevel();
+        world.setBiome(0, seaLevel, 2, Biome.JUNGLE);
+        PlayerMock player = server.addPlayer();
+        player.teleport(new Location(world, 0.5, seaLevel, 2.5));
+        server.getPluginManager().enablePlugin(plugin);
+
+        performHeatChecks(4);
+        assertNull(player.nextActionBar());
+        Files.writeString(config, "player-heat-stress: {enabled: 'false'}\n");
+        assertEquals("DynamicBiomes reload failed. See the server log for details.",
+            server.executeConsole("db", "reload").getSender().nextMessage());
+        performHeatChecks(1);
+        assertNotNull(player.nextActionBar());
+        performHeatChecks(4);
+
+        Files.writeString(config, "player-heat-stress: {enabled: false}\n");
+        assertEquals("DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage());
+        performHeatChecks(15);
+        assertNull(player.nextActionBar());
+
+        Files.writeString(config, "player-heat-stress: {enabled: true}\n");
+        assertEquals("DynamicBiomes configuration reloaded.",
+            server.executeConsole("db", "reload").getSender().nextMessage());
+        performHeatChecks(4);
+        assertNull(player.nextActionBar());
+        performHeatChecks(1);
+        assertNotNull(player.nextActionBar());
+    }
+
+    private void performHeatChecks(int checks) {
+        for (int i = 0; i < checks * 20; i++) {
+            server.getPluginManager().callEvent(new ServerTickEndEvent(++tickNumber, 0.0, 0L));
+        }
     }
 
     private List<String> biomeReport(PlayerMock inspector) {
@@ -785,6 +830,7 @@ class DynamicBiomesPluginTest {
         InspectWorld world = new InspectWorld();
         world.setName("inspect-world");
         server.addWorld(world);
+        world.loadChunk(0, 0);
         return world;
     }
 
@@ -1526,13 +1572,14 @@ class DynamicBiomesPluginTest {
                 minecraft:iron_ore: {min: 1.0, max: 1.0}
             """);
 
-        var hudListener = initialListeners.stream()
-            .filter(listener -> listener.getClass().getSimpleName().equals("PaperInspectionHud"))
-            .findFirst().orElseThrow();
-        var stormListener = initialListeners.stream()
-            .filter(listener -> listener.getClass().getSimpleName().equals("PaperStormClimate"))
-            .findFirst().orElseThrow();
-        failingServer.registrationsBeforeFailure = initialListeners.size() - 2;
+        Set<String> lifecycleListenerNames = Set.of(
+            "PaperInspectionHud", "PaperStormClimate", "PaperTerrainClimate", "PaperPlayerHeatStress"
+        );
+        List<Listener> lifecycleListeners = initialListeners.stream()
+            .filter(listener -> lifecycleListenerNames.contains(listener.getClass().getSimpleName()))
+            .toList();
+        assertEquals(lifecycleListenerNames.size(), lifecycleListeners.size());
+        failingServer.registrationsBeforeFailure = initialListeners.size() - lifecycleListeners.size();
         assertEquals(
             "DynamicBiomes reload failed. See the server log for details.",
             server.executeConsole("db", "reload").getSender().nextMessage()
@@ -1556,7 +1603,7 @@ class DynamicBiomesPluginTest {
             server.executeConsole("db", "reload").getSender().nextMessage()
         );
         assertEquals(initialListeners.size(), listenersFor(plugin).size());
-        assertEquals(Set.of(hudListener, stormListener),
+        assertEquals(Set.copyOf(lifecycleListeners),
             Set.copyOf(listenersFor(plugin).stream().filter(initialListeners::contains).toList()));
         server.getScheduler().performTicks(4);
         assertEquals(Set.of(bar), player.getBossBars());
@@ -1689,6 +1736,8 @@ class DynamicBiomesPluginTest {
     private static long seasonTickListenerCount(Plugin plugin) {
         return Arrays.stream(ServerTickStartEvent.getHandlerList().getRegisteredListeners())
             .filter(registration -> registration.getPlugin() == plugin)
+            .filter(registration -> registration.getListener().getClass().getSimpleName()
+                .equals("PaperSeasonAdvancementListener"))
             .count();
     }
 
