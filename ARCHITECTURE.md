@@ -825,9 +825,13 @@ terrain on the Paper thread. Consumer queries perform a height map lookup and
 use a cached cover proof for the column. Slow work shares a bounded,
 deduplicated queue across all consumers. The worker samples at most eight
 16-block bands per active server tick, with at most 128 block data reads.
-Four work slots are offered to player checks first, at least one slot advances
-the oldest request, and remaining capacity can advance other requests.
-A partial scan retains its position across ticks. Cache bands reuse 16-bit
+Four work slots advance the oldest pending player check first. The oldest
+request receives dedicated slots and can borrow unused player capacity.
+The remaining slots rotate across queued requests. A partial scan retains
+its position across ticks while its oldest sampled band is younger than
+the request's age limit (20 ticks for player work and 40 ticks for ordinary
+work). When that evidence expires, the worker restarts the scan and reuses
+any bands that still meet the refresh threshold. Cache bands reuse 16-bit
 masks of occluding blocks across requested Y values. Elevation and the
 cover test never snap to band boundaries. The queue holds up to 1,024
 columns and reserves 256 admission slots for player requests. The cache

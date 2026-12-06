@@ -124,13 +124,12 @@ public final class PaperTerrainClimate implements Listener {
         tick++;
         blockReadsThisTick = 0;
         for (int slot = 0; slot < bandsPerTick && !pending.isEmpty(); slot++) {
-            boolean oldestSlot = slot >= playerBandsPerTick && slot < playerBandsPerTick + oldestBandsPerTick;
-            var entry = oldestSlot ? pending.firstEntry() : rotation.firstEntry();
+            var entry = slot < playerBandsPerTick + oldestBandsPerTick
+                ? pending.firstEntry() : rotation.firstEntry();
             if (slot < playerBandsPerTick && !pendingPlayers.isEmpty()) entry = pendingPlayers.firstEntry();
             Column column = entry.getKey();
             Work work = entry.getValue();
             rotation.putLast(column, work);
-            if (pendingPlayers.containsKey(column)) pendingPlayers.putLast(column, work);
             sampleNext(column, work);
         }
         peakBlockReadsPerTick = Math.max(peakBlockReadsPerTick, blockReadsThisTick);
@@ -144,7 +143,9 @@ public final class PaperTerrainClimate implements Listener {
             return;
         }
         int surface = world.getHighestBlockYAt(column.x, column.z, HeightMap.MOTION_BLOCKING);
-        if (work.surface != surface) {
+        int maxAge = pendingPlayers.containsKey(column) ? FRESH_TICKS : ORDINARY_MAX_AGE_TICKS;
+        // A scan may have spent many ticks waiting between bands. Finish with fresh evidence.
+        if (work.surface != surface || tick - work.scan.oldestSampledAt >= maxAge) {
             work.surface = surface;
             work.scan = new CoverScan(surface);
         }
