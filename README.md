@@ -197,6 +197,13 @@ is evaluated after feeding, so a failed breeding attempt still uses the food.
 
 ## Paper benchmark
 
+The [approved separate-core PC reference](docs/paper-release-reference.md)
+defines the current release comparison at 208 active players. Both orders
+passed for the tested candidate. The matched historical Cloud replay and
+shared-core comparison have recorded failures.
+
+### Historical broadcast retest
+
 The broadcast retest established **208 players** as the highest confirmed
 passing stage with DynamicBiomes on stock Paper at `randomTickSpeed=3`. The test
 world was regenerated from the recovered benchmark fixture. Treat these
