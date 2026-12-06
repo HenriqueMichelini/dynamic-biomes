@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState.DayPhase;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.EcologicalRegionState.SkyWeather;
+import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.StormIntensity;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.infrastructure.PaperStormClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
@@ -16,6 +17,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Humidity;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.Temperature;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.infrastructure.YamlBiomeProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.BiomeContext;
+import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.TerrainClimate.State;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.UnsupportedBiomeException;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.EcologicalRegionId;
@@ -26,11 +28,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
+import org.bukkit.HeightMap;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -147,6 +152,64 @@ class BukkitBiomeResolverTest {
 
         assertEquals(Optional.empty(), context.ecologicalState());
         assertEquals(FOREST_PROFILE, context.profile());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "64, -64, true, true, OPEN, true, 1",
+        "65, -64, true, true, SHELTERED, false, 1",
+        "80, -64, true, true, PENDING, false, 1",
+        "64, 65, true, true, UNKNOWN, true, 1",
+        "64, -64, true, false, UNKNOWN, false, 0",
+        "64, -64, false, true, UNKNOWN, false, 0"
+    })
+    void reusesKnownTerrainForStormExposureAndPreservesUnknownFallback(
+        int surfaceY, int minHeight, boolean skylight, boolean loaded, State state, boolean exposed, int expectedReads
+    ) {
+        AtomicInteger heightMapReads = new AtomicInteger();
+        World world = stormWorld(surfaceY, minHeight, skylight, loaded, heightMapReads);
+        BukkitBiomeResolver resolver = new BukkitBiomeResolver(
+            fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE, new PaperTerrainClimate()
+        );
+
+        BiomeContext context = resolver.resolveContext(FOREST, world, POSITION, true, false);
+
+        assertEquals(state, context.terrainClimate().orElseThrow().state());
+        assertEquals(exposed ? Optional.of(StormIntensity.forBiome(42L, FOREST)) : Optional.empty(),
+            context.stormIntensity());
+        assertEquals(expectedReads, heightMapReads.get());
+    }
+
+    private static World stormWorld(
+        int surfaceY, int minHeight, boolean skylight, boolean loaded, AtomicInteger heightMapReads
+    ) {
+        PersistentDataContainer data = (PersistentDataContainer) Proxy.newProxyInstance(
+            PersistentDataContainer.class.getClassLoader(),
+            new Class<?>[] { PersistentDataContainer.class },
+            (proxy, method, args) -> {
+                if (method.getName().equals("get")) return 42L;
+                throw new UnsupportedOperationException(method.getName());
+            }
+        );
+        return (World) Proxy.newProxyInstance(World.class.getClassLoader(), new Class<?>[] { World.class },
+            (proxy, method, args) -> switch (method.getName()) {
+                case "getEnvironment" -> World.Environment.NORMAL;
+                case "getSeaLevel" -> 63;
+                case "getMinHeight" -> minHeight;
+                case "hasSkyLight" -> skylight;
+                case "isChunkLoaded" -> loaded;
+                case "hasStorm" -> true;
+                case "isThundering" -> false;
+                case "getTime" -> 6000L;
+                case "getPersistentDataContainer" -> data;
+                case "getHighestBlockYAt" -> {
+                    assertEquals(HeightMap.MOTION_BLOCKING, args[2]);
+                    heightMapReads.incrementAndGet();
+                    yield surfaceY;
+                }
+                default -> throw new UnsupportedOperationException(method.getName());
+            }
+        );
     }
 
     private static World fakeWorld(

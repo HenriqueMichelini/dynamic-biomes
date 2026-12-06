@@ -61,11 +61,21 @@ public final class PaperStormClimate implements Listener {
         if (!world.hasSkyLight() || !world.isChunkLoaded(x >> 4, z >> 4)) {
             return Optional.empty();
         }
-        Long seed = world.getPersistentDataContainer().get(seedKey, PersistentDataType.LONG);
+        Long seed = stormSeed(world);
         if (seed == null || world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING) > position.y()) {
             return Optional.empty();
         }
         return Optional.of(StormIntensity.forBiome(seed, biomeId));
+    }
+
+    /** Uses exposure confirmed by the current loaded terrain observation. */
+    public Optional<StormIntensity> intensityInExposedColumn(World world, BiomeId biomeId) {
+        Long seed = stormSeed(world);
+        return seed == null ? Optional.empty() : Optional.of(StormIntensity.forBiome(seed, biomeId));
+    }
+
+    private Long stormSeed(World world) {
+        return world.getPersistentDataContainer().get(seedKey, PersistentDataType.LONG);
     }
 
     private void startStorm(World world) {

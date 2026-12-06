@@ -788,9 +788,12 @@ observations are shared across regions in the same world.
 
 `BiomeClimateQuery` includes local storm effects in worlds with skylight for
 exposed targets in supported biomes, including dry and snowy biomes. The Paper
-adapter checks the target's loaded block column using Paper's motion-blocking
-height map. A blocker strictly above the target provides cover, including
-glass, leaves, and cave ceilings. The check runs on the Paper thread.
+adapter reuses the current terrain observation of the target's loaded block
+column for storm exposure. If terrain is unknown, the storm adapter checks
+Paper's motion-blocking height map only when the chunk is loaded and the
+world has skylight. A blocker strictly above the target provides cover,
+including glass, leaves, and cave ceilings. The check runs on the Paper
+thread.
 
 `PaperStormClimate` stores one seed per active storm in the world's Paper
 persistent data. An accepted transition to storm creates a seed, and an
