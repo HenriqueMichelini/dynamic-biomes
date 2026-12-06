@@ -726,7 +726,9 @@ intersection is strictly closer than the first block intersection. Blocks win
 ties and occlude animals. Other entities are ignored.
 
 `/db hud [on|off]` manages a player preference stored in Paper's persistent
-player data. One synchronous task samples enabled players every four ticks.
+player data. One synchronous task rotates through four session groups, sampling
+one group per tick. A new session joins a smallest group and keeps its phase
+until it ends, giving each enabled player one sample every four ticks.
 A target appears after two consecutive samples, with the player's season and
 Paper biome identity shown while aiming elsewhere. The idle title uses the
 biome key directly, independent of profiles and weather. Chat and the HUD use

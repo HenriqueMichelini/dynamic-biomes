@@ -3,8 +3,10 @@ package io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infras
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.AnimalTarget;
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.BlockTarget;
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.Target;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -28,11 +30,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 final class PaperInspectionHud implements Listener {
-    private static final long SAMPLE_INTERVAL_TICKS = 4;
+    private static final int SAMPLE_INTERVAL_TICKS = 4;
     private final JavaPlugin plugin;
     private final InspectionTargetSelector targets;
     private final NamespacedKey preferenceKey;
-    private final Map<UUID, Session> sessions = new HashMap<>();
+    private final List<Map<UUID, Session>> sessionsByPhase = new ArrayList<>(SAMPLE_INTERVAL_TICKS);
+    private int nextPhase;
     private BukkitTask task;
     private View view;
 
@@ -40,6 +43,9 @@ final class PaperInspectionHud implements Listener {
         this.plugin = plugin;
         this.targets = targets;
         preferenceKey = new NamespacedKey(plugin, "inspection-hud");
+        for (int phase = 0; phase < SAMPLE_INTERVAL_TICKS; phase++) {
+            sessionsByPhase.add(new HashMap<>());
+        }
     }
 
     void useView(View view) {
@@ -50,7 +56,7 @@ final class PaperInspectionHud implements Listener {
         var server = plugin.getServer();
         server.getPluginManager().registerEvents(this, plugin);
         server.getOnlinePlayers().forEach(this::restore);
-        task = server.getScheduler().runTaskTimer(plugin, this::refresh, SAMPLE_INTERVAL_TICKS, SAMPLE_INTERVAL_TICKS);
+        task = server.getScheduler().runTaskTimer(plugin, this::refresh, 1L, 1L);
     }
 
     void stop() {
@@ -59,12 +65,14 @@ final class PaperInspectionHud implements Listener {
             task = null;
         }
         HandlerList.unregisterAll(this);
-        sessions.values().forEach(session -> session.player.hideBossBar(session.bar));
-        sessions.clear();
+        for (var sessions : sessionsByPhase) {
+            sessions.values().forEach(session -> session.player.hideBossBar(session.bar));
+            sessions.clear();
+        }
     }
 
     boolean isEnabled(Player player) {
-        return sessions.containsKey(player.getUniqueId());
+        return findSession(player.getUniqueId()) != null;
     }
 
     void setEnabled(Player player, boolean enabled) {
@@ -90,7 +98,7 @@ final class PaperInspectionHud implements Listener {
 
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent event) {
-        Session session = sessions.get(event.getPlayer().getUniqueId());
+        Session session = findSession(event.getPlayer().getUniqueId());
         if (session != null) {
             session.previousTarget = null;
             session.setTitle(view.idle().apply(session.player));
@@ -104,17 +112,39 @@ final class PaperInspectionHud implements Listener {
     }
 
     private void show(Player player) {
-        sessions.computeIfAbsent(player.getUniqueId(), ignored -> new Session(player, view.idle().apply(player)));
+        UUID playerId = player.getUniqueId();
+        var smallestPhase = sessionsByPhase.getFirst();
+        for (var sessions : sessionsByPhase) {
+            if (sessions.containsKey(playerId)) return;
+            if (sessions.size() < smallestPhase.size()) {
+                smallestPhase = sessions;
+            }
+        }
+        smallestPhase.put(playerId, new Session(player, view.idle().apply(player)));
     }
 
     private void hide(Player player) {
-        Session session = sessions.remove(player.getUniqueId());
-        if (session != null) {
-            session.player.hideBossBar(session.bar);
+        UUID playerId = player.getUniqueId();
+        for (var sessions : sessionsByPhase) {
+            Session session = sessions.remove(playerId);
+            if (session != null) {
+                session.player.hideBossBar(session.bar);
+                return;
+            }
         }
     }
 
+    private Session findSession(UUID playerId) {
+        for (var sessions : sessionsByPhase) {
+            Session session = sessions.get(playerId);
+            if (session != null) return session;
+        }
+        return null;
+    }
+
     private void refresh() {
+        var sessions = sessionsByPhase.get(nextPhase);
+        nextPhase = (nextPhase + 1) % SAMPLE_INTERVAL_TICKS;
         for (Session session : sessions.values()) {
             Target target = targets.select(session.player).orElse(null);
             Object key = switch (target) {
