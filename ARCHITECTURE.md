@@ -726,7 +726,9 @@ intersection is strictly closer than the first block intersection. Blocks win
 ties and occlude animals. Other entities are ignored.
 
 `/db hud [on|off]` manages a player preference stored in Paper's persistent
-player data. One synchronous task samples enabled players every four ticks.
+player data. One synchronous task rotates through four session groups, sampling
+one group per tick. A new session joins a smallest group and keeps its phase
+until it ends, giving each enabled player one sample every four ticks.
 A target appears after two consecutive samples, with the player's season and
 Paper biome identity shown while aiming elsewhere. The idle title uses the
 biome key directly, independent of profiles and weather. Chat and the HUD use
@@ -786,9 +788,12 @@ observations are shared across regions in the same world.
 
 `BiomeClimateQuery` includes local storm effects in worlds with skylight for
 exposed targets in supported biomes, including dry and snowy biomes. The Paper
-adapter checks the target's loaded block column using Paper's motion-blocking
-height map. A blocker strictly above the target provides cover, including
-glass, leaves, and cave ceilings. The check runs on the Paper thread.
+adapter reuses the current terrain observation of the target's loaded block
+column for storm exposure. If terrain is unknown, the storm adapter checks
+Paper's motion-blocking height map only when the chunk is loaded and the
+world has skylight. A blocker strictly above the target provides cover,
+including glass, leaves, and cave ceilings. The check runs on the Paper
+thread.
 
 `PaperStormClimate` stores one seed per active storm in the world's Paper
 persistent data. An accepted transition to storm creates a seed, and an
@@ -825,9 +830,13 @@ terrain on the Paper thread. Consumer queries perform a height map lookup and
 use a cached cover proof for the column. Slow work shares a bounded,
 deduplicated queue across all consumers. The worker samples at most eight
 16-block bands per active server tick, with at most 128 block data reads.
-Four work slots are offered to player checks first, at least one slot advances
-the oldest request, and remaining capacity can advance other requests.
-A partial scan retains its position across ticks. Cache bands reuse 16-bit
+Four work slots advance the oldest pending player check first. The oldest
+request receives dedicated slots and can borrow unused player capacity.
+The remaining slots rotate across queued requests. A partial scan retains
+its position across ticks while its oldest sampled band is younger than
+the request's age limit (20 ticks for player work and 40 ticks for ordinary
+work). When that evidence expires, the worker restarts the scan and reuses
+any bands that still meet the refresh threshold. Cache bands reuse 16-bit
 masks of occluding blocks across requested Y values. Elevation and the
 cover test never snap to band boundaries. The queue holds up to 1,024
 columns and reserves 256 admission slots for player requests. The cache

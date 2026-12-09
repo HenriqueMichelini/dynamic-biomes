@@ -136,6 +136,58 @@ class PaperTerrainClimateTest {
         assertEquals(9, climate.diagnostics().maxCompletedWaitTicks());
     }
 
+    @Test
+    void ordinaryDeepScansBecomeUsableWhileBackloggedCallersKeepPolling() {
+        TerrainWorld terrain = new TerrainWorld();
+        PaperTerrainClimate climate = new PaperTerrainClimate();
+        int columns = 192;
+        int drainLimitTicks = 600;
+        boolean[] resolved = new boolean[columns];
+        for (int x = 0; x < columns; x++) {
+            terrain.cap(x, 200, 200);
+            terrain.cap(x, -55, -48);
+            assertEquals(State.PENDING, observe(climate, terrain, x, -60, false).state());
+        }
+
+        int remaining = columns;
+        for (int tick = 0; tick < drainLimitTicks && remaining > 0; tick++) {
+            climate.advance();
+            for (int x = 0; x < columns; x++) {
+                if (resolved[x]) continue;
+                State state = observe(climate, terrain, x, -60, false).state();
+                if (state == State.PENDING) continue;
+                assertEquals(State.CAVE, state);
+                resolved[x] = true;
+                remaining--;
+            }
+        }
+
+        assertEquals(0, remaining, "every caller must receive usable cover evidence after arrivals stop");
+        // Deep refreshes also share the fixed read budget.
+        for (int tick = 0; tick < drainLimitTicks && climate.diagnostics().pendingColumns() > 0; tick++) {
+            climate.advance();
+        }
+        assertEquals(0, climate.diagnostics().pendingColumns(), "queued refreshes must drain once callers resolve");
+        assertEquals(128, climate.diagnostics().peakBlockReadsPerTick());
+    }
+
+    @Test
+    void deepOrdinaryScanCanUseItsOwnFreshnessWindow() {
+        TerrainWorld terrain = new TerrainWorld();
+        terrain.minHeight = -1504;
+        terrain.maxHeight = 2032;
+        terrain.cap(0, 1999, 1999);
+        PaperTerrainClimate climate = new PaperTerrainClimate();
+
+        for (int tick = 0; tick < 25; tick++) {
+            assertEquals(State.PENDING, observe(climate, terrain, 0, -1201, false).state());
+            climate.advance();
+        }
+
+        assertEquals(State.SHELTERED, observe(climate, terrain, 0, -1201, false).state());
+        assertEquals(128, climate.diagnostics().peakBlockReadsPerTick());
+    }
+
     private static TerrainClimate observe(PaperTerrainClimate climate, TerrainWorld terrain, int x, int y, boolean player) {
         return climate.observe(terrain.world, new BlockPosition(WORLD, x, y, 0), player);
     }
@@ -143,13 +195,15 @@ class PaperTerrainClimateTest {
     private static final class TerrainWorld {
         private final Map<Integer, Map<Integer, Boolean>> columns = new HashMap<>();
         private int blockReads;
+        private int minHeight = -64;
+        private int maxHeight = 320;
         private boolean loaded = true;
         private final World world = (World) Proxy.newProxyInstance(
             World.class.getClassLoader(), new Class<?>[] { World.class }, (proxy, method, args) -> switch (method.getName()) {
                 case "getUID" -> WORLD.id();
                 case "getSeaLevel" -> 63;
-                case "getMinHeight" -> -64;
-                case "getMaxHeight" -> 320;
+                case "getMinHeight" -> minHeight;
+                case "getMaxHeight" -> maxHeight;
                 case "hasSkyLight" -> true;
                 case "isChunkLoaded" -> loaded;
                 case "getHighestBlockYAt" -> {

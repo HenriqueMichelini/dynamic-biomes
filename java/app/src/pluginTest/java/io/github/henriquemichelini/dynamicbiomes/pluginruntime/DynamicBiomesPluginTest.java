@@ -634,6 +634,53 @@ class DynamicBiomesPluginTest {
     }
 
     @Test
+    void hudSpreadsSessionsAcrossFourTicksAndKeepsEachSessionOnItsPhase() {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        InspectWorld world = inspectWorld();
+        world.setBiome(0, 64, 0, Biome.PLAINS);
+        List<List<Integer>> samples = new ArrayList<>();
+        List<PlayerMock> players = new ArrayList<>();
+        AtomicInteger tick = new AtomicInteger();
+        for (int i = 0; i < 8; i++) {
+            List<Integer> playerSamples = new ArrayList<>();
+            samples.add(playerSamples);
+            PlayerMock player = inspector(world, null, "Inspector" + i, () -> playerSamples.add(tick.get()));
+            players.add(player);
+            server.addPlayer(player);
+            player.teleport(new Location(world, 0.5, 64, 0.5));
+            assertTrue(server.execute("db", player, "hud", "on").hasSucceeded());
+        }
+        assertTrue(server.execute("db", players.getFirst(), "hud", "on").hasSucceeded());
+        assertEquals(1, players.getFirst().getBossBars().size());
+
+        for (int i = 1; i <= 12; i++) {
+            tick.set(i);
+            server.getScheduler().performOneTick();
+        }
+
+        int[] sessionsPerPhase = new int[4];
+        for (List<Integer> playerSamples : samples) {
+            int first = playerSamples.getFirst();
+            sessionsPerPhase[first - 1]++;
+            assertEquals(List.of(first, first + 4, first + 8), playerSamples);
+        }
+        assertArrayEquals(new int[] {2, 2, 2, 2}, sessionsPerPhase);
+
+        assertTrue(server.execute("db", players.getFirst(), "hud", "off").hasSucceeded());
+        assertTrue(players.getFirst().getBossBars().isEmpty());
+        server.getScheduler().performTicks(4);
+        assertEquals(3, samples.getFirst().size());
+        samples.subList(1, samples.size()).forEach(playerSamples -> assertEquals(4, playerSamples.size()));
+
+        List<Integer> sampleCounts = samples.stream().map(List::size).toList();
+        server.getPluginManager().disablePlugin(plugin);
+        players.forEach(player -> assertTrue(player.getBossBars().isEmpty()));
+        server.getScheduler().performTicks(4);
+        assertEquals(sampleCounts, samples.stream().map(List::size).toList());
+    }
+
+    @Test
     void hudOptInDebouncesTargetsAndKeepsItsBarAcrossReloads() throws IOException {
         Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
         InspectWorld world = inspectWorld();
@@ -835,7 +882,11 @@ class DynamicBiomesPluginTest {
     }
 
     private PlayerMock inspector(InspectWorld world, Block block) {
-        return new PlayerMock(server, "Inspector") {
+        return inspector(world, block, "Inspector", () -> {});
+    }
+
+    private PlayerMock inspector(InspectWorld world, Block block, String name, Runnable onSample) {
+        return new PlayerMock(server, name) {
             @Override
             public Location getEyeLocation() {
                 return new Location(world, 0.5, 65, 0.5);
@@ -843,6 +894,7 @@ class DynamicBiomesPluginTest {
 
             @Override
             public RayTraceResult rayTraceBlocks(double maxDistance, FluidCollisionMode fluidCollisionMode) {
+                onSample.run();
                 Block hit = world.target == null ? block : world.target;
                 return hit == null ? null : new RayTraceResult(
                     getEyeLocation().toVector().add(new Vector(0, 0, 3)), hit, BlockFace.NORTH

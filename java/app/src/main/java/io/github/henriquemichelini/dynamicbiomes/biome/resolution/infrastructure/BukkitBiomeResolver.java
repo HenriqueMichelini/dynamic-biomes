@@ -90,9 +90,14 @@ public final class BukkitBiomeResolver implements BiomeResolver, BiomeClimateQue
         }
         SkyWeather weather = skyWeather(world);
         EcologicalRegionState ecologicalState = EcologicalRegionState.observedAt(position, weather, world.getTime());
-        Optional<StormIntensity> intensity = includeClimate && weather != SkyWeather.CLEAR
-            ? stormClimate.intensityAt(world, position, biomeId)
-            : Optional.empty();
+        Optional<StormIntensity> intensity = Optional.empty();
+        if (includeClimate && weather != SkyWeather.CLEAR) {
+            intensity = switch (terrain.orElseThrow().state()) {
+                case OPEN -> stormClimate.intensityInExposedColumn(world, biomeId);
+                case SHELTERED, CAVE, PENDING -> Optional.empty();
+                case UNKNOWN -> stormClimate.intensityAt(world, position, biomeId);
+            };
+        }
         return new BiomeContext(biomeId, profile, Optional.of(ecologicalState), intensity, terrain);
     }
 
