@@ -48,6 +48,16 @@ public final class BukkitBiomeResolver implements BiomeResolver, BiomeClimateQue
         return resolve(position, true, false);
     }
 
+    public BiomeContext resolveCalmClimate(BlockPosition position) {
+        World world = server.getWorld(position.world().id());
+        if (world == null || !world.isChunkLoaded(position.x() >> 4, position.z() >> 4)) {
+            throw new UnsupportedBiomeException("Local climate is unavailable for unloaded terrain");
+        }
+        BiomeId biomeId = biomeAt(world, position);
+        return new BiomeContext(biomeId, requireProfile(biomeId), Optional.empty(), Optional.empty(),
+            Optional.of(terrainClimate.observe(world, position, false)));
+    }
+
     public BiomeContext resolvePlayerClimate(@NonNull BlockPosition position) {
         return resolve(position, true, true);
     }
@@ -65,22 +75,11 @@ public final class BukkitBiomeResolver implements BiomeResolver, BiomeClimateQue
             );
         }
 
-        Biome biome = world.getBiome(position.x(), position.y(), position.z());
-        BiomeId biomeId = new BiomeId(biome.getKey().toString());
-        return resolveContext(biomeId, world, position, includeClimate, playerCheck);
+        return resolveContext(biomeAt(world, position), world, position, includeClimate, playerCheck);
     }
 
     BiomeContext resolveContext(BiomeId biomeId, World world, BlockPosition position, boolean includeClimate, boolean playerCheck) {
-        BiomeProfile profile = profileProvider.profileFor(biomeId);
-
-        if (profile == null) {
-            throw new UnsupportedBiomeException(
-                biomeId,
-                "Missing static biome profile for resolved biome: " +
-                    biomeId.value()
-            );
-        }
-
+        BiomeProfile profile = requireProfile(biomeId);
         Optional<TerrainClimate> terrain = includeClimate
             ? Optional.of(terrainClimate.observe(world, position, playerCheck))
             : Optional.empty();
@@ -99,6 +98,24 @@ public final class BukkitBiomeResolver implements BiomeResolver, BiomeClimateQue
             };
         }
         return new BiomeContext(biomeId, profile, Optional.of(ecologicalState), intensity, terrain);
+    }
+
+    private static BiomeId biomeAt(World world, BlockPosition position) {
+        Biome biome = world.getBiome(position.x(), position.y(), position.z());
+        return new BiomeId(biome.getKey().toString());
+    }
+
+    private BiomeProfile requireProfile(BiomeId biomeId) {
+        BiomeProfile profile = profileProvider.profileFor(biomeId);
+
+        if (profile == null) {
+            throw new UnsupportedBiomeException(
+                biomeId,
+                "Missing static biome profile for resolved biome: " +
+                    biomeId.value()
+            );
+        }
+        return profile;
     }
 
     private static SkyWeather skyWeather(World world) {

@@ -9,3 +9,8 @@ ore-origin-writer:
 # Player warnings and damage can be changed with /db reload.
 player-heat-stress:
   enabled: true
+
+# Estimate crop age after a chunk returns. Changes apply with /db reload.
+crop-catch-up:
+  enabled: false
+  max-active-ticks: 24000

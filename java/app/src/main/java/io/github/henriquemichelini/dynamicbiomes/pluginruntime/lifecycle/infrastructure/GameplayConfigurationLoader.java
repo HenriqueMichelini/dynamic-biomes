@@ -6,6 +6,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.infrastructure.YamlBiomeProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.domain.CropGrowthPolicyProvider;
+import io.github.henriquemichelini.dynamicbiomes.crops.growth.infrastructure.YamlCropCatchUpSettings;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.infrastructure.YamlCropGrowthPolicyProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPerformanceProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.infrastructure.YamlCropPerformanceProfileProvider;
@@ -90,6 +91,7 @@ final class GameplayConfigurationLoader {
 
         return new GameplayConfiguration(
             YamlPlayerHeatStressSettings.enabled(dataPath.resolve("config.yml")),
+            YamlCropCatchUpSettings.load(dataPath.resolve("config.yml")),
             cycleSettings,
             biomeProfileProvider,
             seasonProfileProvider,
@@ -105,6 +107,7 @@ final class GameplayConfigurationLoader {
 
     record GameplayConfiguration(
         boolean playerHeatStressEnabled,
+        YamlCropCatchUpSettings cropCatchUp,
         SeasonCycleSettings cycleSettings,
         BiomeProfileProvider biomeProfiles,
         SeasonProfileProvider seasonProfiles,

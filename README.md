@@ -33,7 +33,7 @@ Use `/dynamicbiomes` or its shorter alias `/db`.
 | `/db biome` | Shows the configured biome profile, effective temperature and humidity, and available sky and local storm conditions at the player's position. |
 | `/db inspect` | Shows a targeted crop’s growth and yield factors, an ore’s drop policy and recorded origin, or a farm animal’s climate, breeding, temperature stress, and death-drop multiplier. |
 | `/db hud [on\|off]` | Shows or changes your inspection HUD setting. |
-| `/db diagnostics` | Shows tracked origins, pending changes, deferred removals, SQLite batch counts, and the latest write failure. Works from the console. Requires `dynamicbiomes.admin.diagnostics`. |
+| `/db diagnostics` | Shows ore-origin writer metrics and crop catch-up counts and queue depth. Works from the console. Requires `dynamicbiomes.admin.diagnostics`. |
 | `/db season set minecraft:winter` | Sets and persists a configured season. Requires `dynamicbiomes.admin.season`. |
 | `/db reload` | Applies edited configuration. Requires `dynamicbiomes.admin.reload`. A failed reload keeps the current configuration active. |
 
@@ -56,9 +56,9 @@ The biome command and gameplay rules use the stored noise biome for the target
 block. At biome boundaries, the client's F3 screen can show a different biome
 computed from surrounding cells.
 
-Diagnostics cover the time since plugin startup. The approximate p95 is an
-upper bound from a fixed histogram of SQLite batch write attempts, including
-failures. Metrics survive `/db reload` and reset on a full plugin restart.
+Ore-origin diagnostics cover the time since plugin startup. The approximate
+p95 is an upper bound from a fixed histogram of SQLite batch write attempts,
+including failures. Ore-origin metrics survive `/db reload`.
 
 ## Configuration
 
@@ -69,7 +69,7 @@ files before applying a reload and keeps the active configuration if validation 
 
 | File | Settings |
 | --- | --- |
-| `config.yml` | Ore-origin write queue, batch size, retry delay, and shutdown timeout. Applies at plugin startup. |
+| `config.yml` | Ore-origin writer settings apply at startup. Player heat stress and crop catch-up settings apply with `/db reload`. |
 | `biome-profiles.yml` | Normalized temperature, humidity, and soil fertility for all 54 Minecraft 1.21.4 Overworld biomes, including oceans and caves. |
 | `season-cycle.yml` | Ordered calendar and optional automatic season advancement. Advancement is disabled by default. The initial delay and interval each default to 168,000 ticks, or seven Minecraft days (2 hours and 20 minutes at 20 TPS). |
 | `season-profiles.yml` | Climate adjustments for each season in the calendar. |
@@ -194,6 +194,41 @@ Paper 1.21.4 can report dispenser bone meal as natural tree growth. A crop
 growth event can also look the same when bone meal advances just one stage.
 Those events can be affected by the configured growth rules. Breeding chance
 is evaluated after feeding, so a failed breeding attempt still uses the food.
+
+### Crop catch-up
+
+To enable catch-up, add or edit this section in `config.yml` and run `/db reload`.
+
+```yaml
+crop-catch-up:
+  enabled: true
+  max-active-ticks: 24000
+```
+
+Catch-up is off by default. Paper must discover a crop while its chunk is
+loaded and observe eligible growing conditions at unload. Players returning
+to a farm may see crops advance over several ticks. Catch-up changes crop
+age only. Melon and pumpkin stems can mature, and sweet berry bushes can
+become harvestable. Paper handles fruit spawning, harvest, drops, and
+automation through normal loaded gameplay.
+
+Credit covers the most recent active server ticks of each absence. The default
+cap is 24,000 ticks, about 20 minutes at 20 TPS. Set a whole number between 1
+and 120,000. Empty-server pauses, frozen ticks, and time spent loaded or in
+the catch-up queue earn no credit. Ticks with `randomTickSpeed=0` contribute
+zero growth opportunities. The estimate uses the season and random tick speed
+sampled at the start of each active tick, including manual season changes, and
+uses neutral storm conditions.
+
+A restart or successful gameplay reload clears pending credit. A failed reload
+keeps it. While enabled, `/db diagnostics` shows evaluated crops, successful
+age advances, skipped crops, queued crops, and capacity skips since the last
+successful reload or startup. Protection plugins listening to Paper's
+`BlockGrowEvent` can cancel catch-up. Discovery and credit storage are bounded,
+so a busy server may skip credit for some crops. To run the dense farm
+return test with a local Paper 1.21.4 build 232 launcher, use
+`java/paper-tests/crop-catch-up/run-dense-return.sh /path/to/paper-1.21.4-232.jar`.
+See the [crop catch-up verification results](docs/crop-catch-up-verification.md).
 
 ## Paper benchmark
 

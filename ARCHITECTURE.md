@@ -194,8 +194,9 @@ Configuration files must be split by ownership:
 - `season-cycle.yml` belongs to `seasons/cycle`
 - `tree-growth.yml` belongs to `trees/growth`
 - `animal-breeding.yml` belongs to `animals/breeding`
-- `config.yml` sections `ore-origin-writer` and `player-heat-stress` belong to
-  `ore/origin` and `player/heatstress` respectively
+- `config.yml` sections `ore-origin-writer`, `player-heat-stress`, and
+  `crop-catch-up` belong to `ore/origin`, `player/heatstress`, and `crops/growth`
+  respectively
 
 Raw YAML must not leak into domain. Bukkit types must not leak into domain.
 
@@ -364,6 +365,8 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   │   └── CropInspectionService.java
 │   │   ├── domain/
 │   │   │   ├── UnsupportedCropGrowthPolicyException.java
+│   │   │   ├── CropCatchUpClock.java
+│   │   │   ├── CropCatchUpGrowth.java
 │   │   │   ├── CropGrowthChance.java
 │   │   │   ├── CropGrowthPolicy.java
 │   │   │   ├── CropGrowthPolicyProvider.java
@@ -371,7 +374,12 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   │   ├── CropGrowthChanceVariationSource.java
 │   │   │   └── CropGrowthDecision.java
 │   │   ├── infrastructure/
+│   │   │   ├── CropCatchUpGrowEvent.java
+│   │   │   ├── PaperCropCatchUp.java
+│   │   │   ├── PaperCropDiscovery.java
+│   │   │   ├── PaperCropGrowingConditions.java
 │   │   │   ├── PaperCropGrowthListener.java
+│   │   │   ├── YamlCropCatchUpSettings.java
 │   │   │   └── YamlCropGrowthPolicyProvider.java
 │   │   └── presentation/
 │   │       └── CropGrowthInspectDiagnostic.java
@@ -705,8 +713,7 @@ Add `presentation/` only when needed. Do not create empty layer packages preempt
 gameplay YAML files stay byte-for-byte intact on startup and reload.
 `GameplayConfigurationLoader` reads the gameplay files through their owning
 providers and returns typed snapshots, season cycle settings, the player heat
-setting, and immutable
-warnings. The lifecycle supplies the biome registry membership check and logs
+and crop catch-up settings, and immutable warnings. The lifecycle supplies the biome registry membership check and logs
 the warnings after installing the runtime. Startup handles season initialization.
 Successful startup and reload warn about feature rules whose
 biome or season profile is missing and about biome profiles absent from the
@@ -748,7 +755,9 @@ handlers enforce permissions for individual administrative subcommands.
 operators. The root command routes to the ore-origin presentation adapter,
 which renders in-memory counts for tracked origins, pending changes, deferred
 removals, and successful and failed SQLite batch attempts. It also shows the
-approximate p95 batch duration and the latest failure when available.
+approximate p95 batch duration and the latest failure when available. The command
+also reports the active catch-up scheduler's evaluated, advanced, skipped,
+queued, and capacity counts.
 
 `/db reload` requires `dynamicbiomes.admin.reload`. It validates a complete
 candidate gameplay configuration and checks the current season against its
@@ -758,7 +767,8 @@ the active listeners, command handlers, HUD view, and season countdown and logs
 the error. Reload keeps the current season, live ore index, writer, pending
 player-break cleanups, HUD sessions, the storm seed, and cached terrain.
 A successful reload starts
-the enabled advancement schedule from its configured initial delay.
+the enabled advancement schedule from its configured initial delay and discards
+the prior catch-up scheduler's observations, credit, and queued visits.
 The `ore-origin-writer` section of `config.yml` is validated on startup and
 requires a plugin restart to apply edits.
 `player-heat-stress.enabled` is a boolean that defaults to true when omitted.
@@ -1013,6 +1023,45 @@ bone meal that proposes one stage can also pass through the chance and speed
 rules. Multistage bone-meal proposals use vanilla behavior.
 Melon and pumpkin rules apply to the stem's age changes. An adjacent fruit
 placement uses a different block and keeps vanilla behavior.
+
+Crop catch-up is opt-in through `crop-catch-up` in `config.yml`. Its bounded
+discovery rotates through loaded chunks, looking at the surface first and then
+sampling progressively deeper layers. Placement and growth events can also
+identify candidate coordinates.
+Paper confirms the crop identity, age, growing light, and support at unload. For
+farmland crops, the observation records moisture and neighboring crop rows. For
+cocoa, it checks the support on the attachment face. If required neighboring
+terrain is unloaded, confirmation skips the crop. The listener uses loaded-only
+reads and acquires no chunk tickets.
+
+While a world has outstanding absences, its capped history counts random
+selections per season. The clock samples the configured season and world
+`randomTickSpeed` at Paper tick start after automatic season advancement.
+Pauses and frozen ticks with no step contribute no samples. The clock excludes
+partial ticks at the unload and load boundaries. Each load consumes the credit
+once and enqueues only that visit's observations. A successful reload or
+plugin stop clears the scheduler. A rejected reload preserves it.
+
+For each season, the estimator samples the registered crop's Paper 1.21.4
+per-selection growth chance, including Spigot world growth modifiers, and
+multiplies it by the shared chance and single-stage advance rules. The recorded
+biome and terrain provide the environmental inputs with neutral storm
+adjustments. The algorithm skips failed draws in bulk and stops at the crop's
+maximum age. Paper rechecks the exact block data, light, and support before
+proposing a change. The synthetic proposal uses the `BlockGrowEvent` handler
+list so ordinary protection listeners can cancel it. DynamicBiomes applies
+its growth policy when sampling credit and bypasses its loaded growth listener
+for that proposal. Only the age property can change.
+
+One server-wide queue processes up to eight checks per chunk turn and 16 per
+tick. Each check can write one block and counts against the limit even if the
+crop is stale or the proposal is cancelled. The scheduler gives catch-up and
+discovery a shared one-millisecond deadline per tick, with up to 512 discovery
+steps. Unload confirmation has a separate server-wide limit of 256 checks and
+15 milliseconds per tick. The scheduler does not start a new item after a
+deadline. It caps discovery at 8,192 chunk scans and 8,192 crop coordinates,
+retains up to 8,192 absent crops across 16 world histories, and admits up to
+4,096 queued crops. A second unload discards the unfinished visit.
 
 The harvest listener and inspection HUD share the crop block classification
 from `PaperCropMaterialMapper`. It distinguishes growing crops, harvestable
