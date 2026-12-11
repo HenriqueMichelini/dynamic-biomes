@@ -36,10 +36,16 @@ import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.Normal
 import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.UnsupportedCropPerformanceProfileException;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class CropGrowthServiceTest {
@@ -63,6 +69,47 @@ class CropGrowthServiceTest {
     private static final SeasonId SPRING = new SeasonId("minecraft:spring");
     private static final SeasonId SUMMER = new SeasonId("minecraft:summer");
     private static final SeasonId WINTER = new SeasonId("minecraft:winter");
+
+    @Test
+    void observesCancellationAndCatchUpChanceWithoutAnotherGrowthRoll() {
+        Telemetry telemetry = new Telemetry(System::nanoTime, Logger.getAnonymousLogger());
+        telemetry.configure(true, false);
+        AtomicInteger draws = new AtomicInteger();
+        CropGrowthService service = new CropGrowthService(
+            position -> FOREST_CONTEXT,
+            new RecordingPolicyProvider(policy(0.5, () -> {
+                draws.incrementAndGet();
+                return 0.6;
+            })),
+            () -> SPRING,
+            neutralPerformanceQuery(),
+            telemetry
+        );
+
+        assertEquals(0, service.naturalGrowthStages(POSITION, CropKind.WHEAT, 3));
+        var fallbackOutcome = new AtomicReference<Outcome>();
+        telemetry.beginBatch();
+        try {
+            assertEquals(0.5, service.catchUpAdvanceChance(Optional.of(FOREST_CONTEXT), CropKind.WHEAT, SPRING));
+            assertEquals(1.0, service.catchUpAdvanceChance(Optional.empty(), CropKind.WHEAT, SPRING,
+                fallbackOutcome::set));
+        } finally {
+            telemetry.endBatch();
+        }
+
+        assertEquals(1, draws.get());
+        assertEquals(Outcome.VANILLA, fallbackOutcome.get());
+        var measurements = telemetry.snapshot().measurements();
+        var growth = measurements.stream().filter(value -> value.operation() == Operation.CROP_GROWTH)
+            .findFirst().orElseThrow();
+        assertEquals(Map.of(Outcome.CANCELLED, 1L), growth.outcomes());
+        var catchUp = measurements.stream().filter(value -> value.operation() == Operation.CROP_CATCH_UP_CHANCE)
+            .findFirst().orElseThrow();
+        assertEquals(2, catchUp.total());
+        assertEquals(1L, catchUp.outcomes().get(Outcome.OBSERVED));
+        assertEquals(1L, catchUp.outcomes().get(Outcome.VANILLA));
+        assertEquals(0, catchUp.timingSamples());
+    }
 
     @Test
     void allowsGrowthForFullConfiguredChance() {

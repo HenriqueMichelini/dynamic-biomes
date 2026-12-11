@@ -2,6 +2,7 @@ package io.github.henriquemichelini.dynamicbiomes.crops.yield.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.biome.profile.domain.BiomeProfile;
@@ -37,10 +38,17 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonPr
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class CropYieldServiceTest {
@@ -61,6 +69,43 @@ class CropYieldServiceTest {
             new Fertility(0.5)
         )
     );
+
+    @Test
+    void observesTheComputedHarvestOutcomeWithoutRepeatingTheMultiplierDraw() {
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        var messages = new ArrayList<String>();
+        logger.addHandler(new Handler() {
+            @Override public void publish(LogRecord record) { messages.add(record.getMessage()); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        });
+        Telemetry telemetry = new Telemetry(System::nanoTime, logger);
+        telemetry.configure(true, true);
+        AtomicInteger draws = new AtomicInteger();
+        CropYieldService service = new CropYieldService(
+            position -> FOREST_CONTEXT,
+            biome -> policyWith(new CropYieldMultiplierRange(1.0, 3.0), Map.of()),
+            () -> SPRING,
+            neutralPerformance(),
+            new CropYieldMultiplierCalculator(() -> {
+                draws.incrementAndGet();
+                return 0.5;
+            }),
+            new CropYieldQuantityCalculator(() -> { throw new AssertionError("Integral yield needs no draw"); }),
+            telemetry
+        );
+
+        assertEquals(4, service.calculateProduceQuantity(POSITION, CropKind.WHEAT, 2));
+        assertEquals(1, draws.get());
+
+        var measurement = telemetry.snapshot().measurements().stream()
+            .filter(value -> value.operation() == Operation.CROP_HARVEST).findFirst().orElseThrow();
+        assertEquals(1, measurement.total());
+        assertEquals(1L, measurement.outcomes().get(Outcome.INCREASED));
+        assertEquals(1, messages.size());
+        assertTrue(messages.getFirst().contains("effective-multiplier=2.0 vanilla-quantity=2 quantity=4"));
+    }
 
     @Test
     void appliesResolvedPolicySeasonalFactorAndNeutralCropPerformance() {

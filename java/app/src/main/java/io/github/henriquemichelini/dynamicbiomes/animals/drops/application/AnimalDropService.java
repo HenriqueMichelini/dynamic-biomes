@@ -24,9 +24,16 @@ public final class AnimalDropService {
     }
 
     public List<Integer> adjust(BlockPosition position, List<Integer> vanillaQuantities) {
+        return calculate(position, vanillaQuantities).quantities();
+    }
+
+    public Adjustment calculate(BlockPosition position, List<Integer> vanillaQuantities) {
         double suitability = climate.suitabilityAt(position, currentSeasonQuery.currentSeason());
-        return vanillaQuantities.stream()
+        List<Integer> quantities = vanillaQuantities.stream()
             .map(quantity -> AnimalDropQuantity.adjust(quantity, suitability, variationSource))
             .toList();
+        return new Adjustment(suitability, quantities);
     }
+
+    public record Adjustment(double suitability, List<Integer> quantities) {}
 }

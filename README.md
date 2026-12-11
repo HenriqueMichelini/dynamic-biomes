@@ -33,7 +33,7 @@ Use `/dynamicbiomes` or its shorter alias `/db`.
 | `/db biome` | Shows the configured biome profile, effective temperature and humidity, and available sky and local storm conditions at the player's position. |
 | `/db inspect` | Shows a targeted crop’s growth and yield factors, an ore’s drop policy and recorded origin, or a farm animal’s climate, breeding, temperature stress, and death-drop multiplier. |
 | `/db hud [on\|off]` | Shows or changes your inspection HUD setting. |
-| `/db diagnostics` | Shows ore-origin writer metrics and crop catch-up counts and queue depth. Works from the console. Requires `dynamicbiomes.admin.diagnostics`. |
+| `/db diagnostics` | Shows gameplay telemetry, terrain sampling, ore-origin writes, and crop catch-up. Works from the console. Requires `dynamicbiomes.admin.diagnostics`. |
 | `/db season set minecraft:winter` | Sets and persists a configured season. Requires `dynamicbiomes.admin.season`. |
 | `/db reload` | Applies edited configuration. Requires `dynamicbiomes.admin.reload`. A failed reload keeps the current configuration active. |
 
@@ -60,6 +60,20 @@ Ore-origin diagnostics cover the time since plugin startup. The approximate
 p95 is an upper bound from a fixed histogram of SQLite batch write attempts,
 including failures. Ore-origin metrics survive `/db reload`.
 
+Gameplay diagnostics show the number of eligible operations, their outcomes,
+and an approximate p95 with the number of timing samples. Timing takes one
+sample per 64 invocations and rotates its position to cover periodic work.
+Work inside a scheduled batch contributes to outcome counts and shares the
+batch's timing. The terrain sampler reports its block reads, backlog, and
+cache since plugin startup.
+
+Gameplay telemetry starts a new measurement window when the plugin starts or
+when an operator re-enables collection. Reloads retain the window while
+collection stays enabled. Paper logs report operational events as they occur.
+When calculation logging is enabled, the plugin can also log one sample per
+calculation type every 10 seconds, with the inputs, factors, and results already
+available to the calculation. Aggregate reports are available on demand.
+
 ## Configuration
 
 DynamicBiomes copies missing defaults to `plugins/dynamic-biomes/` on startup.
@@ -69,7 +83,7 @@ files before applying a reload and keeps the active configuration if validation 
 
 | File | Settings |
 | --- | --- |
-| `config.yml` | Ore-origin writer settings apply at startup. Player heat stress and crop catch-up settings apply with `/db reload`. |
+| `config.yml` | Ore-origin writer settings apply at startup. Player heat stress, crop catch-up, and telemetry settings apply with `/db reload`. |
 | `biome-profiles.yml` | Normalized temperature, humidity, and soil fertility for all 54 Minecraft 1.21.4 Overworld biomes, including oceans and caves. |
 | `season-cycle.yml` | Ordered calendar and optional automatic season advancement. Advancement is disabled by default. The initial delay and interval each default to 168,000 ticks, or seven Minecraft days (2 hours and 20 minutes at 20 TPS). |
 | `season-profiles.yml` | Climate adjustments for each season in the calendar. |
@@ -85,6 +99,12 @@ The `ore-origin-writer` section of `config.yml` accepts positive integers for
 (100 ms), and `shutdown-timeout-ms` (5,000 ms). Omitted settings use these
 defaults. Restart the plugin to apply edits. `/db reload` keeps the existing
 writer and its pending changes.
+
+The optional `telemetry` section defaults to `enabled: true` and
+`calculation-logs: false`. Set `calculation-logs: true` to sample calculations
+in the Paper log. Set `enabled: false` to turn off aggregate collection and
+calculation samples. Operational logs and the existing terrain, ore-origin,
+and crop catch-up diagnostics remain available.
 
 To adopt the bundled defaults on an existing server, back up the YAML files you
 want to update. Merge the desired settings and run `/db reload`, or move those

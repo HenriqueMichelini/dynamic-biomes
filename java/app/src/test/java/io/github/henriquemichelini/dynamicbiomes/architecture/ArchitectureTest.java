@@ -18,6 +18,7 @@ class ArchitectureTest {
     private static final String BIOME = ROOT + ".biome..";
     private static final String SEASONS = ROOT + ".seasons..";
     private static final String SPATIAL = ROOT + ".spatial..";
+    private static final String TELEMETRY = ROOT + ".telemetry..";
     private static final String CROP_YIELD_DOMAIN =
         ROOT + ".crops.yield.domain..";
     // New top-level production packages are treated as feature contexts until classified here.
@@ -27,7 +28,8 @@ class ArchitectureTest {
         "persistence",
         "pluginruntime",
         "seasons",
-        "spatial"
+        "spatial",
+        "telemetry"
     );
     private static final Set<String> PUBLISHED_UPSTREAM_CONTRACTS = Set.of(
         ROOT + ".biome.dynamics.domain.EcologicalRegionState",
@@ -277,6 +279,21 @@ class ArchitectureTest {
         noClasses()
             .that().resideInAnyPackage(ROOT + "..domain..")
             .should().dependOnClassesThat().resideInAnyPackage(ROOT + "..infrastructure..")
+            .check(productionClasses);
+    }
+
+    @Test
+    void telemetryStaysOutsideTheGameplayDomainAndPaper() {
+        noClasses()
+            .that().resideInAnyPackage(ROOT + "..domain..")
+            .should().dependOnClassesThat().resideInAnyPackage(TELEMETRY)
+            .check(productionClasses);
+        noClasses()
+            .that().resideInAnyPackage(TELEMETRY)
+            .should().dependOnClassesThat(
+                resideInAnyPackage(ROOT + "..").and(not(resideInAnyPackage(TELEMETRY)))
+                    .or(DOMAIN_OR_SPATIAL_FORBIDDEN_DEPENDENCY)
+            )
             .check(productionClasses);
     }
 

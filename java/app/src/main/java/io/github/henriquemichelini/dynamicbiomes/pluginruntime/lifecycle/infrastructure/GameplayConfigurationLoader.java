@@ -92,6 +92,7 @@ final class GameplayConfigurationLoader {
         return new GameplayConfiguration(
             YamlPlayerHeatStressSettings.enabled(dataPath.resolve("config.yml")),
             YamlCropCatchUpSettings.load(dataPath.resolve("config.yml")),
+            YamlTelemetrySettings.load(dataPath.resolve("config.yml")),
             cycleSettings,
             biomeProfileProvider,
             seasonProfileProvider,
@@ -108,6 +109,7 @@ final class GameplayConfigurationLoader {
     record GameplayConfiguration(
         boolean playerHeatStressEnabled,
         YamlCropCatchUpSettings cropCatchUp,
+        YamlTelemetrySettings telemetry,
         SeasonCycleSettings cycleSettings,
         BiomeProfileProvider biomeProfiles,
         SeasonProfileProvider seasonProfiles,

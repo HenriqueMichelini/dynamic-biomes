@@ -1,16 +1,23 @@
 package io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.henriquemichelini.dynamicbiomes.animals.identity.infrastructure.PaperAnimalMapper;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
+import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
@@ -120,6 +127,48 @@ class DynamicBiomesInspectCommandExecutorTest {
         );
         assertEquals(0, diagnostic.chatCalls);
         assertTrue(sender.animals.isEmpty());
+    }
+
+    @Test
+    void recordsInspectedAndUnavailableTargetsForValidPlayerRequests() {
+        var clock = new AtomicLong();
+        var telemetry = new Telemetry(clock::incrementAndGet, Logger.getAnonymousLogger());
+        telemetry.configure(true, false);
+        var block = new BlockInspectionDiagnostics.Diagnostic(material -> material == Material.WHEAT,
+            (sender, target) -> sender.sendMessage("crop"), target -> Optional.empty());
+        var diagnostics = new BlockInspectionDiagnostics(List.of(block));
+
+        for (RecordingSender sender : List.of(RecordingSender.playerLookingAt(Material.WHEAT),
+            RecordingSender.playerLookingAt(Material.STONE), RecordingSender.playerLookingAt(null),
+            RecordingSender.console())) {
+            var command = sender.command(diagnostics, telemetry);
+            assertTrue(command.onCommand(sender.commandSender(), null, "db", new String[] {"inspect"}));
+        }
+
+        var inspection = telemetry.snapshot().measurements().stream()
+            .filter(measurement -> measurement.operation() == Operation.INSPECT_COMMAND).findFirst().orElseThrow();
+        assertEquals(3, inspection.total());
+        assertEquals(1L, inspection.outcomes().get(Outcome.OBSERVED));
+        assertEquals(2L, inspection.outcomes().get(Outcome.UNAVAILABLE));
+        assertEquals(1, inspection.timingSamples());
+    }
+
+    @Test
+    void recordsAndPropagatesAnUnexpectedDiagnosticFailure() {
+        var telemetry = new Telemetry(() -> 0L, Logger.getAnonymousLogger());
+        telemetry.configure(true, false);
+        var failure = new IllegalStateException("diagnostic failed");
+        var block = new BlockInspectionDiagnostics.Diagnostic(material -> true, (sender, target) -> {
+            throw failure;
+        }, target -> Optional.empty());
+        var sender = RecordingSender.playerLookingAt(Material.WHEAT);
+        var command = sender.command(new BlockInspectionDiagnostics(List.of(block)), telemetry);
+
+        assertSame(failure, assertThrows(IllegalStateException.class,
+            () -> command.onCommand(sender.commandSender(), null, "db", new String[] {"inspect"})));
+        var inspection = telemetry.snapshot().measurements().stream()
+            .filter(measurement -> measurement.operation() == Operation.INSPECT_COMMAND).findFirst().orElseThrow();
+        assertEquals(1L, inspection.outcomes().get(Outcome.FAILED));
     }
 
     @ParameterizedTest
@@ -235,9 +284,13 @@ class DynamicBiomesInspectCommandExecutorTest {
         }
 
         private DynamicBiomesInspectCommandExecutor command(BlockInspectionDiagnostics blockDiagnostics) {
+            return command(blockDiagnostics, Telemetry.disabled());
+        }
+
+        private DynamicBiomesInspectCommandExecutor command(BlockInspectionDiagnostics blockDiagnostics, Telemetry telemetry) {
             return new DynamicBiomesInspectCommandExecutor(
                 new InspectionTargetSelector(entity -> PaperAnimalMapper.kind(entity.getType()) != null),
-                blockDiagnostics, (sender, animal) -> animals.add(animal.getType())
+                blockDiagnostics, (sender, animal) -> animals.add(animal.getType()), telemetry
             );
         }
 

@@ -18,10 +18,14 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonI
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class PlayerHeatStressServiceTest {
@@ -34,6 +38,8 @@ class PlayerHeatStressServiceTest {
         var seasonal = new SeasonClimateAdjustment(new SeasonalAdjustment(0.12), new SeasonalAdjustment(0.10));
         BlockPosition position = new BlockPosition(new WorldReference(new UUID(0, 1)), 0, -40, 0);
         var terrain = new AtomicReference<>(TerrainClimate.State.PENDING);
+        Telemetry telemetry = new Telemetry(() -> 1, Logger.getAnonymousLogger());
+        telemetry.configure(true, true);
         var service = new PlayerHeatStressService(
             ignored -> {
                 OptionalInt depth = terrain.get() == TerrainClimate.State.UNKNOWN ? OptionalInt.empty() : OptionalInt.of(30);
@@ -41,7 +47,8 @@ class PlayerHeatStressServiceTest {
                     Optional.of(new TerrainClimate(position.y(), 63, terrain.get(), depth)));
             },
             () -> summer,
-            season -> new SeasonProfile(season, seasonal)
+            season -> new SeasonProfile(season, seasonal),
+            telemetry
         );
         PlayerHeatStress stress = new PlayerHeatStress(9);
 
@@ -49,6 +56,13 @@ class PlayerHeatStressServiceTest {
         terrain.set(TerrainClimate.State.UNKNOWN);
         assertTrue(service.assess(position, stress).isEmpty());
         terrain.set(TerrainClimate.State.CAVE);
-        assertEquals(PlayerHeatStress.Effect.DAMAGE, service.assess(position, stress).orElseThrow().effect());
+        var sample = new AtomicReference<PlayerHeatStressService.Sample>();
+        assertEquals(PlayerHeatStress.Effect.DAMAGE, service.assess(position, stress, sample::set).orElseThrow().effect());
+        assertEquals(9, sample.get().previousChecks());
+        assertEquals(10, sample.get().accumulatedChecks());
+        var measurement = telemetry.snapshot().measurements().stream()
+            .filter(row -> row.operation() == Operation.PLAYER_HEAT_CHECK).findFirst().orElseThrow();
+        assertEquals(2L, measurement.outcomes().get(Outcome.UNAVAILABLE));
+        assertEquals(1L, measurement.outcomes().get(Outcome.DAMAGE_REQUESTED));
     }
 }

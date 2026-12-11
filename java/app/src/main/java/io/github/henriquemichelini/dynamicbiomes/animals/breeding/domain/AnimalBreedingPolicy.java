@@ -24,14 +24,17 @@ public record AnimalBreedingPolicy(Map<SeasonId, Double> seasonalChances) {
     }
 
     public int offspringCount(SeasonId season, double suitability, DoubleSupplier variationSource) {
-        Chances chances = chances(season, suitability);
-        if (!passes(chances.effective(), variationSource)) {
-            return 0;
-        }
-        return passes(chances.extraBabyGivenSuccess(), variationSource) ? 2 : 1;
+        return chances(season, suitability).offspringCount(variationSource);
     }
 
-    public record Chances(double base, double effective, double extraBabyGivenSuccess) {}
+    public record Chances(double base, double effective, double extraBabyGivenSuccess) {
+        public int offspringCount(DoubleSupplier variationSource) {
+            if (!passes(effective, variationSource)) {
+                return 0;
+            }
+            return passes(extraBabyGivenSuccess, variationSource) ? 2 : 1;
+        }
+    }
 
     private static boolean passes(double chance, DoubleSupplier variationSource) {
         if (chance == 1.0) {

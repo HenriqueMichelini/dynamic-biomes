@@ -27,6 +27,10 @@ public interface OreOriginRepository {
         }
 
         public void finish(Supplier<OreOriginChange> plan) {
+            finishAndGetChange(plan);
+        }
+
+        public OreOriginChange finishAndGetChange(Supplier<OreOriginChange> plan) {
             if (finished) throw new IllegalStateException("Ore origin write reservation already finished");
             finished = true;
 
@@ -36,6 +40,7 @@ public interface OreOriginRepository {
             } finally {
                 complete.accept(change);
             }
+            return change;
         }
 
         public void cancel() {

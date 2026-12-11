@@ -15,12 +15,16 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSea
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.bukkit.Chunk;
 import org.bukkit.GameRule;
 import org.bukkit.Material;
@@ -59,6 +63,7 @@ public final class PaperCropCatchUp implements Listener {
     private final CurrentSeasonQuery seasonQuery;
     private final BiomeClimateQuery calmClimate;
     private final CropGrowthService growthService;
+    private final Telemetry telemetry;
     private final CropCatchUpGrowth estimate = new CropCatchUpGrowth(Math::random);
     private final PaperCropDiscovery discovery = new PaperCropDiscovery();
     private final Map<World, PaperCropGrowingConditions> growingConditions = new HashMap<>();
@@ -81,12 +86,20 @@ public final class PaperCropCatchUp implements Listener {
         Server server, int maxActiveTicks, List<SeasonId> seasons, CurrentSeasonQuery seasonQuery,
         BiomeClimateQuery calmClimate, CropGrowthService growthService
     ) {
+        this(server, maxActiveTicks, seasons, seasonQuery, calmClimate, growthService, Telemetry.disabled());
+    }
+
+    public PaperCropCatchUp(
+        Server server, int maxActiveTicks, List<SeasonId> seasons, CurrentSeasonQuery seasonQuery,
+        BiomeClimateQuery calmClimate, CropGrowthService growthService, Telemetry telemetry
+    ) {
         this.server = server;
         this.maxActiveTicks = maxActiveTicks;
         this.seasons = seasons;
         this.seasonQuery = seasonQuery;
         this.calmClimate = calmClimate;
         this.growthService = growthService;
+        this.telemetry = telemetry;
         server.getWorlds().forEach(this::discoverExisting);
     }
 
@@ -140,6 +153,26 @@ public final class PaperCropCatchUp implements Listener {
     }
 
     private LinkedHashMap<Long, Observation> confirmAtUnload(ChunkKey key, Set<Long> positions) {
+        long started = telemetry.start(Operation.CROP_CATCH_UP_UNLOAD);
+        int checksBefore = unloadChecks;
+        Outcome outcome = Outcome.FAILED;
+        LinkedHashMap<Long, Observation> crops;
+        telemetry.beginBatch();
+        try {
+            crops = findViableAtUnload(key, positions);
+            outcome = crops.isEmpty() ? Outcome.UNCHANGED : Outcome.OBSERVED;
+        } finally {
+            telemetry.endBatch();
+            telemetry.finish(Operation.CROP_CATCH_UP_UNLOAD, started, outcome);
+        }
+        if (telemetry.shouldLog(Operation.CROP_CATCH_UP_UNLOAD)) {
+            telemetry.logSample(Operation.CROP_CATCH_UP_UNLOAD, outcome, "candidates=" + positions.size()
+                + " checked=" + (unloadChecks - checksBefore) + " confirmed=" + crops.size());
+        }
+        return crops;
+    }
+
+    private LinkedHashMap<Long, Observation> findViableAtUnload(ChunkKey key, Set<Long> positions) {
         var crops = new LinkedHashMap<Long, Observation>();
         long start = System.nanoTime();
         long deadline = start + Math.max(0, UNLOAD_NANOS - unloadNanos);
@@ -229,12 +262,57 @@ public final class PaperCropCatchUp implements Listener {
     public void onTickEnd(ServerTickEndEvent event) {
         if (!activeTickInProgress) return;
         activeTickInProgress = false;
+        if (queue.isEmpty()) {
+            if (!stopped) discover(System.nanoTime() + WORK_NANOS);
+            return;
+        }
+
+        long evaluatedBefore = evaluated;
+        long advancedBefore = advanced;
+        CatchUpSample sample = telemetry.sampleDue(Operation.CROP_CATCH_UP_CHANCE) ? new CatchUpSample() : null;
+        long started = telemetry.start(Operation.CROP_CATCH_UP_BATCH);
+        Outcome outcome = Outcome.FAILED;
+        telemetry.beginBatch();
         long deadline = System.nanoTime() + WORK_NANOS;
-        catchUp(deadline);
-        if (!stopped) discovery.discover(deadline);
+        try {
+            catchUp(deadline, sample);
+            outcome = advanced == advancedBefore ? Outcome.UNCHANGED : Outcome.APPLIED;
+        } finally {
+            telemetry.endBatch();
+            telemetry.finish(Operation.CROP_CATCH_UP_BATCH, started, outcome);
+        }
+        if (!stopped) discover(deadline);
+
+        if (telemetry.shouldLog(Operation.CROP_CATCH_UP_BATCH)) {
+            telemetry.logSample(Operation.CROP_CATCH_UP_BATCH, outcome, "evaluated=" + (evaluated - evaluatedBefore)
+                + " advanced=" + (advanced - advancedBefore) + " queued=" + queuedCrops);
+        }
+        if (sample != null && sample.crop != null && telemetry.shouldLog(Operation.CROP_CATCH_UP_CHANCE)) {
+            telemetry.logSample(Operation.CROP_CATCH_UP_CHANCE, sample.outcome, "crop=" + sample.crop.policyKey()
+                + " season=" + sample.season.value() + " selections=" + sample.selections
+                + " vanilla-chance=" + sample.vanillaChance + " plugin-chance=" + sample.pluginChance
+                + " effective-chance=" + sample.chance + " estimated-stages=" + sample.stages);
+        }
     }
 
-    private void catchUp(long deadline) {
+    private void discover(long deadline) {
+        if (discovery.pendingScans() == 0) return;
+        long started = telemetry.start(Operation.CROP_DISCOVERY);
+        Outcome outcome = Outcome.FAILED;
+        int steps;
+        try {
+            steps = discovery.discover(deadline);
+            outcome = steps == 0 ? Outcome.UNCHANGED : Outcome.OBSERVED;
+        } finally {
+            telemetry.finish(Operation.CROP_DISCOVERY, started, outcome);
+        }
+        if (telemetry.shouldLog(Operation.CROP_DISCOVERY)) {
+            telemetry.logSample(Operation.CROP_DISCOVERY, outcome, "work-steps=" + steps
+                + " pending-scans=" + discovery.pendingScans() + " retained-crops=" + discovery.retainedCrops());
+        }
+    }
+
+    private void catchUp(long deadline, CatchUpSample sample) {
         int checks = 0;
         while (!stopped && checks < CHECKS_PER_TICK && System.nanoTime() < deadline) {
             var entry = queue.firstEntry();
@@ -253,7 +331,7 @@ public final class PaperCropCatchUp implements Listener {
                 queuedCrops--;
                 checks++;
                 evaluated++;
-                if (apply(key, visit)) advanced++;
+                if (apply(key, visit, sample)) advanced++;
                 else skipped++;
                 visit.current = null;
                 if (queue.get(key) != visit) break;
@@ -264,7 +342,7 @@ public final class PaperCropCatchUp implements Listener {
         }
     }
 
-    private boolean apply(ChunkKey key, Visit visit) {
+    private boolean apply(ChunkKey key, Visit visit, CatchUpSample sample) {
         Observation crop = visit.current;
         if (crop.invalidated) return false;
         Block block = key.block(visit.currentPosition);
@@ -274,9 +352,24 @@ public final class PaperCropCatchUp implements Listener {
         int targetAge = originalAge;
         int maxAge = crop.data.getMaximumAge();
         for (int season = 0; season < seasons.size() && targetAge < maxAge; season++) {
-            if (visit.credit[season] == 0) continue;
-            double chance = growthService.catchUpAdvanceChance(crop.biome, crop.kind, seasons.get(season));
-            targetAge += estimate.stages(maxAge - targetAge, visit.credit[season], crop.vanillaChance * chance);
+            long selections = visit.credit[season];
+            if (selections == 0) continue;
+            SeasonId seasonId = seasons.get(season);
+            boolean capture = sample != null && sample.crop == null;
+            double pluginChance = growthService.catchUpAdvanceChance(crop.biome, crop.kind, seasonId,
+                capture ? sample : null);
+            double chance = crop.vanillaChance * pluginChance;
+            int stages = estimate.stages(maxAge - targetAge, selections, chance);
+            targetAge += stages;
+            if (capture) {
+                sample.crop = crop.kind;
+                sample.season = seasonId;
+                sample.selections = selections;
+                sample.vanillaChance = crop.vanillaChance;
+                sample.pluginChance = pluginChance;
+                sample.chance = chance;
+                sample.stages = stages;
+            }
         }
         if (targetAge == originalAge) return false;
 
@@ -383,6 +476,22 @@ public final class PaperCropCatchUp implements Listener {
         return "Crop catch-up enabled, evaluated=%d, advanced=%d, skipped=%d, queued=%d, capacity-skipped=%d, discovery-scans-skipped=%d"
             .formatted(evaluated, advanced, skipped + discovery.capacitySkipped(), queuedCrops,
                 capacitySkipped + discovery.capacitySkipped(), discovery.scansSkipped());
+    }
+
+    private static final class CatchUpSample implements Consumer<Outcome> {
+        private CropKind crop;
+        private SeasonId season;
+        private long selections;
+        private double vanillaChance;
+        private double pluginChance;
+        private double chance;
+        private int stages;
+        private Outcome outcome;
+
+        @Override
+        public void accept(Outcome outcome) {
+            this.outcome = outcome;
+        }
     }
 
     private static final class WorldHistory {

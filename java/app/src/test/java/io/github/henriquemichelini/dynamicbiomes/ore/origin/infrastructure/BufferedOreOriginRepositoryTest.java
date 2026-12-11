@@ -10,12 +10,20 @@ import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginChan
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginType;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
@@ -89,8 +97,18 @@ class BufferedOreOriginRepositoryTest {
     void retriesTheFailedHeadBeforeDeferredCleanupAndReplacement() throws Exception {
         Path database = directory.resolve("ore-origins.sqlite");
         Path legacy = directory.resolve("ore-origins.yml");
-        var repository = new BufferedOreOriginRepository(database, legacy, ONE_SLOT);
-        var tracking = new OreOriginTrackingService(repository);
+        var captured = new CopyOnWriteArrayList<LogRecord>();
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override public void publish(LogRecord record) { captured.add(record); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        });
+        var telemetry = new Telemetry(System::nanoTime, logger);
+        telemetry.configure(true, false);
+        var repository = new BufferedOreOriginRepository(database, legacy, ONE_SLOT, telemetry);
+        var tracking = new OreOriginTrackingService(repository, telemetry);
         var position = new BlockPosition(world, 1, 64, 0);
         var otherPosition = new BlockPosition(world, 2, 64, 0);
 
@@ -104,7 +122,7 @@ class BufferedOreOriginRepositoryTest {
                 assertEquals(OreOriginType.NATURAL, tracking.originTypeAt(otherPosition));
                 assertTrue(tracking.reservePlayerPlacement(otherPosition).isEmpty());
 
-                await(() -> repository.diagnostics().writeFailures() > 0);
+                await(() -> repository.diagnostics().writeFailures() >= 2);
                 tracking.clearTrackedOrigins(Set.of(position));
                 assertEquals(OreOriginType.NATURAL, tracking.originTypeAt(position));
                 assertTrue(tracking.reservePlayerPlacement(position).isEmpty());
@@ -113,6 +131,7 @@ class BufferedOreOriginRepositoryTest {
             }
 
             await(() -> repository.diagnostics().pendingChanges() == 0);
+            await(() -> captured.stream().anyMatch(record -> record.getLevel() == Level.INFO));
             try (var disk = new SqliteOreOriginRepository(database, legacy)) {
                 assertEquals(Set.of(), disk.load());
             }
@@ -122,6 +141,19 @@ class BufferedOreOriginRepositoryTest {
             tracking.reservePlayerPlacement(position).orElseThrow().finish(true);
             assertEquals(0, repository.diagnostics().pendingChanges());
             assertEquals(committedBatches, repository.diagnostics().writeSuccesses());
+
+            assertEquals(1, captured.stream().filter(record -> record.getMessage().contains("queue_capacity=1")).count());
+            assertEquals(1, captured.stream().filter(record -> record.getLevel() == Level.WARNING
+                && record.getMessage().contains("failure_type=OreOriginPersistenceException")).count());
+            assertEquals(1, captured.stream().filter(record -> record.getLevel() == Level.INFO
+                && record.getMessage().contains("batch_size=1")).count());
+
+            var measurement = telemetry.snapshot().measurements().stream()
+                .filter(item -> item.operation() == Operation.ORE_ORIGIN)
+                .findFirst().orElseThrow();
+            assertEquals(3L, measurement.outcomes().get(Outcome.APPLIED));
+            assertEquals(2L, measurement.outcomes().get(Outcome.CANCELLED));
+            assertEquals(1L, measurement.outcomes().get(Outcome.UNCHANGED));
         } finally {
             assertEquals(0, repository.stop().pendingChanges());
         }

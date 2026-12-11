@@ -1268,19 +1268,73 @@ class DynamicBiomesPluginTest {
     }
 
     private OriginDiagnostics originDiagnostics() {
-        var console = server.executeConsole("db", "diagnostics").getSender();
-        assertTrue(console.nextMessage().startsWith("Ore-origin write measurement window:"));
-        String batches = console.nextMessage();
+        var report = diagnosticLines();
+        assertTrue(report.get(0).startsWith("Ore-origin write measurement window:"));
+        String batches = report.get(1);
         assertTrue(batches.matches("Ore-origin batches: [0-9]+ attempts, [0-9]+ succeeded, 0 failed"), batches);
         int successes = Integer.parseInt(batches.split(" ")[4]);
-        assertTrue(console.nextMessage().startsWith("Approximate p95 batch write duration:"));
-        int tracked = Integer.parseInt(console.nextMessage().substring("Tracked ore origins: ".length()));
-        String pending = console.nextMessage().substring("Pending ore-origin changes: ".length());
-        assertTrue(console.nextMessage().startsWith("Crop catch-up "));
+        assertTrue(report.get(2).startsWith("Approximate p95 batch write duration:"));
+        int tracked = Integer.parseInt(report.get(3).substring("Tracked ore origins: ".length()));
+        String pending = report.get(4).substring("Pending ore-origin changes: ".length());
+        assertTrue(report.get(5).startsWith("Crop catch-up "));
         return new OriginDiagnostics(successes, tracked, Integer.parseInt(pending.split(" ")[0]));
     }
 
     private record OriginDiagnostics(int successes, int tracked, int pending) {}
+
+    @Test
+    void gameplayTelemetryDefaultsOnAndChangesOnlyAfterSuccessfulReload() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        Path config = plugin.getDataFolder().toPath().resolve("config.yml");
+        Files.createDirectories(config.getParent());
+        Files.writeString(config, "# existing file without telemetry settings\n");
+        server.getPluginManager().enablePlugin(plugin);
+        assertEquals("# existing file without telemetry settings\n", Files.readString(config));
+
+        var player = server.addPlayer();
+        assertEquals("You do not have permission to view DynamicBiomes diagnostics.",
+            server.execute("db", player, "diagnostics").getSender().nextMessage());
+        var report = diagnosticLines();
+        assertTrue(report.stream().anyMatch(line -> line.startsWith("Telemetry window:")));
+        assertTrue(report.stream().anyMatch(line -> line.startsWith("Terrain sampler since plugin startup:")));
+
+        assertTrue(server.executeConsole("db", "season", "set", "minecraft:winter")
+            .getSender().nextMessage().contains("minecraft:winter"));
+        assertTrue(hasSeasonTelemetry());
+        assertEquals("DynamicBiomes configuration reloaded.", reloadMessage());
+        assertTrue(hasSeasonTelemetry());
+
+        Files.writeString(config, "telemetry:\n  enabled: false\n  calculation-logs: 'true'\n");
+        assertTrue(reloadMessage().startsWith("DynamicBiomes reload failed."));
+        assertTrue(hasSeasonTelemetry());
+
+        Files.writeString(config, "telemetry:\n  enabled: false\n  calculation-logs: true\n");
+        assertEquals("DynamicBiomes configuration reloaded.", reloadMessage());
+        assertTrue(diagnosticLines().contains("Telemetry disabled."));
+        assertTrue(server.executeConsole("db", "season", "set", "minecraft:spring")
+            .getSender().nextMessage().contains("minecraft:spring"));
+        assertFalse(hasSeasonTelemetry());
+
+        Files.writeString(config, "telemetry:\n  calculation-logs: true\n");
+        assertEquals("DynamicBiomes configuration reloaded.", reloadMessage());
+        assertFalse(hasSeasonTelemetry());
+        assertTrue(diagnosticLines().contains("Calculation logs enabled."));
+        assertTrue(server.executeConsole("db", "season", "set", "minecraft:summer")
+            .getSender().nextMessage().contains("minecraft:summer"));
+        assertTrue(hasSeasonTelemetry());
+    }
+
+    private boolean hasSeasonTelemetry() {
+        return diagnosticLines().stream().anyMatch(line -> line.startsWith("season_change count=1 "));
+    }
+
+    private List<String> diagnosticLines() {
+        var console = server.executeConsole("db", "diagnostics").getSender();
+        List<String> lines = new ArrayList<>();
+        String line;
+        while ((line = console.nextMessage()) != null) lines.add(line);
+        return lines;
+    }
 
     @Test
     void invalidCropCatchUpReloadKeepsTheLastInstalledSetting() throws IOException {
@@ -1307,9 +1361,7 @@ class DynamicBiomesPluginTest {
     }
 
     private String cropDiagnostics() {
-        var console = server.executeConsole("db", "diagnostics").getSender();
-        for (int line = 0; line < 5; line++) console.nextMessage();
-        return console.nextMessage();
+        return diagnosticLines().get(5);
     }
 
     @Test

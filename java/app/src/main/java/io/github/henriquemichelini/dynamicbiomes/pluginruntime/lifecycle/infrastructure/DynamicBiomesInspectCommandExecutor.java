@@ -2,8 +2,12 @@ package io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infras
 
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.AnimalTarget;
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.BlockTarget;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -21,15 +25,18 @@ final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
     private final InspectionTargetSelector targets;
     private final BlockInspectionDiagnostics blockDiagnostics;
     private final BiConsumer<CommandSender, Entity> animalDiagnostic;
+    private final Telemetry telemetry;
 
     DynamicBiomesInspectCommandExecutor(
         InspectionTargetSelector targets,
         BlockInspectionDiagnostics blockDiagnostics,
-        BiConsumer<CommandSender, Entity> animalDiagnostic
+        BiConsumer<CommandSender, Entity> animalDiagnostic,
+        Telemetry telemetry
     ) {
         this.targets = Objects.requireNonNull(targets);
         this.blockDiagnostics = Objects.requireNonNull(blockDiagnostics);
         this.animalDiagnostic = Objects.requireNonNull(animalDiagnostic);
+        this.telemetry = Objects.requireNonNull(telemetry);
     }
 
     @Override
@@ -49,23 +56,48 @@ final class DynamicBiomesInspectCommandExecutor implements CommandExecutor {
             return true;
         }
 
-        switch (targets.select(player).orElse(null)) {
-            case AnimalTarget animal -> animalDiagnostic.accept(sender, animal.entity());
-            case BlockTarget block -> inspectBlock(sender, block.block());
-            case null -> {
-                sender.sendMessage("Target block: none");
-                sender.sendMessage(UNSUPPORTED_TARGET);
+        long started = telemetry.start(Operation.INSPECT_COMMAND);
+        Outcome outcome = Outcome.FAILED;
+        String targetKind;
+        Material material = null;
+        try {
+            switch (targets.select(player).orElse(null)) {
+                case AnimalTarget animal -> {
+                    animalDiagnostic.accept(sender, animal.entity());
+                    outcome = Outcome.OBSERVED;
+                    targetKind = "animal";
+                }
+                case BlockTarget block -> {
+                    material = block.block().getType();
+                    outcome = inspectBlock(sender, block.block(), material);
+                    targetKind = "block";
+                }
+                case null -> {
+                    sender.sendMessage("Target block: none");
+                    sender.sendMessage(UNSUPPORTED_TARGET);
+                    outcome = Outcome.UNAVAILABLE;
+                    targetKind = "none";
+                }
             }
+        } finally {
+            telemetry.finish(Operation.INSPECT_COMMAND, started, outcome);
+        }
+        if (telemetry.shouldLog(Operation.INSPECT_COMMAND)) {
+            String fields = "target=" + targetKind;
+            if (material != null) fields += " material=" + material.name();
+            telemetry.logSample(Operation.INSPECT_COMMAND, outcome, fields);
         }
         return true;
     }
 
-    private void inspectBlock(CommandSender sender, Block targetBlock) {
-        var material = targetBlock.getType();
+    private Outcome inspectBlock(CommandSender sender, Block targetBlock, Material material) {
         sender.sendMessage("Target block: " + material.name());
-        blockDiagnostics.firstMatch(material).ifPresentOrElse(
-            diagnostic -> diagnostic.chat().accept(sender, targetBlock),
-            () -> sender.sendMessage(UNSUPPORTED_TARGET)
-        );
+        var diagnostic = blockDiagnostics.firstMatch(material);
+        if (diagnostic.isEmpty()) {
+            sender.sendMessage(UNSUPPORTED_TARGET);
+            return Outcome.UNAVAILABLE;
+        }
+        diagnostic.get().chat().accept(sender, targetBlock);
+        return Outcome.OBSERVED;
     }
 }

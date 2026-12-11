@@ -3,6 +3,9 @@ package io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infras
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.AnimalTarget;
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.BlockTarget;
 import io.github.henriquemichelini.dynamicbiomes.pluginruntime.lifecycle.infrastructure.InspectionTargetSelector.Target;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -33,15 +36,17 @@ final class PaperInspectionHud implements Listener {
     private static final int SAMPLE_INTERVAL_TICKS = 4;
     private final JavaPlugin plugin;
     private final InspectionTargetSelector targets;
+    private final Telemetry telemetry;
     private final NamespacedKey preferenceKey;
     private final List<Map<UUID, Session>> sessionsByPhase = new ArrayList<>(SAMPLE_INTERVAL_TICKS);
     private int nextPhase;
     private BukkitTask task;
     private View view;
 
-    PaperInspectionHud(JavaPlugin plugin, InspectionTargetSelector targets) {
+    PaperInspectionHud(JavaPlugin plugin, InspectionTargetSelector targets, Telemetry telemetry) {
         this.plugin = plugin;
         this.targets = targets;
+        this.telemetry = telemetry;
         preferenceKey = new NamespacedKey(plugin, "inspection-hud");
         for (int phase = 0; phase < SAMPLE_INTERVAL_TICKS; phase++) {
             sessionsByPhase.add(new HashMap<>());
@@ -145,17 +150,41 @@ final class PaperInspectionHud implements Listener {
     private void refresh() {
         var sessions = sessionsByPhase.get(nextPhase);
         nextPhase = (nextPhase + 1) % SAMPLE_INTERVAL_TICKS;
-        for (Session session : sessions.values()) {
-            Target target = targets.select(session.player).orElse(null);
-            Object key = switch (target) {
-                case AnimalTarget animal -> animal.entity().getUniqueId();
-                case BlockTarget hit -> blockKey(hit.block());
-                case null -> null;
-            };
-            boolean settled = key != null && key.equals(session.previousTarget);
-            session.previousTarget = key;
-            session.setTitle(settled ? summary(session.player, target) : view.idle().apply(session.player));
+        if (sessions.isEmpty()) return;
+
+        long started = telemetry.start(Operation.HUD_BATCH);
+        Outcome outcome = Outcome.FAILED;
+        int targeted = 0;
+        telemetry.beginBatch();
+        try {
+            for (Session session : sessions.values()) {
+                boolean renderedTarget = refreshSession(session);
+                if (renderedTarget) targeted++;
+                telemetry.count(Operation.HUD_SAMPLE, renderedTarget ? Outcome.OBSERVED : Outcome.UNAVAILABLE);
+            }
+            outcome = Outcome.OBSERVED;
+        } finally {
+            telemetry.endBatch();
+            telemetry.finish(Operation.HUD_BATCH, started, outcome);
         }
+        if (telemetry.shouldLog(Operation.HUD_BATCH)) {
+            telemetry.logSample(Operation.HUD_BATCH, outcome,
+                "sessions=" + sessions.size() + " targeted=" + targeted + " idle=" + (sessions.size() - targeted));
+        }
+    }
+
+    private boolean refreshSession(Session session) {
+        Target target = targets.select(session.player).orElse(null);
+        Object key = switch (target) {
+            case AnimalTarget animal -> animal.entity().getUniqueId();
+            case BlockTarget hit -> blockKey(hit.block());
+            case null -> null;
+        };
+        boolean settled = key != null && key.equals(session.previousTarget);
+        session.previousTarget = key;
+        Component summary = settled ? summary(target) : null;
+        session.setTitle(summary == null ? view.idle().apply(session.player) : summary);
+        return summary != null;
     }
 
     private BlockKey blockKey(Block block) {
@@ -164,10 +193,10 @@ final class PaperInspectionHud implements Listener {
         return new BlockKey(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ(), material);
     }
 
-    private Component summary(Player player, Target target) {
+    private Component summary(Target target) {
         return switch (target) {
             case AnimalTarget animal -> view.animal().apply(animal.entity());
-            case BlockTarget block -> view.blocks().hudSummary(block.block()).orElseGet(() -> view.idle().apply(player));
+            case BlockTarget block -> view.blocks().hudSummary(block.block()).orElse(null);
         };
     }
 
