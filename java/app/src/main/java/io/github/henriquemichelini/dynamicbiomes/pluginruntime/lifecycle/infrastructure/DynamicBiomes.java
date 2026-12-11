@@ -16,6 +16,7 @@ import io.github.henriquemichelini.dynamicbiomes.biome.resolution.infrastructure
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.presentation.BiomeCommandExecutor;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropGrowthService;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.application.CropInspectionService;
+import io.github.henriquemichelini.dynamicbiomes.crops.growth.infrastructure.PaperCropCatchUp;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.infrastructure.PaperCropGrowthListener;
 import io.github.henriquemichelini.dynamicbiomes.crops.growth.presentation.CropGrowthInspectDiagnostic;
 import io.github.henriquemichelini.dynamicbiomes.crops.identity.infrastructure.PaperCropMaterialMapper;
@@ -92,6 +93,7 @@ public final class DynamicBiomes extends JavaPlugin {
     private PaperStormClimate stormClimate;
     private PaperTerrainClimate terrainClimate;
     private PaperPlayerHeatStress playerHeatStress;
+    private PaperCropCatchUp cropCatchUp;
     private SeasonStateRepository seasonStateRepository;
     private BufferedOreOriginRepository oreOriginRepository;
     private OreOriginTrackingService originTracking;
@@ -243,6 +245,12 @@ public final class DynamicBiomes extends JavaPlugin {
             blockDiagnostics,
             animalInspection::hudSummary
         );
+        var settings = configuration.cropCatchUp();
+        PaperCropCatchUp nextCatchUp = settings.enabled()
+            ? new PaperCropCatchUp(getServer(), settings.maxActiveTicks(), seasonCalendar.seasons(), seasonQuery,
+                biomeResolver::resolveCalmClimate, cropGrowthService)
+            : null;
+        var oreDiagnostics = new OreOriginDiagnosticsCommandExecutor(oreOriginRepository::diagnostics);
         DynamicBiomesCommandExecutor command = new DynamicBiomesCommandExecutor(
             new SeasonCommandExecutor(seasonQuery, seasonAdvancement::setCurrentSeason, seasonCalendar.seasons()),
             biomeCommand,
@@ -250,7 +258,13 @@ public final class DynamicBiomes extends JavaPlugin {
                 inspectionTargets, blockDiagnostics, animalInspection::inspect
             ),
             new InspectionHudCommandExecutor(inspectionHud),
-            new OreOriginDiagnosticsCommandExecutor(oreOriginRepository::diagnostics),
+            (sender, invokedCommand, label, args) -> {
+                oreDiagnostics.onCommand(sender, invokedCommand, label, args);
+                sender.sendMessage(nextCatchUp == null
+                    ? "Crop catch-up disabled, evaluated=0, advanced=0, skipped=0, queued=0"
+                    : nextCatchUp.diagnostics());
+                return true;
+            },
             this::reloadConfiguration
         );
 
@@ -279,10 +293,12 @@ public final class DynamicBiomes extends JavaPlugin {
             listeners.add(new PaperSeasonAdvancementListener(seasonAdvancement, cycleSettings));
         }
 
+        if (nextCatchUp != null) listeners.add(nextCatchUp);
+
         PlayerHeatStressService heatStressService = configuration.playerHeatStressEnabled()
             ? new PlayerHeatStressService(biomeResolver::resolvePlayerClimate, seasonQuery, seasonProfileProvider)
             : null;
-        return new RuntimeConfiguration(command, List.copyOf(listeners), seasonQuery, hudView, heatStressService);
+        return new RuntimeConfiguration(command, List.copyOf(listeners), seasonQuery, hudView, heatStressService, nextCatchUp);
     }
 
     private void install(RuntimeConfiguration configuration) {
@@ -303,11 +319,14 @@ public final class DynamicBiomes extends JavaPlugin {
         unregisterRuntime();
         activeListeners = configuration.listeners();
         currentSeasonQuery = configuration.seasonQuery();
+        cropCatchUp = configuration.cropCatchUp();
         inspectionHud.useView(configuration.hudView());
         playerHeatStress.useService(configuration.heatStressService());
     }
 
     private void unregisterRuntime() {
+        if (cropCatchUp != null) cropCatchUp.stop();
+        cropCatchUp = null;
         activeListeners.forEach(HandlerList::unregisterAll);
         activeListeners = List.of();
     }
@@ -357,6 +376,7 @@ public final class DynamicBiomes extends JavaPlugin {
         List<Listener> listeners,
         CachedCurrentSeasonQuery seasonQuery,
         PaperInspectionHud.View hudView,
-        PlayerHeatStressService heatStressService
+        PlayerHeatStressService heatStressService,
+        PaperCropCatchUp cropCatchUp
     ) {}
 }

@@ -14,6 +14,7 @@ import io.github.henriquemichelini.dynamicbiomes.crops.performance.domain.CropPe
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSeasonQuery;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
+import java.util.Optional;
 import lombok.NonNull;
 
 public final class CropGrowthService {
@@ -73,6 +74,20 @@ public final class CropGrowthService {
             | UnsupportedCropGrowthPolicyException e
         ) {
             return 1;
+        }
+    }
+
+    /** The current performance model advances at most one stage per growth proposal. */
+    public double catchUpAdvanceChance(Optional<BiomeContext> calmBiome, CropKind crop, SeasonId season) {
+        if (calmBiome.isEmpty()) return 1.0;
+        BiomeContext biome = calmBiome.get();
+        try {
+            CropGrowthPolicy policy = policyProvider.policyFor(biome.biomeId(), crop);
+            CropPerformanceResult performance = cropPerformanceQuery.performanceFor(biome, season, crop);
+            CropGrowthChance chance = policy.performanceAdjustedChanceFor(season, performance.growthChanceFactor());
+            return policy.chanceToAdvance(chance, performance.growthSpeedFactor()).value();
+        } catch (UnsupportedCropGrowthPolicyException unsupported) {
+            return 1.0;
         }
     }
 }

@@ -23,7 +23,7 @@ public final class PaperCropGrowthListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onBlockGrow(BlockGrowEvent event) {
-        if (event.isCancelled()) {
+        if (event.isCancelled() || event instanceof CropCatchUpGrowEvent) {
             return;
         }
 

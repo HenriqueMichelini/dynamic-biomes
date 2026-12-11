@@ -1276,10 +1276,41 @@ class DynamicBiomesPluginTest {
         assertTrue(console.nextMessage().startsWith("Approximate p95 batch write duration:"));
         int tracked = Integer.parseInt(console.nextMessage().substring("Tracked ore origins: ".length()));
         String pending = console.nextMessage().substring("Pending ore-origin changes: ".length());
+        assertTrue(console.nextMessage().startsWith("Crop catch-up "));
         return new OriginDiagnostics(successes, tracked, Integer.parseInt(pending.split(" ")[0]));
     }
 
     private record OriginDiagnostics(int successes, int tracked, int pending) {}
+
+    @Test
+    void invalidCropCatchUpReloadKeepsTheLastInstalledSetting() throws IOException {
+        Plugin plugin = MockBukkit.loadJar(System.getProperty("dynamicBiomes.pluginJar"));
+        server.getPluginManager().enablePlugin(plugin);
+        Path config = plugin.getDataFolder().toPath().resolve("config.yml");
+        assertEquals("Crop catch-up disabled, evaluated=0, advanced=0, skipped=0, queued=0", cropDiagnostics());
+
+        Files.writeString(config, "crop-catch-up:\n  enabled: true\n  max-active-ticks: 2\n");
+        assertEquals("DynamicBiomes configuration reloaded.", reloadMessage());
+        assertTrue(cropDiagnostics().startsWith("Crop catch-up enabled, evaluated=0, advanced=0, skipped=0, queued=0"));
+
+        Files.writeString(config, "crop-catch-up:\n  enabled: false\n  max-active-ticks: 0\n");
+        assertTrue(reloadMessage().startsWith("DynamicBiomes reload failed."));
+        assertTrue(cropDiagnostics().startsWith("Crop catch-up enabled"));
+
+        Files.writeString(config, "crop-catch-up:\n  enabled: false\n");
+        assertEquals("DynamicBiomes configuration reloaded.", reloadMessage());
+        assertTrue(cropDiagnostics().startsWith("Crop catch-up disabled"));
+    }
+
+    private String reloadMessage() {
+        return server.executeConsole("db", "reload").getSender().nextMessage();
+    }
+
+    private String cropDiagnostics() {
+        var console = server.executeConsole("db", "diagnostics").getSender();
+        for (int line = 0; line < 5; line++) console.nextMessage();
+        return console.nextMessage();
+    }
 
     @Test
     void reloadAppliesNewScheduleWithoutResettingTheCurrentSeason() throws IOException {
