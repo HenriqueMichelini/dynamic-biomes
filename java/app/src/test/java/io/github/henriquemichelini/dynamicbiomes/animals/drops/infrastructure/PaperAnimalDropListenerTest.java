@@ -17,12 +17,16 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonI
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -82,13 +86,18 @@ class PaperAnimalDropListenerTest {
         captured.add(new TestStack(Material.LEATHER, 32, smallerStackLimit));
         EntityDeathEvent death = death(EntityType.COW, captured.toArray(ItemStack[]::new));
         List<Integer> capturedQuantities = quantities(death);
+        Telemetry telemetry = new Telemetry(() -> 1, Logger.getAnonymousLogger());
+        telemetry.configure(true, true);
 
-        listener(0.6, 0.0).onEntityDeath(death);
+        listener(0.6, 0.0, telemetry).onEntityDeath(death);
 
         assertEquals(capturedQuantities, quantities(death));
         for (int index = 0; index < captured.size(); index++) {
             assertSame(captured.get(index), death.getDrops().get(index));
         }
+        var measurement = telemetry.snapshot().measurements().stream()
+            .filter(row -> row.operation() == Operation.ANIMAL_DROPS).findFirst().orElseThrow();
+        assertEquals(1L, measurement.outcomes().get(Outcome.VANILLA));
     }
 
     @Test
@@ -134,6 +143,10 @@ class PaperAnimalDropListenerTest {
     }
 
     private static PaperAnimalDropListener listener(double temperature, double seasonAdjustment) {
+        return listener(temperature, seasonAdjustment, Telemetry.disabled());
+    }
+
+    private static PaperAnimalDropListener listener(double temperature, double seasonAdjustment, Telemetry telemetry) {
         SeasonId season = new SeasonId("minecraft:winter");
         BiomeId biome = new BiomeId("minecraft:plains");
         AnimalClimateService climate = new AnimalClimateService(
@@ -144,7 +157,7 @@ class PaperAnimalDropListenerTest {
                 new SeasonalAdjustment(seasonAdjustment), new SeasonalAdjustment(0.0)
             ))
         );
-        return new PaperAnimalDropListener(new AnimalDropService(() -> season, climate, () -> 0.9));
+        return new PaperAnimalDropListener(new AnimalDropService(() -> season, climate, () -> 0.9), telemetry);
     }
 
     private static EntityDeathEvent death(EntityType type, ItemStack... drops) {

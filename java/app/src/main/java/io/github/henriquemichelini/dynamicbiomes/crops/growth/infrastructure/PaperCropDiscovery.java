@@ -37,13 +37,13 @@ final class PaperCropDiscovery {
         surface.put(key, new Scan());
     }
 
-    void discover(long deadline) {
+    int discover(long deadline) {
         int remaining = READS_PER_TICK;
         while (remaining > 0 && System.nanoTime() < deadline) {
             boolean sampleBelow = surface.isEmpty() || (!belowSurface.isEmpty() && surfaceTurns == 3);
             var queue = sampleBelow ? belowSurface : surface;
             var next = queue.pollFirstEntry();
-            if (next == null) return;
+            if (next == null) break;
             if (sampleBelow) surfaceTurns = 0;
             else if (surfaceTurns < 3) surfaceTurns++;
             ChunkKey key = next.getKey();
@@ -65,6 +65,7 @@ final class PaperCropDiscovery {
                 belowSurface.put(key, scan);
             }
         }
+        return READS_PER_TICK - remaining;
     }
 
     void observe(Block block, Ageable crop) {
@@ -125,6 +126,14 @@ final class PaperCropDiscovery {
 
     long scansSkipped() {
         return scansSkipped;
+    }
+
+    int pendingScans() {
+        return surface.size() + belowSurface.size();
+    }
+
+    int retainedCrops() {
+        return retained;
     }
 
     private final class Scan {

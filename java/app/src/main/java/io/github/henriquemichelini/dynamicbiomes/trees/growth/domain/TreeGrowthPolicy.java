@@ -38,11 +38,23 @@ public final class TreeGrowthPolicy {
     }
 
     public TreeGrowthChance effectiveChanceFor(SeasonId seasonId) {
+        return effectiveChance(seasonalFactorValue(seasonId));
+    }
+
+    public Assessment assess(SeasonId seasonId) {
+        double factor = seasonalFactorValue(seasonId);
+        TreeGrowthChance effectiveChance = effectiveChance(factor);
+        return new Assessment(configuredChance, factor, effectiveChance, decide(effectiveChance));
+    }
+
+    private double seasonalFactorValue(SeasonId seasonId) {
         Objects.requireNonNull(seasonId);
         TreeGrowthSeasonalFactor seasonalFactor = seasonalFactors.get(seasonId);
-        double factor = seasonalFactor == null ? 1.0 : seasonalFactor.factor();
-        double effectiveChance = Math.min(1.0, configuredChance.value() * factor);
-        return new TreeGrowthChance(effectiveChance);
+        return seasonalFactor == null ? 1.0 : seasonalFactor.factor();
+    }
+
+    private TreeGrowthChance effectiveChance(double factor) {
+        return new TreeGrowthChance(Math.min(1.0, configuredChance.value() * factor));
     }
 
     public Optional<TreeGrowthSeasonalFactor> seasonalFactorFor(SeasonId seasonId) {
@@ -69,4 +81,11 @@ public final class TreeGrowthPolicy {
             ? TreeGrowthDecision.ALLOW_GROWTH
             : TreeGrowthDecision.CANCEL_GROWTH;
     }
+
+    public record Assessment(
+        TreeGrowthChance baseChance,
+        double seasonalFactor,
+        TreeGrowthChance effectiveChance,
+        TreeGrowthDecision decision
+    ) {}
 }

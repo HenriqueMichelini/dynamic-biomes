@@ -4,6 +4,8 @@ import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginChan
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginPersistenceException;
 import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepository.WriteReservation;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Event;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -19,6 +21,8 @@ import java.util.function.UnaryOperator;
 
 final class OreOriginWriter {
     private final OreOriginWriterSettings settings;
+    private final Telemetry telemetry;
+    private final String capacityLogFields;
     private final ArrayDeque<OreOriginChange> queued = new ArrayDeque<>();
     private final Set<BlockPosition> deferredRemovals = new HashSet<>();
     private final OreOriginWriteHistogram timings = new OreOriginWriteHistogram();
@@ -31,8 +35,10 @@ final class OreOriginWriter {
     private long stopDeadline;
     private String latestFailure;
 
-    OreOriginWriter(Path database, Path legacyFile, OreOriginWriterSettings settings) {
+    OreOriginWriter(Path database, Path legacyFile, OreOriginWriterSettings settings, Telemetry telemetry) {
         this.settings = settings;
+        this.telemetry = telemetry;
+        capacityLogFields = "queue_capacity=" + settings.queueCapacity();
         thread = new Thread(() -> run(database, legacyFile), "dynamic-biomes-ore-origin-writer");
         thread.setDaemon(true);
     }
@@ -46,17 +52,23 @@ final class OreOriginWriter {
         }
     }
 
-    synchronized Optional<WriteReservation> reserve(UnaryOperator<OreOriginChange> applyToIndex) {
-        if (stopping || full()) return Optional.empty();
-        reserved++;
-        return Optional.of(new WriteReservation(proposed -> {
-            OreOriginChange change = OreOriginChange.NONE;
-            try {
-                if (!proposed.isEmpty()) change = applyToIndex.apply(proposed);
-            } finally {
-                finishReservation(change);
+    Optional<WriteReservation> reserve(UnaryOperator<OreOriginChange> applyToIndex) {
+        synchronized (this) {
+            if (stopping) return Optional.empty();
+            if (!full()) {
+                reserved++;
+                return Optional.of(new WriteReservation(proposed -> {
+                    OreOriginChange change = OreOriginChange.NONE;
+                    try {
+                        if (!proposed.isEmpty()) change = applyToIndex.apply(proposed);
+                    } finally {
+                        finishReservation(change);
+                    }
+                }));
             }
-        }));
+        }
+        telemetry.warnRateLimited(Event.ORE_QUEUE_SATURATED, capacityLogFields);
+        return Optional.empty();
     }
 
     private synchronized void finishReservation(OreOriginChange change) {
@@ -74,14 +86,19 @@ final class OreOriginWriter {
         notifyAll();
     }
 
-    synchronized void enqueueCleanup(OreOriginChange change) {
+    void enqueueCleanup(OreOriginChange change) {
         if (change.isEmpty()) return;
-        if (full() || !deferredRemovals.isEmpty()) {
-            deferredRemovals.addAll(change.removals());
-        } else {
-            queued.addLast(change);
+        boolean saturated;
+        synchronized (this) {
+            saturated = full();
+            if (saturated || !deferredRemovals.isEmpty()) {
+                deferredRemovals.addAll(change.removals());
+            } else {
+                queued.addLast(change);
+            }
+            notifyAll();
         }
-        notifyAll();
+        if (saturated) telemetry.warnRateLimited(Event.ORE_QUEUE_SATURATED, capacityLogFields);
     }
 
     private boolean full() {
@@ -119,31 +136,49 @@ final class OreOriginWriter {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (RuntimeException | LinkageError failure) {
-            ready.completeExceptionally(failure);
+            boolean failedDuringStartup = ready.completeExceptionally(failure);
             synchronized (this) {
                 stopping = true;
                 latestFailure = describe(failure);
+            }
+            if (!failedDuringStartup) {
+                telemetry.warn(Event.ORE_WRITER_FAILED, "phase=worker failure_type=" + failure.getClass().getSimpleName());
             }
         }
     }
 
     private boolean writeUntilCommitted(SqliteOreOriginRepository repository, List<OreOriginChange> batch)
         throws InterruptedException {
+        long failedAttempts = 0;
         while (!pastDeadline()) {
             long before = System.nanoTime();
             try {
                 repository.writeBatch(batch);
             } catch (OreOriginPersistenceException failure) {
+                long failedAt = System.nanoTime();
+                boolean alreadyStopping;
                 synchronized (this) {
-                    timings.record(System.nanoTime() - before, false);
+                    timings.record(failedAt - before, false);
                     latestFailure = describe(failure);
-                    waitBeforeRetry();
+                    alreadyStopping = stopping;
+                }
+                if (++failedAttempts == 1) {
+                    telemetry.warn(Event.ORE_WRITER_FAILED,
+                        "batch_size=" + batch.size() + " failure_type=" + failure.getClass().getSimpleName());
+                }
+                long retryAt = failedAt + TimeUnit.MILLISECONDS.toNanos(settings.retryDelayMillis());
+                synchronized (this) {
+                    waitBeforeRetry(alreadyStopping, retryAt);
                 }
                 continue;
             }
             synchronized (this) {
                 timings.record(System.nanoTime() - before, true);
                 inFlight = 0;
+            }
+            if (failedAttempts > 0) {
+                telemetry.info(Event.ORE_WRITER_RECOVERED,
+                    "batch_size=" + batch.size() + " failed_attempts=" + failedAttempts);
             }
             return true;
         }
@@ -155,9 +190,7 @@ final class OreOriginWriter {
     }
 
     // Called under the writer lock. Starting shutdown wakes a sleeping retry.
-    private void waitBeforeRetry() throws InterruptedException {
-        boolean alreadyStopping = stopping;
-        long retryAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(settings.retryDelayMillis());
+    private void waitBeforeRetry(boolean alreadyStopping, long retryAt) throws InterruptedException {
         while (stopping == alreadyStopping) {
             long now = System.nanoTime();
             long remaining = retryAt - now;

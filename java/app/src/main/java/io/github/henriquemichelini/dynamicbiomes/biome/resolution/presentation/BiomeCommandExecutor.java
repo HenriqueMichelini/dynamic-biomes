@@ -15,6 +15,9 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonPr
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.EcologicalRegionId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.Locale;
 import lombok.NonNull;
 import org.bukkit.Location;
@@ -33,15 +36,26 @@ public final class BiomeCommandExecutor implements CommandExecutor {
     private final BiomeClimateQuery biomeClimate;
     private final CurrentSeasonQuery currentSeason;
     private final SeasonProfileProvider seasonProfiles;
+    private final Telemetry telemetry;
 
     public BiomeCommandExecutor(
         @NonNull BiomeClimateQuery biomeClimate,
         @NonNull CurrentSeasonQuery currentSeason,
         @NonNull SeasonProfileProvider seasonProfiles
     ) {
+        this(biomeClimate, currentSeason, seasonProfiles, Telemetry.disabled());
+    }
+
+    public BiomeCommandExecutor(
+        @NonNull BiomeClimateQuery biomeClimate,
+        @NonNull CurrentSeasonQuery currentSeason,
+        @NonNull SeasonProfileProvider seasonProfiles,
+        @NonNull Telemetry telemetry
+    ) {
         this.biomeClimate = biomeClimate;
         this.currentSeason = currentSeason;
         this.seasonProfiles = seasonProfiles;
+        this.telemetry = telemetry;
     }
 
     @Override
@@ -61,12 +75,16 @@ public final class BiomeCommandExecutor implements CommandExecutor {
             return true;
         }
 
+        long started = telemetry.start(Operation.BIOME_COMMAND);
+        Outcome outcome = Outcome.FAILED;
+        String fields = null;
         try {
             BiomeContext context = biomeClimate.resolveClimate(positionOf(player));
             sendStatus(sender, context.biomeId().value(), "supported");
             sendProfile(sender, context.profile());
             context.ecologicalState().ifPresent(state -> sendEcologicalState(sender, state));
-            sendEffectiveClimate(sender, context);
+            fields = sendEffectiveClimate(sender, context);
+            outcome = Outcome.OBSERVED;
         } catch (UnsupportedBiomeException exception) {
             String biomeId = exception
                 .biomeId()
@@ -74,6 +92,13 @@ public final class BiomeCommandExecutor implements CommandExecutor {
                 .orElse("unknown");
             sendStatus(sender, biomeId, "unsupported");
             if (exception.biomeId().isEmpty()) sender.sendMessage("Terrain climate: unknown");
+            outcome = Outcome.UNAVAILABLE;
+            if (telemetry.shouldLog(Operation.BIOME_COMMAND)) fields = "biome=" + biomeId;
+        } finally {
+            telemetry.finish(Operation.BIOME_COMMAND, started, outcome);
+        }
+        if (fields != null) {
+            telemetry.logSample(Operation.BIOME_COMMAND, outcome, fields);
         }
 
         return true;
@@ -111,8 +136,9 @@ public final class BiomeCommandExecutor implements CommandExecutor {
         sender.sendMessage("Biome soil fertility: " + profile.fertility().normalized());
     }
 
-    private void sendEffectiveClimate(CommandSender sender, BiomeContext context) {
-        SeasonClimateAdjustment season = seasonProfiles.profileFor(currentSeason.currentSeason()).climateAdjustment();
+    private String sendEffectiveClimate(CommandSender sender, BiomeContext context) {
+        var seasonId = currentSeason.currentSeason();
+        SeasonClimateAdjustment season = seasonProfiles.profileFor(seasonId).climateAdjustment();
         ClimateProfile effective = context.effectiveClimate(season.humidity().factor(), season.temperature().factor());
         context.terrainClimate().ifPresent(terrain -> sendTerrain(sender, terrain));
         sender.sendMessage(String.format(Locale.ROOT, "Season climate factors: temperature x%.3f, humidity x%.3f",
@@ -127,6 +153,16 @@ public final class BiomeCommandExecutor implements CommandExecutor {
         } else if (context.ecologicalState().filter(state -> state.weather() != SkyWeather.CLEAR).isPresent()) {
             sender.sendMessage("Local storm effect: none");
         }
+        if (!telemetry.shouldLog(Operation.BIOME_COMMAND)) return null;
+        return "biome=" + context.biomeId().value() + " season=" + seasonId.value()
+            + " base_temperature=" + context.profile().climate().temperature().normalized()
+            + " base_humidity=" + context.profile().climate().humidity().normalized()
+            + " season_temperature_factor=" + season.temperature().factor()
+            + " season_humidity_factor=" + season.humidity().factor()
+            + " terrain=" + context.terrainClimate().map(terrain -> terrain.state().name()).orElse("unknown")
+            + " storm_intensity=" + context.stormIntensity().map(storm -> Double.toString(storm.normalized())).orElse("none")
+            + " effective_temperature=" + effective.temperature().normalized()
+            + " effective_humidity=" + effective.humidity().normalized();
     }
 
     private static void sendTerrain(CommandSender sender, TerrainClimate terrain) {

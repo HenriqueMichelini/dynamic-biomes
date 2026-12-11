@@ -14,3 +14,8 @@ player-heat-stress:
 crop-catch-up:
   enabled: false
   max-active-ticks: 24000
+
+# Aggregate diagnostics and sampled calculation logs can be changed with /db reload.
+telemetry:
+  enabled: true
+  calculation-logs: false

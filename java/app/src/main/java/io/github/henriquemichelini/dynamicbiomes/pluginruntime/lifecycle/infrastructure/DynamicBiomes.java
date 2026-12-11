@@ -57,6 +57,8 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.presentation.Seas
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.application.TreeGrowthService;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Event;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.infrastructure.PaperTreeGrowthListener;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,6 +92,7 @@ public final class DynamicBiomes extends JavaPlugin {
     private final InspectionTargetSelector inspectionTargets =
         new InspectionTargetSelector(entity -> PaperAnimalMapper.kind(entity.getType()) != null);
     private PaperInspectionHud inspectionHud;
+    private Telemetry telemetry;
     private PaperStormClimate stormClimate;
     private PaperTerrainClimate terrainClimate;
     private PaperPlayerHeatStress playerHeatStress;
@@ -105,7 +108,8 @@ public final class DynamicBiomes extends JavaPlugin {
     public void onEnable() {
         Path dataPath = getDataFolder().toPath();
         try {
-            inspectionHud = new PaperInspectionHud(this, inspectionTargets);
+            telemetry = new Telemetry(System::nanoTime, getLogger());
+            inspectionHud = new PaperInspectionHud(this, inspectionTargets, telemetry);
             startRuntime(dataPath);
             inspectionHud.start();
             getLogger().info("Dynamic Biomes enabled.");
@@ -127,17 +131,17 @@ public final class DynamicBiomes extends JavaPlugin {
         OreOriginWriterSettings writerSettings = OreOriginWriterSettings.load(dataPath.resolve("config.yml"));
         seasonStateRepository = new YamlSeasonStateRepository(dataPath.resolve("season-state.yml"));
         oreOriginRepository = new BufferedOreOriginRepository(
-            dataPath.resolve("ore-origins.sqlite"), dataPath.resolve("ore-origins.yml"), writerSettings
+            dataPath.resolve("ore-origins.sqlite"), dataPath.resolve("ore-origins.yml"), writerSettings, telemetry
         );
-        originTracking = new OreOriginTrackingService(oreOriginRepository);
+        originTracking = new OreOriginTrackingService(oreOriginRepository, telemetry);
         oreBreakCleanup = new PaperOreBreakCleanup(
             originTracking,
             getServer()::getCurrentTick,
             (task, delay) -> getServer().getScheduler().runTaskLater(this, task, delay)
         );
-        stormClimate = new PaperStormClimate(new NamespacedKey(this, "storm-seed"));
-        terrainClimate = new PaperTerrainClimate();
-        playerHeatStress = new PaperPlayerHeatStress(getServer()::getOnlinePlayers);
+        stormClimate = new PaperStormClimate(new NamespacedKey(this, "storm-seed"), telemetry);
+        terrainClimate = new PaperTerrainClimate(telemetry);
+        playerHeatStress = new PaperPlayerHeatStress(getServer()::getOnlinePlayers, telemetry);
         GameplayConfiguration configuration = loadConfiguration(dataPath);
         SeasonId initialSeason = new SeasonInitializationService(
             configuration.cycleSettings().calendar(), seasonStateRepository
@@ -154,6 +158,7 @@ public final class DynamicBiomes extends JavaPlugin {
             GameplayConfiguration configuration = loadConfiguration(getDataFolder().toPath());
             configuration.cycleSettings().calendar().requireSeason(currentSeasonQuery.currentSeason());
             installConfiguration(configuration, currentSeasonQuery);
+            telemetry.info(Event.RELOAD_SUCCEEDED, "");
             return true;
         } catch (RuntimeException exception) {
             getLogger().log(Level.WARNING, "Could not reload DynamicBiomes configuration.", exception);
@@ -172,6 +177,7 @@ public final class DynamicBiomes extends JavaPlugin {
 
     private void installConfiguration(GameplayConfiguration configuration, CachedCurrentSeasonQuery seasonQuery) {
         install(buildRuntime(configuration, seasonQuery));
+        telemetry.configure(configuration.telemetry().enabled(), configuration.telemetry().calculationLogs());
         configuration.warnings().forEach(getLogger()::warning);
     }
 
@@ -182,11 +188,14 @@ public final class DynamicBiomes extends JavaPlugin {
         SeasonCycleSettings cycleSettings = configuration.cycleSettings();
         SeasonCalendar seasonCalendar = cycleSettings.calendar();
         SeasonProfileProvider seasonProfileProvider = configuration.seasonProfiles();
-        var biomeResolver = new BukkitBiomeResolver(getServer(), configuration.biomeProfiles(), stormClimate, terrainClimate);
+        var biomeResolver = new BukkitBiomeResolver(
+            getServer(), configuration.biomeProfiles(), stormClimate, terrainClimate, telemetry
+        );
         SeasonAdvancementService seasonAdvancement = new SeasonAdvancementService(
             seasonCalendar,
             seasonStateRepository,
-            seasonQuery
+            seasonQuery,
+            telemetry
         );
         OreDropService oreDropService = new OreDropService(
             originTracking,
@@ -194,21 +203,24 @@ public final class DynamicBiomes extends JavaPlugin {
             configuration.oreDropPolicies(),
             seasonQuery,
             new OreDropMultiplierCalculator(Math::random),
-            new OreDropQuantityCalculator(Math::random)
+            new OreDropQuantityCalculator(Math::random),
+            telemetry
         );
 
         CropPerformanceService cropPerformanceService = new CropPerformanceService(
             seasonProfileProvider,
             new CropEnvironmentalStateComposer(),
             configuration.cropPerformanceProfiles(),
-            new CropPerformanceCalculator()
+            new CropPerformanceCalculator(),
+            telemetry
         );
 
         CropGrowthService cropGrowthService = new CropGrowthService(
             biomeResolver,
             configuration.cropGrowthPolicies(),
             seasonQuery,
-            cropPerformanceService
+            cropPerformanceService,
+            telemetry
         );
 
         CropYieldService cropYieldService = new CropYieldService(
@@ -217,11 +229,12 @@ public final class DynamicBiomes extends JavaPlugin {
             seasonQuery,
             cropPerformanceService,
             new CropYieldMultiplierCalculator(Math::random),
-            new CropYieldQuantityCalculator(Math::random)
+            new CropYieldQuantityCalculator(Math::random),
+            telemetry
         );
 
-        AnimalClimateService animalClimate = new AnimalClimateService(biomeResolver, seasonProfileProvider);
-        var biomeCommand = new BiomeCommandExecutor(biomeResolver, seasonQuery, seasonProfileProvider);
+        AnimalClimateService animalClimate = new AnimalClimateService(biomeResolver, seasonProfileProvider, telemetry);
+        var biomeCommand = new BiomeCommandExecutor(biomeResolver, seasonQuery, seasonProfileProvider, telemetry);
         var cropInspection = new CropGrowthInspectDiagnostic(new CropInspectionService(
             biomeResolver, configuration.cropGrowthPolicies(), seasonQuery,
             cropPerformanceService, configuration.cropYieldPolicies()
@@ -248,14 +261,14 @@ public final class DynamicBiomes extends JavaPlugin {
         var settings = configuration.cropCatchUp();
         PaperCropCatchUp nextCatchUp = settings.enabled()
             ? new PaperCropCatchUp(getServer(), settings.maxActiveTicks(), seasonCalendar.seasons(), seasonQuery,
-                biomeResolver::resolveCalmClimate, cropGrowthService)
+                biomeResolver::resolveCalmClimate, cropGrowthService, telemetry)
             : null;
         var oreDiagnostics = new OreOriginDiagnosticsCommandExecutor(oreOriginRepository::diagnostics);
         DynamicBiomesCommandExecutor command = new DynamicBiomesCommandExecutor(
             new SeasonCommandExecutor(seasonQuery, seasonAdvancement::setCurrentSeason, seasonCalendar.seasons()),
             biomeCommand,
             new DynamicBiomesInspectCommandExecutor(
-                inspectionTargets, blockDiagnostics, animalInspection::inspect
+                inspectionTargets, blockDiagnostics, animalInspection::inspect, telemetry
             ),
             new InspectionHudCommandExecutor(inspectionHud),
             (sender, invokedCommand, label, args) -> {
@@ -263,6 +276,11 @@ public final class DynamicBiomes extends JavaPlugin {
                 sender.sendMessage(nextCatchUp == null
                     ? "Crop catch-up disabled, evaluated=0, advanced=0, skipped=0, queued=0"
                     : nextCatchUp.diagnostics());
+                if (nextCatchUp != null) {
+                    sender.sendMessage("Crop catch-up counts cover the time since startup or the last successful reload.");
+                }
+                TelemetryDiagnostics.report(sender, terrainClimate.diagnostics(), telemetry.snapshot(),
+                    configuration.playerHeatStressEnabled(), cycleSettings.enabled());
                 return true;
             },
             this::reloadConfiguration
@@ -270,23 +288,25 @@ public final class DynamicBiomes extends JavaPlugin {
 
         List<Listener> listeners = new ArrayList<>(List.of(
             new PaperOrePlaceListener(originTracking),
-            new PaperOreBreakListener(oreDropService),
+            new PaperOreBreakListener(oreDropService, telemetry),
             new PaperOreRemovalListener(originTracking, oreBreakCleanup),
             new PaperOreMovementListener(originTracking),
             new PaperCropGrowthListener(cropGrowthService),
             new PaperCropHarvestListener(cropYieldService),
             new PaperTreeGrowthListener(
-                new TreeGrowthService(biomeResolver, configuration.treeGrowthPolicies(), seasonQuery)
+                new TreeGrowthService(biomeResolver, configuration.treeGrowthPolicies(), seasonQuery, telemetry)
             ),
             new PaperAnimalBreedingListener(
                 new AnimalBreedingService(
-                    configuration.animalBreedingPolicies(), seasonQuery, animalClimate, Math::random
+                    configuration.animalBreedingPolicies(), seasonQuery, animalClimate, Math::random, telemetry
                 ),
                 task -> getServer().getScheduler().runTask(this, task)
             ),
-            new PaperAnimalDropListener(new AnimalDropService(seasonQuery, animalClimate, Math::random)),
+            new PaperAnimalDropListener(new AnimalDropService(seasonQuery, animalClimate, Math::random), telemetry),
             new PaperAnimalTemperatureListener(
-                getServer()::getWorlds, new AnimalTemperatureStressService(seasonQuery, animalClimate, Math::random)
+                getServer()::getWorlds,
+                new AnimalTemperatureStressService(seasonQuery, animalClimate, Math::random, telemetry),
+                telemetry
             )
         ));
         if (cycleSettings.enabled()) {
@@ -296,7 +316,8 @@ public final class DynamicBiomes extends JavaPlugin {
         if (nextCatchUp != null) listeners.add(nextCatchUp);
 
         PlayerHeatStressService heatStressService = configuration.playerHeatStressEnabled()
-            ? new PlayerHeatStressService(biomeResolver::resolvePlayerClimate, seasonQuery, seasonProfileProvider)
+            ? new PlayerHeatStressService(biomeResolver::resolvePlayerClimate, seasonQuery, seasonProfileProvider,
+                telemetry)
             : null;
         return new RuntimeConfiguration(command, List.copyOf(listeners), seasonQuery, hudView, heatStressService, nextCatchUp);
     }
@@ -368,6 +389,7 @@ public final class DynamicBiomes extends JavaPlugin {
         oreBreakCleanup = null;
         originTracking = null;
         currentSeasonQuery = null;
+        if (telemetry != null) telemetry.configure(false, false);
         getLogger().info("Dynamic Biomes disabled.");
     }
 

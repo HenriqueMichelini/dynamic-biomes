@@ -1,14 +1,22 @@
 package io.github.henriquemichelini.dynamicbiomes.player.heatstress.infrastructure;
 
+import static io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation.PLAYER_HEAT_BATCH;
+import static io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation.PLAYER_HEAT_CHECK;
+
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import io.github.henriquemichelini.dynamicbiomes.player.heatstress.application.PlayerHeatStressService;
+import io.github.henriquemichelini.dynamicbiomes.player.heatstress.application.PlayerHeatStressService.Sample;
 import io.github.henriquemichelini.dynamicbiomes.player.heatstress.domain.PlayerHeatStress;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -31,12 +39,18 @@ public final class PaperPlayerHeatStress implements Listener {
     );
 
     private final Supplier<? extends Collection<? extends Player>> onlinePlayers;
+    private final Telemetry telemetry;
     private final Map<UUID, PlayerHeatStress> exposure = new HashMap<>();
     private PlayerHeatStressService service;
     private int phase;
 
     public PaperPlayerHeatStress(Supplier<? extends Collection<? extends Player>> onlinePlayers) {
-        this.onlinePlayers = onlinePlayers;
+        this(onlinePlayers, Telemetry.disabled());
+    }
+
+    public PaperPlayerHeatStress(Supplier<? extends Collection<? extends Player>> onlinePlayers, Telemetry telemetry) {
+        this.onlinePlayers = Objects.requireNonNull(onlinePlayers);
+        this.telemetry = Objects.requireNonNull(telemetry);
     }
 
     public void useService(PlayerHeatStressService service) {
@@ -48,21 +62,53 @@ public final class PaperPlayerHeatStress implements Listener {
     public void onTickEnd(ServerTickEndEvent event) {
         phase = (phase + 1) % CHECK_INTERVAL_TICKS;
         if (service == null) return;
-        for (Player player : onlinePlayers.get()) {
-            UUID id = player.getUniqueId();
-            if (Math.floorMod(id.hashCode(), CHECK_INTERVAL_TICKS) == phase) check(player, id);
+        var players = onlinePlayers.get();
+        if (players.isEmpty()) return;
+
+        long started = telemetry.start(PLAYER_HEAT_BATCH);
+        boolean sampleBatch = telemetry.shouldLog(PLAYER_HEAT_BATCH);
+        Sample[] sample = telemetry.sampleDue(PLAYER_HEAT_CHECK) ? new Sample[1] : null;
+        Consumer<Sample> capture = sample == null ? null : value -> sample[0] = value;
+        int checked = 0;
+        Outcome outcome = Outcome.FAILED;
+        telemetry.beginBatch();
+        try {
+            for (Player player : players) {
+                UUID id = player.getUniqueId();
+                if (Math.floorMod(id.hashCode(), CHECK_INTERVAL_TICKS) == phase && check(player, id, capture)) {
+                    checked++;
+                    if (capture != null && sample[0] != null) capture = null;
+                }
+            }
+            outcome = Outcome.OBSERVED;
+        } finally {
+            telemetry.endBatch();
+            telemetry.finish(PLAYER_HEAT_BATCH, started, outcome);
+        }
+        if (sampleBatch) {
+            telemetry.logSample(PLAYER_HEAT_BATCH, outcome, "online=" + players.size() + " checked=" + checked);
+        }
+        if (sample != null && sample[0] != null && telemetry.shouldLog(PLAYER_HEAT_CHECK)) {
+            Sample actual = sample[0];
+            telemetry.logSample(PLAYER_HEAT_CHECK, actual.outcome(),
+                "temperature=" + actual.climate().temperature().normalized()
+                    + " humidity=" + actual.climate().humidity().normalized()
+                    + " temperatureFactor=" + actual.adjustment().temperature().factor()
+                    + " humidityFactor=" + actual.adjustment().humidity().factor()
+                    + " previousChecks=" + actual.previousChecks() + " accumulatedChecks=" + actual.accumulatedChecks());
         }
     }
 
-    private void check(Player player, UUID id) {
+    private boolean check(Player player, UUID id, Consumer<Sample> capture) {
         GameMode mode = player.getGameMode();
-        if (player.isDead() || mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) return;
+        if (player.isDead() || mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) return false;
 
         Location location = player.getLocation();
         BlockPosition position = new BlockPosition(new WorldReference(location.getWorld().getUID()),
             location.getBlockX(), location.getBlockY(), location.getBlockZ());
-        service.assess(position, exposure.getOrDefault(id, CLEAR))
+        service.assess(position, exposure.getOrDefault(id, CLEAR), capture)
             .ifPresent(update -> apply(player, id, update));
+        return true;
     }
 
     private void apply(Player player, UUID id, PlayerHeatStress.Update update) {

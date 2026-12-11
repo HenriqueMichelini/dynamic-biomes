@@ -22,6 +22,9 @@ import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.Unsuppo
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.EcologicalRegionId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -31,6 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
+import java.util.logging.Logger;
 import org.bukkit.HeightMap;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
@@ -58,6 +62,35 @@ class BukkitBiomeResolverTest {
 
     @TempDir
     Path temporaryDirectory;
+
+    @Test
+    void recordsUnavailableClimateWithoutReadingTerrainOnClimateQueryPaths() {
+        Telemetry telemetry = new Telemetry(() -> 100, Logger.getAnonymousLogger());
+        telemetry.configure(true, false);
+        Server unloadedWorldServer = (Server) Proxy.newProxyInstance(
+            Server.class.getClassLoader(), new Class<?>[] { Server.class },
+            (proxy, method, args) -> {
+                if (method.getName().equals("getWorld")) return null;
+                throw new UnsupportedOperationException(method.getName());
+            }
+        );
+        BukkitBiomeResolver resolver = new BukkitBiomeResolver(
+            unloadedWorldServer, id -> FOREST_PROFILE, STORM_CLIMATE, new PaperTerrainClimate(), telemetry
+        );
+
+        assertThrows(UnsupportedBiomeException.class, () -> resolver.resolveClimate(POSITION));
+        assertThrows(UnsupportedBiomeException.class, () -> resolver.resolveCalmClimate(POSITION));
+        assertThrows(UnsupportedBiomeException.class, () -> resolver.resolvePlayerClimate(POSITION));
+
+        var measurements = telemetry.snapshot().measurements();
+        for (Operation operation : new Operation[] {
+            Operation.CLIMATE_RESOLUTION, Operation.CALM_CLIMATE_RESOLUTION, Operation.PLAYER_CLIMATE_RESOLUTION
+        }) {
+            var measurement = measurements.stream().filter(candidate -> candidate.operation() == operation)
+                .findFirst().orElseThrow();
+            assertEquals(1L, measurement.outcomes().get(Outcome.UNAVAILABLE));
+        }
+    }
 
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
@@ -168,8 +201,10 @@ class BukkitBiomeResolverTest {
     ) {
         AtomicInteger heightMapReads = new AtomicInteger();
         World world = stormWorld(surfaceY, minHeight, skylight, loaded, heightMapReads);
+        Telemetry telemetry = new Telemetry(() -> 100, Logger.getAnonymousLogger());
+        telemetry.configure(true, false);
         BukkitBiomeResolver resolver = new BukkitBiomeResolver(
-            fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE, new PaperTerrainClimate()
+            fakeServer(), id -> FOREST_PROFILE, STORM_CLIMATE, new PaperTerrainClimate(), telemetry
         );
 
         BiomeContext context = resolver.resolveContext(FOREST, world, POSITION, true, false);
@@ -178,6 +213,13 @@ class BukkitBiomeResolverTest {
         assertEquals(exposed ? Optional.of(StormIntensity.forBiome(42L, FOREST)) : Optional.empty(),
             context.stormIntensity());
         assertEquals(expectedReads, heightMapReads.get());
+        var measurement = telemetry.snapshot().measurements().getFirst();
+        assertEquals(Operation.STORM_OBSERVATION, measurement.operation());
+        Outcome expected = exposed ? Outcome.APPLIED : switch (state) {
+            case SHELTERED, CAVE -> Outcome.UNCHANGED;
+            case OPEN, PENDING, UNKNOWN -> Outcome.UNAVAILABLE;
+        };
+        assertEquals(1L, measurement.outcomes().get(expected));
     }
 
     private static World stormWorld(

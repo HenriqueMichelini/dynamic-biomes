@@ -50,6 +50,10 @@ Rules:
 - **`biome` and `seasons` must not import feature domains.**
 - Feature domains may import upstream vocabulary/ports, but **never upstream infrastructure**.
 - Upstream contexts do not depend on downstream contexts.
+- Application and infrastructure adapters may use the plain Java `telemetry`
+  package. The composition root supplies the recorder and logger. Telemetry
+  has no dependencies on gameplay packages or Paper, and domain calculations
+  keep their inputs and decisions independent of the recorder.
 
 ## 4. Published Language
 
@@ -712,8 +716,8 @@ Add `presentation/` only when needed. Do not create empty layer packages preempt
 `DynamicBiomes` copies missing bundled configuration files on startup. Existing
 gameplay YAML files stay byte-for-byte intact on startup and reload.
 `GameplayConfigurationLoader` reads the gameplay files through their owning
-providers and returns typed snapshots, season cycle settings, the player heat
-and crop catch-up settings, and immutable warnings. The lifecycle supplies the biome registry membership check and logs
+providers and returns typed snapshots, season cycle settings, the player heat,
+crop catch-up and telemetry settings, and immutable warnings. The lifecycle supplies the biome registry membership check and logs
 the warnings after installing the runtime. Startup handles season initialization.
 Successful startup and reload warn about feature rules whose
 biome or season profile is missing and about biome profiles absent from the
@@ -757,7 +761,24 @@ which renders in-memory counts for tracked origins, pending changes, deferred
 removals, and successful and failed SQLite batch attempts. It also shows the
 approximate p95 batch duration and the latest failure when available. The command
 also reports the active catch-up scheduler's evaluated, advanced, skipped,
-queued, and capacity counts.
+queued, and capacity counts, along with the terrain sampler's read count, peak
+reads, cache size, and request backlog.
+
+The runtime telemetry collector keeps fixed operation and outcome counters
+on the Paper thread. Application services and Paper adapters record outcomes
+from the existing calculation or event path. The collector places one timing
+sample at a rotating position in each window of 64 invocations and uses fixed
+duration buckets. Work inside a scheduled batch contributes counts while the
+outer boundary owns timing and logging. The diagnostics command renders
+snapshots on demand.
+
+The reloadable `telemetry.enabled` setting defaults to true and
+`telemetry.calculation-logs` defaults to false. A successful reload preserves
+the measurement window while collection stays enabled. Startup or re-enable
+opens a fresh window. Paper logs operational events and throttles recurring
+warnings by event. When enabled, calculation samples include the available
+gameplay types, numeric inputs, factors and results, with one sample per
+operation type per ten seconds.
 
 `/db reload` requires `dynamicbiomes.admin.reload`. It validates a complete
 candidate gameplay configuration and checks the current season against its

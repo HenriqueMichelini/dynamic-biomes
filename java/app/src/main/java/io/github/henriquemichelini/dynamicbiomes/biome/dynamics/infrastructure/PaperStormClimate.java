@@ -3,6 +3,10 @@ package io.github.henriquemichelini.dynamicbiomes.biome.dynamics.infrastructure;
 import io.github.henriquemichelini.dynamicbiomes.biome.dynamics.domain.StormIntensity;
 import io.github.henriquemichelini.dynamicbiomes.biome.identity.domain.BiomeId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Event;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
@@ -18,9 +22,15 @@ import org.bukkit.persistence.PersistentDataType;
 
 public final class PaperStormClimate implements Listener {
     private final NamespacedKey seedKey;
+    private final Telemetry telemetry;
 
     public PaperStormClimate(NamespacedKey seedKey) {
+        this(seedKey, Telemetry.disabled());
+    }
+
+    public PaperStormClimate(NamespacedKey seedKey, Telemetry telemetry) {
         this.seedKey = Objects.requireNonNull(seedKey);
+        this.telemetry = Objects.requireNonNull(telemetry);
     }
 
     public void initialize(World world) {
@@ -44,14 +54,23 @@ public final class PaperStormClimate implements Listener {
     public void onWeatherChange(WeatherChangeEvent event) {
         World world = event.getWorld();
         // Paper fires the event before committing the new storm flag.
-        if (!world.hasSkyLight() || event.toWeatherState() == world.hasStorm()) {
+        boolean storming = event.toWeatherState();
+        if (event.isCancelled() || !world.hasSkyLight() || storming == world.hasStorm()) {
             return;
         }
-        if (event.toWeatherState()) {
-            startStorm(world);
-        } else {
-            world.getPersistentDataContainer().remove(seedKey);
+        long started = telemetry.start(Operation.STORM_TRANSITION);
+        Outcome outcome = Outcome.FAILED;
+        try {
+            if (storming) {
+                startStorm(world);
+            } else {
+                world.getPersistentDataContainer().remove(seedKey);
+            }
+            outcome = Outcome.APPLIED;
+        } finally {
+            telemetry.finish(Operation.STORM_TRANSITION, started, outcome);
         }
+        telemetry.info(storming ? Event.STORM_STARTED : Event.STORM_ENDED, "cause=" + event.getCause());
     }
 
     /** Resolves local intensity during an active storm without loading the target chunk. */

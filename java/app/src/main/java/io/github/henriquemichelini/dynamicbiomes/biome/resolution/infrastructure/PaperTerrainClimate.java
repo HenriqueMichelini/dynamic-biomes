@@ -4,6 +4,9 @@ import com.destroystokyo.paper.event.server.ServerTickStartEvent;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.TerrainClimate;
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.TerrainClimate.State;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -46,6 +49,7 @@ public final class PaperTerrainClimate implements Listener {
     private final int bandsPerTick;
     private final int playerBandsPerTick;
     private final int oldestBandsPerTick;
+    private final Telemetry telemetry;
     private final LinkedHashMap<Column, Work> pending = new LinkedHashMap<>();
     private final LinkedHashMap<Column, Work> pendingPlayers = new LinkedHashMap<>();
     private final LinkedHashMap<Column, Work> rotation = new LinkedHashMap<>();
@@ -58,16 +62,25 @@ public final class PaperTerrainClimate implements Listener {
     private long maxCompletedWaitTicks;
 
     public PaperTerrainClimate() {
-        this(8, 4);
+        this(Telemetry.disabled());
+    }
+
+    public PaperTerrainClimate(Telemetry telemetry) {
+        this(8, 4, telemetry);
     }
 
     PaperTerrainClimate(int bandsPerTick, int playerBandsPerTick) {
+        this(bandsPerTick, playerBandsPerTick, Telemetry.disabled());
+    }
+
+    private PaperTerrainClimate(int bandsPerTick, int playerBandsPerTick, Telemetry telemetry) {
         if (playerBandsPerTick < 1 || playerBandsPerTick >= bandsPerTick) {
             throw new IllegalArgumentException("Terrain work requires room for player checks and the oldest request");
         }
         this.bandsPerTick = bandsPerTick;
         this.playerBandsPerTick = playerBandsPerTick;
         this.oldestBandsPerTick = Math.max(1, (bandsPerTick - playerBandsPerTick) / 2);
+        this.telemetry = telemetry;
     }
 
     public TerrainClimate observe(World world, BlockPosition position, boolean playerCheck) {
@@ -123,6 +136,26 @@ public final class PaperTerrainClimate implements Listener {
     void advance() {
         tick++;
         blockReadsThisTick = 0;
+        if (pending.isEmpty()) return;
+
+        long started = telemetry.start(Operation.TERRAIN_BATCH);
+        int pendingBefore = pending.size();
+        Outcome outcome = Outcome.FAILED;
+        try {
+            sampleBatch();
+            outcome = Outcome.APPLIED;
+        } finally {
+            telemetry.finish(Operation.TERRAIN_BATCH, started, outcome);
+        }
+        if (telemetry.shouldLog(Operation.TERRAIN_BATCH)) {
+            telemetry.logSample(Operation.TERRAIN_BATCH, outcome,
+                "pending_before=" + pendingBefore + " pending_after=" + pending.size()
+                    + " band_budget=" + bandsPerTick + " block_reads=" + blockReadsThisTick
+                    + " cached_bands=" + cachedBands);
+        }
+    }
+
+    private void sampleBatch() {
         for (int slot = 0; slot < bandsPerTick && !pending.isEmpty(); slot++) {
             var entry = slot < playerBandsPerTick + oldestBandsPerTick
                 ? pending.firstEntry() : rotation.firstEntry();

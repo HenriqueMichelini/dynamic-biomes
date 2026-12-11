@@ -119,6 +119,7 @@ Resource ownership:
 config.yml (ore-origin-writer) -> ore/origin
 config.yml (player-heat-stress) -> player/heatstress
 config.yml (crop-catch-up) -> crops/growth
+config.yml (telemetry) -> pluginruntime
 ore-drops.yml        -> ore/drops
 crop-growth.yml      -> crops/growth
 crop-yields.yml      -> crops/yield
@@ -166,7 +167,7 @@ use `animals → <animal> → seasonal-chances → <season>`. Keep compatibility
 for legacy forms in the owning loaders and validate the entire candidate before
 installing it. Preserve existing server YAML bytes during startup and reload.
 `GameplayConfigurationLoader` assembles the typed providers, season cycle
-settings, player heat and crop catch-up settings, and immutable cross-file warnings. Keep default-file creation,
+settings, player heat, crop catch-up and telemetry settings, and immutable cross-file warnings. Keep default-file creation,
 season initialization, and runtime installation and rollback in `DynamicBiomes`.
 See the runtime configuration rules in `ARCHITECTURE.md` for supported forms.
 

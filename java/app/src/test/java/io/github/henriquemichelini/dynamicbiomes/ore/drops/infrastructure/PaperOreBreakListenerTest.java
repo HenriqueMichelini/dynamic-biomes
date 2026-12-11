@@ -29,6 +29,9 @@ import io.github.henriquemichelini.dynamicbiomes.ore.origin.domain.OreOriginRepo
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -38,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Logger;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Material;
@@ -261,7 +265,9 @@ class PaperOreBreakListenerTest {
 
     @Test
     void silkTouchBypassesMultiplierForBothOreKinds() {
-        PaperOreBreakListener listener = listener(2.0);
+        var telemetry = new Telemetry(System::nanoTime, Logger.getAnonymousLogger());
+        telemetry.configure(true, false);
+        PaperOreBreakListener listener = listener(this::resolveForest, fixedPolicy(2.0), telemetry);
 
         for (Material material : List.of(Material.IRON_ORE, Material.DIAMOND_ORE)) {
             Item silkDrop = item(material, 1);
@@ -273,6 +279,11 @@ class PaperOreBreakListenerTest {
 
         assertNull(resolvedPosition);
         assertTrue(notifications.isEmpty());
+        var measurement = telemetry.snapshot().measurements().stream()
+            .filter(item -> item.operation() == Operation.ORE_DROPS)
+            .findFirst().orElseThrow();
+        assertEquals(2L, measurement.outcomes().get(Outcome.VANILLA));
+        assertEquals(0L, measurement.timingSamples());
     }
 
     @Test
@@ -296,6 +307,12 @@ class PaperOreBreakListenerTest {
     }
 
     private PaperOreBreakListener listener(BiomeResolver biomeResolver, OreDropPolicyProvider policyProvider) {
+        return listener(biomeResolver, policyProvider, Telemetry.disabled());
+    }
+
+    private PaperOreBreakListener listener(
+        BiomeResolver biomeResolver, OreDropPolicyProvider policyProvider, Telemetry telemetry
+    ) {
         OreOriginTrackingService originTracking = new OreOriginTrackingService(repository);
         OreDropService service = new OreDropService(
             originTracking,
@@ -303,13 +320,15 @@ class PaperOreBreakListenerTest {
             policyProvider,
             () -> new SeasonId("minecraft:summer"),
             new OreDropMultiplierCalculator(() -> 0.5),
-            new OreDropQuantityCalculator(() -> 0.5)
+            new OreDropQuantityCalculator(() -> 0.5),
+            telemetry
         );
         return new PaperOreBreakListener(
             service,
             new PaperVanillaDropScanner(),
             new PaperOreDropDeltaNotifier((player, message, color, tone) ->
-                notifications.add(new Notification(message, color, tone)))
+                notifications.add(new Notification(message, color, tone))),
+            telemetry
         );
     }
 

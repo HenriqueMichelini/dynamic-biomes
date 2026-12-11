@@ -9,8 +9,16 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonNotI
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonStatePersistenceException;
 import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.SeasonStateRepository;
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class SeasonAdvancementServiceTest {
@@ -23,6 +31,42 @@ class SeasonAdvancementServiceTest {
         new SeasonId("minecraft:autumn"),
         WINTER
     ));
+
+    @Test
+    void recordsPersistedTransitionsAndFailedWritesAsDistinctOutcomes() {
+        List<LogRecord> logs = new ArrayList<>();
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override public void publish(LogRecord record) { logs.add(record); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        });
+        Telemetry telemetry = new Telemetry(() -> 100, logger);
+        telemetry.configure(true, false);
+        CachedCurrentSeasonQuery query = new CachedCurrentSeasonQuery(SPRING);
+        SeasonAdvancementService service = new SeasonAdvancementService(
+            CALENDAR, new RecordingSeasonStateRepository(SPRING), query, telemetry
+        );
+        SeasonAdvancementService failing = new SeasonAdvancementService(
+            CALENDAR, new FailingSeasonStateRepository(SUMMER), query, telemetry
+        );
+
+        assertEquals(SUMMER, service.advance());
+        assertEquals(SUMMER, service.setCurrentSeason(SUMMER));
+        assertThrows(SeasonStatePersistenceException.class, () -> failing.setCurrentSeason(WINTER));
+        assertThrows(SeasonStatePersistenceException.class, () -> failing.setCurrentSeason(WINTER));
+
+        var measurement = telemetry.snapshot().measurements().stream()
+            .filter(candidate -> candidate.operation() == Operation.SEASON_CHANGE)
+            .findFirst().orElseThrow();
+        assertEquals(4, measurement.total());
+        assertEquals(1L, measurement.outcomes().get(Outcome.APPLIED));
+        assertEquals(1L, measurement.outcomes().get(Outcome.UNCHANGED));
+        assertEquals(2L, measurement.outcomes().get(Outcome.FAILED));
+        assertEquals(SUMMER, query.currentSeason());
+        assertEquals(List.of(Level.INFO, Level.WARNING), logs.stream().map(LogRecord::getLevel).toList());
+    }
 
     @Test
     void advancesToNextSeasonAndUpdatesCache() {

@@ -7,10 +7,15 @@ import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.Terrain
 import io.github.henriquemichelini.dynamicbiomes.biome.resolution.domain.TerrainClimate.State;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Logger;
 import org.bukkit.HeightMap;
 import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
@@ -18,6 +23,30 @@ import org.junit.jupiter.api.Test;
 
 class PaperTerrainClimateTest {
     private static final WorldReference WORLD = new WorldReference(new UUID(0, 1));
+
+    @Test
+    void recordsOneTelemetryMeasurementForAWholeNonemptyBatch() {
+        AtomicLong clock = new AtomicLong();
+        Telemetry telemetry = new Telemetry(() -> clock.addAndGet(100), Logger.getAnonymousLogger());
+        telemetry.configure(true, false);
+        TerrainWorld terrain = new TerrainWorld();
+        terrain.cap(0, -4, 3);
+        PaperTerrainClimate climate = new PaperTerrainClimate(telemetry);
+
+        climate.advance();
+        assertEquals(State.PENDING, observe(climate, terrain, 0, -9, false).state());
+        climate.advance();
+        climate.advance();
+
+        var measurement = telemetry.snapshot().measurements().stream()
+            .filter(candidate -> candidate.operation() == Operation.TERRAIN_BATCH)
+            .findFirst().orElseThrow();
+        assertEquals(1, measurement.total());
+        assertEquals(1L, measurement.outcomes().get(Outcome.APPLIED));
+        assertEquals(1, measurement.timingSamples());
+        assertEquals(32, terrain.blockReads);
+        assertEquals(State.CAVE, observe(climate, terrain, 0, -9, false).state());
+    }
 
     @Test
     void depthUsesExactYAndCoverSpansNegativeBandBoundary() {

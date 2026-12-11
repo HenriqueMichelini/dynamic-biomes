@@ -19,10 +19,15 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonPr
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class AnimalBreedingServiceTest {
@@ -31,6 +36,30 @@ class AnimalBreedingServiceTest {
     private static final WorldReference WORLD = new WorldReference(new UUID(0, 1));
     private static final BlockPosition SNOWY = new BlockPosition(WORLD, 0, 64, 0);
     private static final BlockPosition MILD = new BlockPosition(WORLD, 20, 64, 0);
+
+    @Test
+    void samplingTheBreedingDecisionUsesTheSameChancesAndRandomDraws() {
+        Telemetry telemetry = new Telemetry(() -> 1, Logger.getAnonymousLogger());
+        telemetry.configure(true, true);
+        AtomicInteger draws = new AtomicInteger();
+        AnimalBreedingService service = new AnimalBreedingService(
+            animal -> Optional.of(new AnimalBreedingPolicy(Map.of(SPRING, 0.5))),
+            () -> SPRING,
+            new AnimalClimateService(position -> biome("plains", 0.6),
+                id -> new SeasonProfile(id, new SeasonClimateAdjustment(
+                    new SeasonalAdjustment(0.0), new SeasonalAdjustment(0.0)
+                ))),
+            () -> { draws.incrementAndGet(); return 0.25; },
+            telemetry
+        );
+
+        assertEquals(2, service.offspringCount(AnimalKind.COW, MILD));
+        assertEquals(2, draws.get());
+        var measurement = telemetry.snapshot().measurements().stream()
+            .filter(row -> row.operation() == Operation.ANIMAL_BREEDING).findFirst().orElseThrow();
+        assertEquals(1, measurement.total());
+        assertEquals(1L, measurement.outcomes().get(Outcome.INCREASED));
+    }
 
     @Test
     void usesCurrentSeasonAndPolicyForTheRequestedAnimal() {

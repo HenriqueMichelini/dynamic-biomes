@@ -24,7 +24,11 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonI
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonClimateAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfile;
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.OptionalDouble;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class CropPerformanceServiceTest {
@@ -37,6 +41,26 @@ class CropPerformanceServiceTest {
     private static final SeasonClimateAdjustment CLIMATE = new SeasonClimateAdjustment(
         new SeasonalAdjustment(0.1), new SeasonalAdjustment(-0.2)
     );
+
+    @Test
+    void reportsNeutralPerformanceWhenTheCropProfileIsUnavailable() {
+        Telemetry telemetry = new Telemetry(System::nanoTime, Logger.getAnonymousLogger());
+        telemetry.configure(true, false);
+        CropPerformanceService service = new CropPerformanceService(
+            season -> new SeasonProfile(season, CLIMATE),
+            new RecordingComposer(state(0.50, 0.40, 0.80, 0.60, 0.70, 0.90)),
+            crop -> { throw new UnsupportedCropPerformanceProfileException("missing profile"); },
+            new CropPerformanceCalculator(),
+            telemetry
+        );
+
+        assertEquals(OptionalDouble.empty(), service.performanceFor(BIOME, SPRING, CropKind.CARROTS).overallScore());
+
+        var measurement = telemetry.snapshot().measurements().stream()
+            .filter(value -> value.operation() == Operation.CROP_PERFORMANCE).findFirst().orElseThrow();
+        assertEquals(1, measurement.total());
+        assertEquals(1L, measurement.outcomes().get(Outcome.UNAVAILABLE));
+    }
 
     @Test
     void returnsDomainCalculatedPerformanceForSupportedCropProfile() {

@@ -1,10 +1,14 @@
 package io.github.henriquemichelini.dynamicbiomes.ore.drops.infrastructure;
 
+import static io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation.ORE_DROPS;
+
 import io.github.henriquemichelini.dynamicbiomes.ore.drops.application.OreDropService;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.domain.OreKind;
 import io.github.henriquemichelini.dynamicbiomes.ore.identity.infrastructure.PaperOreMaterialMapper;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,13 +27,19 @@ public final class PaperOreBreakListener implements Listener {
     private final OreDropService dropService;
     private final PaperVanillaDropScanner vanillaDropScanner;
     private final OreDropDeltaNotifier deltaNotifier;
+    private final Telemetry telemetry;
     private final Map<BlockDropItemEvent, DropDelta> pendingDeltas = new IdentityHashMap<>();
 
     public PaperOreBreakListener(OreDropService dropService) {
+        this(dropService, Telemetry.disabled());
+    }
+
+    public PaperOreBreakListener(OreDropService dropService, Telemetry telemetry) {
         this(
             dropService,
             new PaperVanillaDropScanner(),
-            new PaperOreDropDeltaNotifier()
+            new PaperOreDropDeltaNotifier(),
+            telemetry
         );
     }
 
@@ -38,9 +48,19 @@ public final class PaperOreBreakListener implements Listener {
         @NonNull PaperVanillaDropScanner vanillaDropScanner,
         @NonNull OreDropDeltaNotifier deltaNotifier
     ) {
+        this(dropService, vanillaDropScanner, deltaNotifier, Telemetry.disabled());
+    }
+
+    PaperOreBreakListener(
+        @NonNull OreDropService dropService,
+        @NonNull PaperVanillaDropScanner vanillaDropScanner,
+        @NonNull OreDropDeltaNotifier deltaNotifier,
+        @NonNull Telemetry telemetry
+    ) {
         this.dropService = dropService;
         this.vanillaDropScanner = vanillaDropScanner;
         this.deltaNotifier = deltaNotifier;
+        this.telemetry = telemetry;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -53,7 +73,15 @@ public final class PaperOreBreakListener implements Listener {
 
         List<Item> drops = event.getItems();
         PaperVanillaDropScan scan = vanillaDropScanner.scan(drops, material);
-        if (scan.wouldDropOriginalBlock() || scan.quantity() <= 0 || scan.quantity() > Integer.MAX_VALUE) return;
+        if (scan.wouldDropOriginalBlock() || scan.quantity() <= 0 || scan.quantity() > Integer.MAX_VALUE) {
+            telemetry.count(ORE_DROPS, Outcome.VANILLA);
+            if (telemetry.shouldLog(ORE_DROPS)) {
+                String reason = scan.wouldDropOriginalBlock() ? "original_block" : "unsupported_capture_quantity";
+                telemetry.logSample(ORE_DROPS, Outcome.VANILLA, "ore=" + oreKind.orElseThrow().value()
+                    + " captured_quantity=" + scan.quantity() + " reason=" + reason);
+            }
+            return;
+        }
 
         Block block = event.getBlock();
         int capturedQuantity = (int) scan.quantity();

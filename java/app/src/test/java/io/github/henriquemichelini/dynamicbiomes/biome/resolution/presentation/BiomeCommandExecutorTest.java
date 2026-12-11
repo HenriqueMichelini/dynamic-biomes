@@ -21,12 +21,18 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonPr
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonalAdjustment;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -41,13 +47,23 @@ class BiomeCommandExecutorTest {
     @Test
     void reportsSupportedProfileForAPlayerCurrentBiome() {
         RecordingSender sender = RecordingSender.playerAt(10.0, 64.0, -3.0);
+        List<String> logs = new ArrayList<>();
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override public void publish(LogRecord record) { logs.add(record.getMessage()); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        });
+        Telemetry telemetry = new Telemetry(() -> 100, logger);
+        telemetry.configure(true, true);
         RecordingBiomeClimateQuery climateQuery = new RecordingBiomeClimateQuery(
             position -> new BiomeContext(
                 new BiomeId("minecraft:forest"),
                 profileFor(new BiomeId("minecraft:forest"))
             )
         );
-        BiomeCommandExecutor command = commandWith(climateQuery);
+        BiomeCommandExecutor command = commandWith(climateQuery, telemetry);
 
         boolean handled = command.onCommand(
             sender.commandSender(),
@@ -71,6 +87,13 @@ class BiomeCommandExecutorTest {
             sender.messages
         );
         assertEquals(new BlockPosition(sender.worldReference(), 10, 64, -3), climateQuery.position);
+        var measurement = telemetry.snapshot().measurements().getFirst();
+        assertEquals(Operation.BIOME_COMMAND, measurement.operation());
+        assertEquals(1L, measurement.outcomes().get(Outcome.OBSERVED));
+        assertEquals(1, logs.size());
+        assertTrue(logs.getFirst().contains("base_temperature=0.6"));
+        assertTrue(logs.getFirst().contains("season_temperature_factor=1.0"));
+        assertTrue(logs.getFirst().contains("effective_temperature=0.6"));
     }
 
     @Test
@@ -177,12 +200,17 @@ class BiomeCommandExecutorTest {
     }
 
     private static BiomeCommandExecutor commandWith(BiomeClimateQuery biomeClimate) {
+        return commandWith(biomeClimate, Telemetry.disabled());
+    }
+
+    private static BiomeCommandExecutor commandWith(BiomeClimateQuery biomeClimate, Telemetry telemetry) {
         SeasonId spring = new SeasonId("minecraft:spring");
         SeasonalAdjustment neutral = new SeasonalAdjustment(0.0);
         return new BiomeCommandExecutor(
             biomeClimate,
             () -> spring,
-            season -> new SeasonProfile(season, new SeasonClimateAdjustment(neutral, neutral))
+            season -> new SeasonProfile(season, new SeasonClimateAdjustment(neutral, neutral)),
+            telemetry
         );
     }
 

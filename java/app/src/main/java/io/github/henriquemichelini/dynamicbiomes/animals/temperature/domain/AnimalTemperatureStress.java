@@ -11,9 +11,7 @@ public record AnimalTemperatureStress(Kind kind, double damage) {
     private static final double MAX_CHANCE = 0.50;
 
     public static Optional<AnimalTemperatureStress> roll(Temperature temperature, DoubleSupplier random) {
-        return risk(temperature)
-            .filter(risk -> random.getAsDouble() < risk.chance())
-            .map(risk -> new AnimalTemperatureStress(risk.kind(), risk.damage()));
+        return risk(temperature).flatMap(risk -> risk.roll(random));
     }
 
     public static Optional<Risk> risk(Temperature temperature) {
@@ -32,7 +30,13 @@ public record AnimalTemperatureStress(Kind kind, double damage) {
         return new Risk(kind, MAX_CHANCE * severity, 1.0 + 3.0 * severity);
     }
 
-    public record Risk(Kind kind, double chance, double damage) {}
+    public record Risk(Kind kind, double chance, double damage) {
+        public Optional<AnimalTemperatureStress> roll(DoubleSupplier random) {
+            return random.getAsDouble() < chance
+                ? Optional.of(new AnimalTemperatureStress(kind, damage))
+                : Optional.empty();
+        }
+    }
 
     public enum Kind {
         COLD, HEAT

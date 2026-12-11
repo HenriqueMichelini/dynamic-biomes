@@ -27,8 +27,13 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.cycle.domain.CurrentSea
 import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonId;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.BlockPosition;
 import io.github.henriquemichelini.dynamicbiomes.spatial.domain.WorldReference;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Operation;
+import io.github.henriquemichelini.dynamicbiomes.telemetry.Telemetry.Outcome;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class OreDropServiceTest {
@@ -106,6 +111,39 @@ class OreDropServiceTest {
         );
 
         assertEquals(9, service.calculateDrops(POSITION, IRON_ORE, 3));
+    }
+
+    @Test
+    void recordsAdjustedDropsAndCapacityFallbackWithoutAddingRandomDraws() {
+        Telemetry telemetry = new Telemetry(System::nanoTime, Logger.getAnonymousLogger());
+        telemetry.configure(true, false);
+        AtomicInteger quantityDraws = new AtomicInteger();
+        OreDropPolicy policy = new OreDropPolicy(
+            FOREST,
+            Map.of(IRON_ORE, new OreDropOreRule(new OreDropMultiplierRange(1.5, 1.5), Map.of()))
+        );
+        OreDropService service = new OreDropService(
+            position -> OreOriginType.NATURAL,
+            position -> FOREST_CONTEXT,
+            biomeId -> policy,
+            () -> SUMMER,
+            new OreDropMultiplierCalculator(() -> { throw new AssertionError("Fixed multiplier"); }),
+            new OreDropQuantityCalculator(() -> {
+                quantityDraws.incrementAndGet();
+                return 0.4;
+            }),
+            telemetry
+        );
+
+        assertEquals(5, service.calculateDrops(POSITION, IRON_ORE, 3));
+        assertEquals(3, service.calculateDrops(POSITION, IRON_ORE, 3, 4));
+        assertEquals(1, quantityDraws.get());
+        var measurement = telemetry.snapshot().measurements().stream()
+            .filter(item -> item.operation() == Operation.ORE_DROPS)
+            .findFirst().orElseThrow();
+        assertEquals(1L, measurement.outcomes().get(Outcome.INCREASED));
+        assertEquals(1L, measurement.outcomes().get(Outcome.VANILLA));
+        assertEquals(1L, measurement.timingSamples());
     }
 
     @Test
