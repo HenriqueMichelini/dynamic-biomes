@@ -107,7 +107,7 @@ final class PaperCropGrowingConditions {
         }
 
         private int soil(int x, int y, int z) {
-            return soil.computeIfAbsent(Block.getBlockKey(x, y, z), ignored -> {
+            return soil.computeIfAbsent(CropBlockKey.pack(x, y, z), ignored -> {
                 if (world.getBlockAt(x, y, z).getBlockData() instanceof Farmland farmland) {
                     return farmland.getMoisture() > 0 ? 3 : 1;
                 }
@@ -116,7 +116,7 @@ final class PaperCropGrowingConditions {
         }
 
         private Material plant(int x, int y, int z) {
-            return plants.computeIfAbsent(Block.getBlockKey(x, y, z), ignored -> world.getBlockAt(x, y, z).getType());
+            return plants.computeIfAbsent(CropBlockKey.pack(x, y, z), ignored -> world.getBlockAt(x, y, z).getType());
         }
     }
 

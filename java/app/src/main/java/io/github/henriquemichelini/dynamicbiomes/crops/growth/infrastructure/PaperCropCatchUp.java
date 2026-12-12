@@ -350,7 +350,7 @@ public final class PaperCropCatchUp implements Listener {
         discovery.forget(block);
         Visit visit = queue.get(ChunkKey.of(block));
         if (visit == null) return;
-        long position = block.getBlockKey();
+        long position = CropBlockKey.of(block);
         Observation crop = visit.current != null && visit.currentPosition == position
             ? visit.current : visit.crops.get(position);
         if (crop != null) crop.invalidated = true;

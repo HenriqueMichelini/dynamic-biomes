@@ -58,6 +58,8 @@ import io.github.henriquemichelini.dynamicbiomes.seasons.identity.domain.SeasonI
 import io.github.henriquemichelini.dynamicbiomes.seasons.profile.domain.SeasonProfileProvider;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.application.TreeGrowthService;
 import io.github.henriquemichelini.dynamicbiomes.trees.growth.infrastructure.PaperTreeGrowthListener;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -162,9 +164,8 @@ public final class DynamicBiomes extends JavaPlugin {
     }
 
     private GameplayConfiguration loadConfiguration(Path dataPath) {
-        Registry<Biome> biomeRegistry = getServer().getRegistry(Biome.class);
+        Registry<Biome> biomeRegistry = RegistryAccess.registryAccess().getRegistry(RegistryKey.BIOME);
         return new GameplayConfigurationLoader().load(dataPath, biome -> {
-            if (biomeRegistry == null) return true;
             NamespacedKey key = NamespacedKey.fromString(biome.value());
             return key != null && biomeRegistry.get(key) != null;
         });

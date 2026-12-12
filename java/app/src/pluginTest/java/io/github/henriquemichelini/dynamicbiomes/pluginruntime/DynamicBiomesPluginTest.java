@@ -1835,6 +1835,8 @@ class DynamicBiomesPluginTest {
             .toList();
     }
 
+    // MockBukkit 4.45 implements Paper's generic getBanList with a raw return type.
+    @SuppressWarnings("unchecked")
     private static final class RegistrationFailingServer extends ServerMock {
         private int registrationsBeforeFailure;
 

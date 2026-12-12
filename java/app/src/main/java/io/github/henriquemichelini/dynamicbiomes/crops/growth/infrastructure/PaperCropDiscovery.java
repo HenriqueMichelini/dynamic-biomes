@@ -74,7 +74,7 @@ final class PaperCropDiscovery {
     void remember(Block block) {
         ChunkKey chunk = ChunkKey.of(block);
         Set<Long> positions = observed.get(chunk);
-        long position = block.getBlockKey();
+        long position = CropBlockKey.of(block);
         if (positions != null && positions.contains(position)) return;
         if (retained == MAX_RECORDS || (positions != null && positions.size() == MAX_PER_CHUNK)) {
             capacitySkipped++;
@@ -87,7 +87,7 @@ final class PaperCropDiscovery {
     void forget(Block block) {
         ChunkKey key = ChunkKey.of(block);
         Set<Long> positions = observed.get(key);
-        if (positions != null && positions.remove(block.getBlockKey())) {
+        if (positions != null && positions.remove(CropBlockKey.of(block))) {
             retained--;
             if (positions.isEmpty()) observed.remove(key);
         }
@@ -180,7 +180,7 @@ final class PaperCropDiscovery {
         }
 
         Block block(long position) {
-            return world.getBlockAt(Block.getBlockKeyX(position), Block.getBlockKeyY(position), Block.getBlockKeyZ(position));
+            return world.getBlockAt(CropBlockKey.x(position), CropBlockKey.y(position), CropBlockKey.z(position));
         }
     }
 }

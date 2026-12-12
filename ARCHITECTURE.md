@@ -374,6 +374,7 @@ io.github.henriquemichelini.dynamicbiomes/
 │   │   │   ├── CropGrowthChanceVariationSource.java
 │   │   │   └── CropGrowthDecision.java
 │   │   ├── infrastructure/
+│   │   │   ├── CropBlockKey.java
 │   │   │   ├── CropCatchUpGrowEvent.java
 │   │   │   ├── PaperCropCatchUp.java
 │   │   │   ├── PaperCropDiscovery.java
@@ -713,8 +714,9 @@ Add `presentation/` only when needed. Do not create empty layer packages preempt
 gameplay YAML files stay byte-for-byte intact on startup and reload.
 `GameplayConfigurationLoader` reads the gameplay files through their owning
 providers and returns typed snapshots, season cycle settings, the player heat
-and crop catch-up settings, and immutable warnings. The lifecycle supplies the biome registry membership check and logs
-the warnings after installing the runtime. Startup handles season initialization.
+and crop catch-up settings, and immutable warnings. The lifecycle uses Paper's
+typed biome registry for membership checks and logs the warnings after
+installing the runtime. Startup handles season initialization.
 Successful startup and reload warn about feature rules whose
 biome or season profile is missing and about biome profiles absent from the
 Paper biome registry. Missing references keep the existing vanilla or default
@@ -1027,7 +1029,8 @@ placement uses a different block and keeps vanilla behavior.
 Crop catch-up is opt-in through `crop-catch-up` in `config.yml`. Its bounded
 discovery rotates through loaded chunks, looking at the surface first and then
 sampling progressively deeper layers. Placement and growth events can also
-identify candidate coordinates.
+identify candidate coordinates. Discovery, catch-up, and the farmland
+neighborhood cache share an in-memory key for signed block coordinates.
 Paper confirms the crop identity, age, growing light, and support at unload. For
 farmland crops, the observation records moisture and neighboring crop rows. For
 cocoa, it checks the support on the attachment face. If required neighboring
